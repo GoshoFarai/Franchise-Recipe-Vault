@@ -10,7 +10,7 @@ const __dirname = path.dirname(__filename);
 
 async function startServer() {
   const app = express();
-  const PORT = 3000;
+  const PORT = Number(process.env.PORT) || 3000;
 
   app.use(express.json({ limit: "2mb" }));
 
@@ -51,10 +51,30 @@ async function startServer() {
       `;
 
       const ai = new GoogleGenAI({ apiKey });
-      const response = await ai.models.generateContent({
-        model: "gemini-3-flash-preview",
-        contents: prompt,
-      });
+      let response;
+      try {
+        response = await ai.models.generateContent({
+          model: "gemini-3-flash-preview",
+          contents: prompt,
+        });
+      } catch (primaryErr: any) {
+        const status = primaryErr?.status;
+        const errMsg = typeof primaryErr?.message === "string" ? primaryErr.message : "";
+        if (
+          status === 503 ||
+          status === 404 ||
+          errMsg.includes("503") ||
+          errMsg.includes("UNAVAILABLE") ||
+          errMsg.includes("NOT_FOUND")
+        ) {
+          response = await ai.models.generateContent({
+            model: "gemini-3.5-flash-lite",
+            contents: prompt,
+          });
+        } else {
+          throw primaryErr;
+        }
+      }
 
       res.json({ text: response.text || "No response generated." });
     } catch (error: any) {
