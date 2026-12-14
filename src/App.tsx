@@ -34,11 +34,11 @@ import { motion, AnimatePresence } from "motion/react";
 import { clsx, type ClassValue } from "clsx";
 import { twMerge } from "tailwind-merge";
 import ReactMarkdown from "react-markdown";
-import { GoogleGenAI } from "@google/genai";
 import { auth, db, isFirebaseConfigured } from "./firebase";
 import { InstallPrompt } from "./components/InstallPrompt";
 import { 
   onAuthStateChanged, 
+  signInWithPopup,
   signInWithRedirect, 
   getRedirectResult,
   GoogleAuthProvider, 
@@ -751,7 +751,6 @@ const QuickAISearch = () => {
     setResult(null);
 
     try {
-      const ai = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY! });
       // 1. Fetch recipes from Firestore for context
       const snapshot = await getDocs(collection(db, "recipes"));
       const recipes = snapshot.docs.map(doc => doc.data());
@@ -760,30 +759,20 @@ const QuickAISearch = () => {
         `Recipe: ${r.name}\nOrigin/Notes: ${r.description || "N/A"}\nStation: ${r.station_assignment}\nTags: ${r.tags?.join(", ") || "None"}\nBase Yield: ${r.base_yield_quantity} ${r.base_yield_unit}\nIngredients:\n${r.ingredients.map((i: any) => `- ${i.name}: ${i.quantity} ${i.unit}`).join("\n")}\nSteps:\n${r.steps.map((s: any, idx: number) => `${idx + 1}. ${s}`).join("\n")}\nFood Safety: Min Temp ${r.food_safety_metadata.min_temp}°F, Hold Time ${r.food_safety_metadata.hold_time}h ${r.food_safety_metadata.hold_time_minutes}m`
       ).join("\n\n---\n\n");
 
-      const prompt = `
-        You are the Franchise Recipe Vault Assistant. 
-        Use the following retrieved recipe context to answer the user's question.
-        If the information is not in the context, say you don't know.
-        Cite the recipe names in your response.
-        Keep it concise and professional.
-        
-        FORMATTING INSTRUCTIONS:
-        - Use bullet points (-) for lists of ingredients.
-        - Use numbered lists (1.) for step-by-step instructions.
-        - Use bold text for recipe names and key terms.
-        
-        CONTEXT:
-        ${contextStr}
-        
-        USER QUESTION:
-        ${queryText}
-      `;
-
-      const response = await ai.models.generateContent({
-        model: "gemini-3-flash-preview",
-        contents: prompt
+      const res = await fetch("/api/ai/ask", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          question: queryText,
+          context: contextStr,
+          concise: true,
+        }),
       });
-      setResult(response.text || "No response generated.");
+      if (!res.ok) {
+        throw new Error(`Request failed with status ${res.status}`);
+      }
+      const data = await res.json();
+      setResult(data.text || "No response generated.");
     } catch (err) {
       console.error(err);
       setResult("Error processing request. Please check your connection.");
@@ -2315,40 +2304,29 @@ const AISearch = () => {
     setLoading(true);
 
     try {
-      const ai = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY! });
-
       // 1. Fetch recipes from Firestore for context
       const snapshot = await getDocs(collection(db, "recipes"));
       const recipes = snapshot.docs.map(doc => doc.data());
 
-      // 2. Generate Grounded Response
+      // 2. Generate Grounded Response via Server API
       const contextStr = recipes.map((r: any) => 
         `Recipe: ${r.name}\nOrigin/Notes: ${r.description || "N/A"}\nStation: ${r.station_assignment}\nTags: ${r.tags?.join(", ") || "None"}\nBase Yield: ${r.base_yield_quantity} ${r.base_yield_unit}\nIngredients:\n${r.ingredients.map((i: any) => `- ${i.name}: ${i.quantity} ${i.unit}`).join("\n")}\nSteps:\n${r.steps.map((s: any, idx: number) => `${idx + 1}. ${s}`).join("\n")}\nFood Safety: Min Temp ${r.food_safety_metadata.min_temp}°F, Hold Time ${r.food_safety_metadata.hold_time}h ${r.food_safety_metadata.hold_time_minutes}m`
       ).join("\n\n---\n\n");
 
-      const prompt = `
-        You are the Franchise Recipe Vault Assistant. 
-        Use the following retrieved recipe context to answer the user's question.
-        If the information is not in the context, say you don't know.
-        Cite the recipe names in your response.
-        
-        FORMATTING INSTRUCTIONS:
-        - Use bullet points (-) for lists of ingredients.
-        - Use numbered lists (1.) for step-by-step instructions.
-        - Use bold text for recipe names and key terms.
-        
-        CONTEXT:
-        ${contextStr}
-        
-        USER QUESTION:
-        ${userMsg}
-      `;
-
-      const result = await ai.models.generateContent({
-        model: "gemini-3-flash-preview",
-        contents: prompt
+      const res = await fetch("/api/ai/ask", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          question: userMsg,
+          context: contextStr,
+          concise: false,
+        }),
       });
-      setMessages(prev => [...prev, { role: "ai", content: result.text || "No response generated." }]);
+      if (!res.ok) {
+        throw new Error(`Request failed with status ${res.status}`);
+      }
+      const data = await res.json();
+      setMessages(prev => [...prev, { role: "ai", content: data.text || "No response generated." }]);
     } catch (err) {
       console.error(err);
       setMessages(prev => [...prev, { role: "ai", content: "Error processing request. Please check your connection." }]);
@@ -2466,8 +2444,18 @@ const Login = () => {
     setError(null);
     const provider = new GoogleAuthProvider();
     try {
-      await signInWithRedirect(auth, provider);
+      await signInWithPopup(auth, provider);
     } catch (err: any) {
+      if (err?.code === 'auth/popup-blocked' || err?.code === 'auth/operation-not-supported-in-this-environment') {
+        try {
+          await signInWithRedirect(auth, provider);
+          return;
+        } catch (redirectErr: any) {
+          console.error(redirectErr);
+          setError(`${redirectErr.code || 'Error'}: ${redirectErr.message || 'Failed to initiate sign-in'}`);
+          return;
+        }
+      }
       console.error(err);
       setError(`${err.code || 'Error'}: ${err.message || 'Failed to initiate sign-in'}`);
     }
