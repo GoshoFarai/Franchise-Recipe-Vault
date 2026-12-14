@@ -539,9 +539,9 @@ const Header = () => {
             {isDropdownOpen && (
               <div
                 onClick={(e) => e.stopPropagation()}
-                className="user-dropdown absolute right-0 top-full mt-2 z-50 bg-white dark:bg-[#25282b] border border-neutral-200 dark:border-neutral-700 rounded-xl shadow-lg p-1.5"
+                className="user-dropdown absolute right-0 top-full mt-2 z-50 bg-white dark:bg-[#232329] border border-[#e5dfd3] dark:border-[#383842] rounded-2xl shadow-xl p-1.5"
               >
-                <div className="dropdown-user-info border-b border-neutral-200 dark:border-neutral-700">
+                <div className="dropdown-user-info border-b border-[#e5dfd3] dark:border-[#383842]">
                   <div className="dropdown-user-name whitespace-nowrap">{user.displayName}</div>
                   <div className="dropdown-user-role uppercase whitespace-nowrap">{isAdmin ? "ADMIN" : "OPERATOR"}</div>
                 </div>
@@ -837,90 +837,100 @@ const QuickAISearch = () => {
 
   return (
     <div className="ai-search-container">
-      <div className="ai-search-header">
-        <div className="ai-search-icon">
-          <Sparkles className="w-4 h-4" />
-        </div>
-        <div>
-          <h3 className="vault-assistant-title">Vault Assistant</h3>
-          <p className="vault-assistant-sub">Semantic Recipe Retrieval</p>
-        </div>
-      </div>
+      <img
+        src="/kitchen-vault-bg.jpg"
+        alt=""
+        aria-hidden="true"
+        className="ai-kitchen-bg"
+      />
+      <div aria-hidden="true" className="ai-liquid-glass" />
 
-      <form onSubmit={handleSearch} className="ai-input-row flex items-end gap-2 w-full">
-        <div className="relative flex-1 min-w-0 flex">
-          <Search className="w-4 h-4 text-[var(--text-2)] absolute left-3.5 top-3.5 pointer-events-none" />
-          <textarea
-            ref={textareaRef}
-            rows={1}
-            value={queryText}
-            onChange={(e) => {
-              setQueryText(e.target.value);
-              e.target.style.height = "auto";
-              e.target.style.height = `${e.target.scrollHeight}px`;
-            }}
-            onKeyDown={(e) => {
-              if (e.key === "Enter" && !e.shiftKey) {
-                e.preventDefault();
-                void handleSearch(e);
-              }
-            }}
-            placeholder="Alfredo"
-            className="min-w-0 flex-1 w-full resize-none overflow-y-hidden min-h-[44px] bg-[var(--white)] border border-[var(--border)] rounded-[22px] pl-10 pr-4 py-2.5 text-[13px] leading-[22px] text-[var(--text-1)] placeholder:text-[var(--text-3)] outline-none transition-[border-color,box-shadow] duration-150 focus:border-[#00a87e] focus:ring-2 focus:ring-[#00a87e]/20"
-          />
+      <div className="ai-search-content">
+        <div className="ai-search-header">
+          <div className="ai-search-icon">
+            <Sparkles className="w-4 h-4" />
+          </div>
+          <div>
+            <h3 className="vault-assistant-title">Vault Assistant</h3>
+            <p className="vault-assistant-sub">Semantic Recipe Retrieval</p>
+          </div>
         </div>
-        <button 
-          type="submit" 
-          disabled={loading}
-          className="btn-ask-ai shrink-0"
-        >
-          {loading ? <Loader2 className="w-4 h-4 animate-spin" /> : <Send className="w-4 h-4" />}
-          <span>{loading ? "SEARCHING..." : "ASK AI"}</span>
-        </button>
-      </form>
 
-      <div className="flex flex-wrap gap-2 mt-3">
-        {quickPrompts.map((prompt) => (
-          <button
-            key={prompt}
-            type="button"
+        <form onSubmit={handleSearch} className="ai-input-row flex items-end gap-2 w-full">
+          <div className="relative flex-1 min-w-0 flex">
+            <Search className="w-4 h-4 text-white/75 absolute left-3.5 top-3.5 z-10 pointer-events-none" />
+            <textarea
+              ref={textareaRef}
+              rows={1}
+              value={queryText}
+              onChange={(e) => {
+                setQueryText(e.target.value);
+                e.target.style.height = "auto";
+                e.target.style.height = `${e.target.scrollHeight}px`;
+              }}
+              onKeyDown={(e) => {
+                if (e.key === "Enter" && !e.shiftKey) {
+                  e.preventDefault();
+                  void handleSearch(e);
+                }
+              }}
+              placeholder="Alfredo"
+              className="glass-search-input min-w-0 flex-1 w-full resize-none overflow-y-hidden min-h-[44px] rounded-[22px] pl-10 pr-4 py-2.5 text-[13px] leading-[22px] outline-none transition-[border-color,box-shadow] duration-150"
+            />
+          </div>
+          <button 
+            type="submit" 
             disabled={loading}
-            onClick={() => handleQuickPrompt(prompt)}
-            className="min-h-[40px] px-3.5 py-2 rounded-full text-xs font-medium bg-[var(--white)] border border-[var(--border)] text-[var(--text-1)] hover:border-[#00a87e] hover:text-[#00a87e] disabled:opacity-50 transition-colors cursor-pointer"
+            className="btn-ask-ai shrink-0"
           >
-            {prompt}
+            {loading ? <Loader2 className="w-4 h-4 animate-spin" /> : <Send className="w-4 h-4" />}
+            <span>{loading ? "SEARCHING..." : "ASK AI"}</span>
           </button>
-        ))}
-      </div>
+        </form>
 
-      <AnimatePresence>
-        {result && (
-          <motion.div 
-            initial={{ opacity: 0, height: 0 }}
-            animate={{ opacity: 1, height: "auto" }}
-            exit={{ opacity: 0, height: 0 }}
-            className="ai-result-box"
-          >
-            <div className="ai-result-content markdown-body">
-              <ReactMarkdown>{result}</ReactMarkdown>
-            </div>
-            <div className="ai-result-footer">
-              <span className="ai-result-tag">Generated by Vault AI</span>
-              <button 
-                type="button"
-                onClick={() => {
-                  setResult(null);
-                  setQueryText("");
-                  resetTextareaHeight();
-                }}
-                className="text-[9px] font-mono text-text-3 hover:text-text-2 uppercase tracking-widest"
-              >
-                Clear
-              </button>
-            </div>
-          </motion.div>
-        )}
-      </AnimatePresence>
+        <div className="flex flex-wrap gap-2 mt-3.5">
+          {quickPrompts.map((prompt) => (
+            <button
+              key={prompt}
+              type="button"
+              disabled={loading}
+              onClick={() => handleQuickPrompt(prompt)}
+              className="glass-prompt-chip"
+            >
+              {prompt}
+            </button>
+          ))}
+        </div>
+
+        <AnimatePresence>
+          {result && (
+            <motion.div 
+              initial={{ opacity: 0, height: 0 }}
+              animate={{ opacity: 1, height: "auto" }}
+              exit={{ opacity: 0, height: 0 }}
+              className="ai-result-box"
+            >
+              <div className="ai-result-content markdown-body">
+                <ReactMarkdown>{result}</ReactMarkdown>
+              </div>
+              <div className="ai-result-footer">
+                <span className="ai-result-tag">Generated by Vault AI</span>
+                <button 
+                  type="button"
+                  onClick={() => {
+                    setResult(null);
+                    setQueryText("");
+                    resetTextareaHeight();
+                  }}
+                  className="text-[9px] font-mono text-text-3 hover:text-text-2 uppercase tracking-widest"
+                >
+                  Clear
+                </button>
+              </div>
+            </motion.div>
+          )}
+        </AnimatePresence>
+      </div>
     </div>
   );
 };
@@ -1321,8 +1331,8 @@ const RecipeList = () => {
             className={cn(
               "min-h-[44px] px-4 py-2 rounded-full text-xs font-semibold tracking-wide transition-colors border whitespace-nowrap shrink-0 cursor-pointer",
               !selectedTag
-                ? "bg-[var(--dark)] border-[var(--dark)] text-[var(--white)]"
-                : "bg-[var(--surface)] border-[var(--border)] text-[var(--text-1)] hover:border-[var(--text-2)]"
+                ? "bg-[#18181b] border-[#18181b] text-white dark:bg-[#faf8f3] dark:border-[#faf8f3] dark:text-[#18181b]"
+                : "bg-white dark:bg-[#1c1c21] border-[#e5dfd3] dark:border-[#34343d] text-[#18181b] dark:text-[#faf8f3] hover:border-[#cfc8b8]"
             )}
           >
             All
@@ -1335,8 +1345,8 @@ const RecipeList = () => {
               className={cn(
                 "min-h-[44px] px-4 py-2 rounded-full text-xs font-semibold tracking-wide transition-colors border whitespace-nowrap shrink-0 cursor-pointer",
                 selectedTag === tag
-                  ? "bg-[var(--dark)] border-[var(--dark)] text-[var(--white)]"
-                  : "bg-[var(--surface)] border-[var(--border)] text-[var(--text-1)] hover:border-[var(--text-2)]"
+                  ? "bg-[#18181b] border-[#18181b] text-white dark:bg-[#faf8f3] dark:border-[#faf8f3] dark:text-[#18181b]"
+                  : "bg-white dark:bg-[#1c1c21] border-[#e5dfd3] dark:border-[#34343d] text-[#18181b] dark:text-[#faf8f3] hover:border-[#cfc8b8]"
               )}
             >
               {tag}
@@ -1349,7 +1359,7 @@ const RecipeList = () => {
       <div className="w-full mb-7">
         <Link 
           to="/add" 
-          className="w-full sm:w-auto inline-flex items-center justify-center gap-2 min-h-[48px] px-6 py-3 bg-[var(--dark)] text-[var(--white)] border border-[var(--dark)] hover:opacity-90 rounded-full text-xs font-bold tracking-wider uppercase transition-opacity whitespace-nowrap cursor-pointer"
+          className="w-full sm:w-auto inline-flex items-center justify-center gap-2 min-h-[48px] px-6 py-3 bg-[#18181b] dark:bg-[#f6c84c] text-white dark:text-[#18181b] border border-transparent hover:opacity-90 rounded-full text-xs font-bold tracking-wider uppercase shadow-sm transition-opacity whitespace-nowrap cursor-pointer"
         >
           <Plus className="w-4 h-4" />
           <span>NEW RECIPE</span>
@@ -1366,16 +1376,16 @@ const RecipeList = () => {
             <div
               key={station}
               className={cn(
-                "station-section bg-[var(--surface)] border border-[var(--color-border)] rounded-2xl overflow-hidden",
+                "station-section bg-white dark:bg-[#1c1c21] border border-[#e5dfd3] dark:border-[#2e2e36] rounded-[24px] shadow-[0_2px_10px_rgba(24,24,27,0.03)] overflow-hidden",
                 isCollapsed && "collapsed"
               )}
             >
-              <div className="flex items-center justify-between gap-2 p-2">
+              <div className="flex items-center justify-between gap-2 p-2.5">
                 <button
                   type="button"
                   onClick={() => toggleStation(station)}
                   aria-expanded={!isCollapsed}
-                  className="flex-1 min-w-0 flex items-center justify-between gap-3 min-h-[54px] px-3 py-2.5 rounded-xl hover:bg-[var(--white)]/70 dark:hover:bg-white/5 transition-colors text-left cursor-pointer"
+                  className="flex-1 min-w-0 flex items-center justify-between gap-3 min-h-[56px] px-3.5 py-2.5 rounded-2xl hover:bg-[#faf8f3] dark:hover:bg-white/5 transition-colors text-left cursor-pointer"
                 >
                   <div className="flex flex-col gap-0.5 min-w-0">
                     <span
@@ -1384,19 +1394,19 @@ const RecipeList = () => {
                     >
                       {station}
                     </span>
-                    <span className="text-xs font-semibold text-[var(--text-2)]">
+                    <span className="text-xs font-semibold text-[#52525b] dark:text-[#c4c4cc]">
                       {stationRecipes.length} recipe{stationRecipes.length !== 1 ? 's' : ''}
                     </span>
                   </div>
-                  <ChevronDown className="station-header-chevron w-4 h-4 text-[var(--text-2)] shrink-0" />
+                  <ChevronDown className="station-header-chevron w-4 h-4 text-[#52525b] dark:text-[#c4c4cc] shrink-0" />
                 </button>
 
-                <div className="w-px h-8 bg-[var(--color-border)] shrink-0" />
+                <div className="w-px h-8 bg-[#e5dfd3] dark:bg-[#34343d] shrink-0" />
 
                 <button 
                   type="button"
                   onClick={() => setActiveDeck({ recipes: stationRecipes, station })}
-                  className="flex items-center justify-center gap-1.5 min-h-[44px] px-4 py-2.5 bg-[var(--white)] border border-[var(--border)] rounded-xl text-xs font-semibold text-[var(--text-1)] hover:border-[#00a87e] hover:text-[#00a87e] transition-colors shrink-0 cursor-pointer"
+                  className="flex items-center justify-center gap-1.5 min-h-[44px] px-4 py-2.5 bg-[#f3efe6] dark:bg-[#26262c] border border-[#e5dfd3] dark:border-[#383842] rounded-full text-xs font-semibold text-[#18181b] dark:text-[#faf8f3] hover:bg-[#f6c84c] hover:text-[#18181b] hover:border-[#f6c84c] transition-colors shrink-0 cursor-pointer"
                 >
                   <Zap className="w-3.5 h-3.5" />
                   <span>BRIEFING</span>
@@ -1404,7 +1414,7 @@ const RecipeList = () => {
               </div>
               
               {!isCollapsed && (
-                <div className="station-grid px-3 pb-3 pt-1 border-t border-[var(--color-border)]">
+                <div className="station-grid px-3.5 pb-3.5 pt-2 border-t border-[#e5dfd3] dark:border-[#2e2e36]">
                   {stationRecipes.map(recipe => (
                     <GridCard key={recipe.id} recipe={recipe} />
                   ))}
@@ -2692,7 +2702,16 @@ export default function App() {
 
   return (
     <ThemeProvider>
-      <div className="min-h-screen bg-base text-text-1 selection:bg-green/30 transition-colors duration-300">
+      <div className="min-h-screen relative isolate bg-[#faf8f3] dark:bg-[#121215] text-[var(--text-1)] selection:bg-[#f6c84c]/40 transition-colors duration-300">
+        {/* Warm sunlit cream / amber ambient glow */}
+        <div
+          aria-hidden="true"
+          className="fixed inset-0 pointer-events-none -z-10"
+          style={{
+            background:
+              "radial-gradient(circle at 88% 10%, rgba(246, 200, 76, 0.24), transparent 52%), radial-gradient(circle at 12% 88%, rgba(246, 200, 76, 0.12), transparent 50%)",
+          }}
+        />
         <AuthProvider>
           <Router>
             <Header />
@@ -2709,15 +2728,6 @@ export default function App() {
             </main>
           </Router>
         </AuthProvider>
-        
-        {/* Visual Background Elements */}
-        <div className="fixed inset-0 pointer-events-none overflow-hidden -z-10 opacity-30">
-          <div className="absolute top-0 left-1/4 w-px h-full bg-border/50" />
-          <div className="absolute top-0 right-1/4 w-px h-full bg-border/50" />
-          <div className="absolute top-1/4 left-0 w-full h-px bg-border/50" />
-          <div className="absolute bottom-1/4 left-0 w-full h-px bg-border/50" />
-          <div className="absolute top-0 left-0 w-full h-full bg-[radial-gradient(circle_at_50%_50%,var(--green-bg),transparent_70%)]" />
-        </div>
       </div>
     </ThemeProvider>
   );
