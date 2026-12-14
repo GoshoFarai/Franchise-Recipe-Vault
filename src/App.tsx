@@ -1,4 +1,4 @@
-import { useState, useEffect, useMemo, createContext, useContext } from "react";
+import { useState, useEffect, useMemo, useRef, createContext, useContext } from "react";
 import { BrowserRouter as Router, Routes, Route, Link, useParams, useNavigate, Navigate } from "react-router-dom";
 import { 
   Search, 
@@ -501,7 +501,6 @@ const Header = () => {
 
   return (
     <header className="app-header">
-      {/* Row 1 — identity */}
       <div className="header-row-1">
         <Link to="/" className="header-identity">
           <div className="header-logo">
@@ -512,72 +511,93 @@ const Header = () => {
           </div>
         </Link>
 
-        <div className="relative">
-          <button 
-            className="user-trigger"
-            onClick={(e) => {
-              e.stopPropagation();
-              setIsDropdownOpen(!isDropdownOpen);
-            }}
-            aria-expanded={isDropdownOpen}
-          >
-            <div className="user-avatar">{getInitials(user.displayName)}</div>
-            <span className="user-trigger-name">{firstName}</span>
-            <ChevronDown className="user-trigger-chevron w-3 h-3" />
-          </button>
-
-          <div className={cn("user-dropdown", isDropdownOpen && "open")}>
-            <div className="dropdown-user-info">
-              <div className="dropdown-user-name">{user.displayName}</div>
-              <div className="dropdown-user-role uppercase">{isAdmin ? "ADMIN" : "OPERATOR"}</div>
-            </div>
-
-            {isAdmin && (
-              <Link to="/admin" className="dropdown-item">
-                <span className="dropdown-item-icon">⚙️</span>
-                <span>ADMIN DASHBOARD</span>
-              </Link>
-            )}
-
-            <button 
-              className="dropdown-item"
-              onClick={() => {
-                if (theme !== "dark") toggleTheme();
-              }}
-            >
-              <span className="dropdown-item-icon">🌙</span>
-              <span>DARK MODE</span>
-              {theme === "dark" && <Check className="ml-auto w-3 h-3 text-green" />}
-            </button>
-
-            <button 
-              className="dropdown-item"
-              onClick={() => {
-                if (theme !== "light") toggleTheme();
-              }}
-            >
-              <span className="dropdown-item-icon">☀️</span>
-              <span>LIGHT MODE</span>
-              {theme === "light" && <Check className="ml-auto w-3 h-3 text-green" />}
-            </button>
-
-            <div className="h-[1px] bg-border my-1.5 mx-2.5" />
-
-            <button onClick={handleLogout} className="dropdown-item danger">
-              <span className="dropdown-item-icon">↗</span>
-              <span>LOGOUT</span>
-            </button>
-          </div>
-        </div>
-      </div>
-
-      {/* Row 2 — actions */}
-      <div className="header-row-2">
-        <div className="flex items-center gap-3">
+        <div className="flex items-center gap-2 shrink-0">
           <InstallPrompt />
-          <div className="status-pill uppercase">
-            <div className={cn("status-dot", !isOnline && "bg-red-500 shadow-[0_0_6px_#ef4444] animate-none")} />
-            <span>{isOnline ? "Online" : "Offline Mode"}</span>
+          <div className={cn(
+            "status-pill uppercase",
+            !isOnline && "bg-red-500/10 border-red-500/30 text-red-500"
+          )}>
+            <div className={cn("status-dot", !isOnline && "bg-red-500 animate-none")} />
+            <span>{isOnline ? "Online" : "Offline"}</span>
+          </div>
+
+          <div className="relative">
+            <button
+              type="button"
+              className="user-trigger"
+              onClick={(e) => {
+                e.stopPropagation();
+                setIsDropdownOpen(!isDropdownOpen);
+              }}
+              aria-expanded={isDropdownOpen}
+            >
+              <div className="user-avatar">{getInitials(user.displayName)}</div>
+              <span className="user-trigger-name">{firstName}</span>
+              <ChevronDown className="user-trigger-chevron w-3.5 h-3.5" />
+            </button>
+
+            {isDropdownOpen && (
+              <div
+                onClick={(e) => e.stopPropagation()}
+                className="user-dropdown absolute right-0 top-full mt-2 z-50 bg-white dark:bg-[#25282b] border border-neutral-200 dark:border-neutral-700 rounded-xl shadow-lg p-1.5"
+              >
+                <div className="dropdown-user-info border-b border-neutral-200 dark:border-neutral-700">
+                  <div className="dropdown-user-name whitespace-nowrap">{user.displayName}</div>
+                  <div className="dropdown-user-role uppercase whitespace-nowrap">{isAdmin ? "ADMIN" : "OPERATOR"}</div>
+                </div>
+
+                {isAdmin && (
+                  <Link
+                    to="/admin"
+                    onClick={() => setIsDropdownOpen(false)}
+                    className="dropdown-item"
+                  >
+                    <span className="dropdown-item-icon">⚙️</span>
+                    <span>Admin Dashboard</span>
+                  </Link>
+                )}
+
+                <button
+                  type="button"
+                  className="dropdown-item"
+                  onClick={() => {
+                    if (theme !== "dark") toggleTheme();
+                    setIsDropdownOpen(false);
+                  }}
+                >
+                  <span className="dropdown-item-icon">🌙</span>
+                  <span>Dark Mode</span>
+                  {theme === "dark" && <Check className="ml-auto w-3.5 h-3.5 text-[#00a87e]" />}
+                </button>
+
+                <button
+                  type="button"
+                  className="dropdown-item"
+                  onClick={() => {
+                    if (theme !== "light") toggleTheme();
+                    setIsDropdownOpen(false);
+                  }}
+                >
+                  <span className="dropdown-item-icon">☀️</span>
+                  <span>Light Mode</span>
+                  {theme === "light" && <Check className="ml-auto w-3.5 h-3.5 text-[#00a87e]" />}
+                </button>
+
+                <div className="h-[1px] bg-neutral-200 dark:bg-neutral-700 my-1.5 mx-2" />
+
+                <button
+                  type="button"
+                  onClick={() => {
+                    setIsDropdownOpen(false);
+                    handleLogout();
+                  }}
+                  className="dropdown-item danger"
+                >
+                  <span className="dropdown-item-icon">↗</span>
+                  <span>Logout</span>
+                </button>
+              </div>
+            )}
           </div>
         </div>
       </div>
@@ -742,10 +762,23 @@ const QuickAISearch = () => {
   const [queryText, setQueryText] = useState("");
   const [result, setResult] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
+  const textareaRef = useRef<HTMLTextAreaElement | null>(null);
 
-  const handleSearch = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!queryText.trim() || loading) return;
+  const quickPrompts = [
+    "Alfredo prep steps",
+    "Signature sauce allergens",
+    "Fryer hold times",
+  ];
+
+  const resetTextareaHeight = () => {
+    if (textareaRef.current) {
+      textareaRef.current.style.height = "auto";
+    }
+  };
+
+  const runSearch = async (question: string) => {
+    const trimmed = question.trim();
+    if (!trimmed || loading) return;
 
     setLoading(true);
     setResult(null);
@@ -763,22 +796,43 @@ const QuickAISearch = () => {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          question: queryText,
+          question: trimmed,
           context: contextStr,
           concise: true,
         }),
       });
+      const data = await res.json().catch(() => null);
       if (!res.ok) {
-        throw new Error(`Request failed with status ${res.status}`);
+        setResult(data?.error || `Request failed with status ${res.status}`);
+        return;
       }
-      const data = await res.json();
-      setResult(data.text || "No response generated.");
+      setResult(data?.text || "No response generated.");
     } catch (err) {
-      console.error(err);
+      console.warn("[AI] Request error:", err);
       setResult("Error processing request. Please check your connection.");
     } finally {
       setLoading(false);
     }
+  };
+
+  const handleSearch = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const currentQuery = queryText;
+    if (!currentQuery.trim() || loading) return;
+    setQueryText("");
+    resetTextareaHeight();
+    await runSearch(currentQuery);
+  };
+
+  const handleQuickPrompt = async (prompt: string) => {
+    setQueryText(prompt);
+    requestAnimationFrame(() => {
+      if (textareaRef.current) {
+        textareaRef.current.style.height = "auto";
+        textareaRef.current.style.height = `${textareaRef.current.scrollHeight}px`;
+      }
+    });
+    await runSearch(prompt);
   };
 
   return (
@@ -793,23 +847,51 @@ const QuickAISearch = () => {
         </div>
       </div>
 
-      <form onSubmit={handleSearch} className="ai-input-row">
-        <input 
-          type="text"
-          value={queryText}
-          onChange={(e) => setQueryText(e.target.value)}
-          placeholder="Ask about prep, stations, or ingredients"
-          className="vault-assistant-input"
-        />
+      <form onSubmit={handleSearch} className="ai-input-row flex items-end gap-2 w-full">
+        <div className="relative flex-1 min-w-0 flex">
+          <Search className="w-4 h-4 text-[var(--text-2)] absolute left-3.5 top-3.5 pointer-events-none" />
+          <textarea
+            ref={textareaRef}
+            rows={1}
+            value={queryText}
+            onChange={(e) => {
+              setQueryText(e.target.value);
+              e.target.style.height = "auto";
+              e.target.style.height = `${e.target.scrollHeight}px`;
+            }}
+            onKeyDown={(e) => {
+              if (e.key === "Enter" && !e.shiftKey) {
+                e.preventDefault();
+                void handleSearch(e);
+              }
+            }}
+            placeholder="Alfredo"
+            className="min-w-0 flex-1 w-full resize-none overflow-y-hidden min-h-[44px] bg-[var(--white)] border border-[var(--border)] rounded-[22px] pl-10 pr-4 py-2.5 text-[13px] leading-[22px] text-[var(--text-1)] placeholder:text-[var(--text-3)] outline-none transition-[border-color,box-shadow] duration-150 focus:border-[#00a87e] focus:ring-2 focus:ring-[#00a87e]/20"
+          />
+        </div>
         <button 
           type="submit" 
           disabled={loading}
-          className="btn-ask-ai"
+          className="btn-ask-ai shrink-0"
         >
           {loading ? <Loader2 className="w-4 h-4 animate-spin" /> : <Send className="w-4 h-4" />}
           <span>{loading ? "SEARCHING..." : "ASK AI"}</span>
         </button>
       </form>
+
+      <div className="flex flex-wrap gap-2 mt-3">
+        {quickPrompts.map((prompt) => (
+          <button
+            key={prompt}
+            type="button"
+            disabled={loading}
+            onClick={() => handleQuickPrompt(prompt)}
+            className="min-h-[40px] px-3.5 py-2 rounded-full text-xs font-medium bg-[var(--white)] border border-[var(--border)] text-[var(--text-1)] hover:border-[#00a87e] hover:text-[#00a87e] disabled:opacity-50 transition-colors cursor-pointer"
+          >
+            {prompt}
+          </button>
+        ))}
+      </div>
 
       <AnimatePresence>
         {result && (
@@ -825,7 +907,12 @@ const QuickAISearch = () => {
             <div className="ai-result-footer">
               <span className="ai-result-tag">Generated by Vault AI</span>
               <button 
-                onClick={() => setResult(null)}
+                type="button"
+                onClick={() => {
+                  setResult(null);
+                  setQueryText("");
+                  resetTextareaHeight();
+                }}
                 className="text-[9px] font-mono text-text-3 hover:text-text-2 uppercase tracking-widest"
               >
                 Clear
@@ -1225,25 +1312,31 @@ const RecipeList = () => {
       {/* AI Search Integration */}
       <QuickAISearch />
 
-      {/* Row 2: Meta Info */}
-      <div className="flex flex-col md:flex-row md:items-center justify-between w-full mb-8 gap-4">
-        <div className="flex flex-wrap gap-2">
+      {/* Row 2: Category Filters */}
+      <div className="w-full mb-5">
+        <div className="flex items-center gap-2 overflow-x-auto scrollbar-hide py-1 md:flex-wrap">
           <button 
+            type="button"
             onClick={() => setSelectedTag(null)}
             className={cn(
-              "filter-pill rounded-lg transition-all border",
-              !selectedTag ? "bg-green border-green text-white" : "bg-surface border-border text-text-3 hover:border-border-hi"
+              "min-h-[44px] px-4 py-2 rounded-full text-xs font-semibold tracking-wide transition-colors border whitespace-nowrap shrink-0 cursor-pointer",
+              !selectedTag
+                ? "bg-[var(--dark)] border-[var(--dark)] text-[var(--white)]"
+                : "bg-[var(--surface)] border-[var(--border)] text-[var(--text-1)] hover:border-[var(--text-2)]"
             )}
           >
             All
           </button>
           {allTags.map(tag => (
             <button 
+              type="button"
               key={tag}
               onClick={() => setSelectedTag(selectedTag === tag ? null : tag)}
               className={cn(
-                "filter-pill rounded-lg transition-all border",
-                selectedTag === tag ? "bg-green border-green text-white" : "bg-surface border-border text-text-3 hover:border-border-hi"
+                "min-h-[44px] px-4 py-2 rounded-full text-xs font-semibold tracking-wide transition-colors border whitespace-nowrap shrink-0 cursor-pointer",
+                selectedTag === tag
+                  ? "bg-[var(--dark)] border-[var(--dark)] text-[var(--white)]"
+                  : "bg-[var(--surface)] border-[var(--border)] text-[var(--text-1)] hover:border-[var(--text-2)]"
               )}
             >
               {tag}
@@ -1252,52 +1345,66 @@ const RecipeList = () => {
         </div>
       </div>
 
-      {/* Row 3: Action Row */}
-      <div className="w-full mb-6">
+      {/* Row 3: Primary Action */}
+      <div className="w-full mb-7">
         <Link 
           to="/add" 
-          className="btn-new-recipe inline-flex items-center gap-[6px] bg-green hover:bg-green/80 text-black rounded-lg transition-all whitespace-nowrap border-none cursor-pointer"
+          className="w-full sm:w-auto inline-flex items-center justify-center gap-2 min-h-[48px] px-6 py-3 bg-[var(--dark)] text-[var(--white)] border border-[var(--dark)] hover:opacity-90 rounded-full text-xs font-bold tracking-wider uppercase transition-opacity whitespace-nowrap cursor-pointer"
         >
           <Plus className="w-4 h-4" />
           <span>NEW RECIPE</span>
         </Link>
       </div>
 
-      {/* Divider */}
-      <div className="border-b border-border w-full mb-8" />
-
       {/* Station Sections */}
-      <div className="space-y-8">
+      <div className="space-y-4">
         {stationsToRender.map(station => {
           const stationRecipes = groupedRecipes[station];
           const isCollapsed = collapsedStations[station];
           
           return (
-            <div key={station} className={cn("station-section", isCollapsed && "collapsed")}>
-              <div 
-                className="station-header" 
-                onClick={() => toggleStation(station)}
-              >
-                <span className="station-header-name" style={{ color: STATION_COLORS[station] || STATION_COLORS.OTHER }}>{station}</span>
-                <div className="station-header-line" />
-                <button 
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    setActiveDeck({ recipes: stationRecipes, station });
-                  }}
-                  className="flex items-center gap-1.5 px-3 py-1 bg-elevated border border-border rounded-full text-[9px] font-mono font-bold text-text-2 hover:text-text-1 hover:border-border-hi transition-all mr-4"
+            <div
+              key={station}
+              className={cn(
+                "station-section bg-[var(--surface)] border border-[var(--color-border)] rounded-2xl overflow-hidden",
+                isCollapsed && "collapsed"
+              )}
+            >
+              <div className="flex items-center justify-between gap-2 p-2">
+                <button
+                  type="button"
+                  onClick={() => toggleStation(station)}
+                  aria-expanded={!isCollapsed}
+                  className="flex-1 min-w-0 flex items-center justify-between gap-3 min-h-[54px] px-3 py-2.5 rounded-xl hover:bg-[var(--white)]/70 dark:hover:bg-white/5 transition-colors text-left cursor-pointer"
                 >
-                  <Zap className="w-3 h-3" />
-                  BRIEFING
+                  <div className="flex flex-col gap-0.5 min-w-0">
+                    <span
+                      className="text-sm font-bold tracking-wider uppercase truncate"
+                      style={{ color: STATION_COLORS[station] || STATION_COLORS.OTHER }}
+                    >
+                      {station}
+                    </span>
+                    <span className="text-xs font-semibold text-[var(--text-2)]">
+                      {stationRecipes.length} recipe{stationRecipes.length !== 1 ? 's' : ''}
+                    </span>
+                  </div>
+                  <ChevronDown className="station-header-chevron w-4 h-4 text-[var(--text-2)] shrink-0" />
                 </button>
-                <span className="station-header-count">
-                  {stationRecipes.length} recipe{stationRecipes.length !== 1 ? 's' : ''}
-                </span>
-                <ChevronDown className="station-header-chevron w-3 h-3" />
+
+                <div className="w-px h-8 bg-[var(--color-border)] shrink-0" />
+
+                <button 
+                  type="button"
+                  onClick={() => setActiveDeck({ recipes: stationRecipes, station })}
+                  className="flex items-center justify-center gap-1.5 min-h-[44px] px-4 py-2.5 bg-[var(--white)] border border-[var(--border)] rounded-xl text-xs font-semibold text-[var(--text-1)] hover:border-[#00a87e] hover:text-[#00a87e] transition-colors shrink-0 cursor-pointer"
+                >
+                  <Zap className="w-3.5 h-3.5" />
+                  <span>BRIEFING</span>
+                </button>
               </div>
               
               {!isCollapsed && (
-                <div className="station-grid">
+                <div className="station-grid px-3 pb-3 pt-1 border-t border-[var(--color-border)]">
                   {stationRecipes.map(recipe => (
                     <GridCard key={recipe.id} recipe={recipe} />
                   ))}
@@ -2322,14 +2429,27 @@ const AISearch = () => {
           concise: false,
         }),
       });
+      const data = await res.json().catch(() => null);
       if (!res.ok) {
-        throw new Error(`Request failed with status ${res.status}`);
+        setMessages(prev => [
+          ...prev,
+          {
+            role: "ai",
+            content: data?.error || `Request failed with status ${res.status}`,
+          },
+        ]);
+        return;
       }
-      const data = await res.json();
-      setMessages(prev => [...prev, { role: "ai", content: data.text || "No response generated." }]);
+      setMessages(prev => [...prev, { role: "ai", content: data?.text || "No response generated." }]);
     } catch (err) {
-      console.error(err);
-      setMessages(prev => [...prev, { role: "ai", content: "Error processing request. Please check your connection." }]);
+      console.warn("[AI] Request error:", err);
+      setMessages(prev => [
+        ...prev,
+        {
+          role: "ai",
+          content: "Error processing request. Please check your connection.",
+        },
+      ]);
     } finally {
       setLoading(false);
     }

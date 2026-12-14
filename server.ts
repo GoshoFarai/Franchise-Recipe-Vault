@@ -22,9 +22,11 @@ async function startServer() {
         return;
       }
 
-      const apiKey = process.env.GEMINI_API_KEY;
-      if (!apiKey) {
-        res.status(500).json({ error: "GEMINI_API_KEY is not configured on the server." });
+      const apiKey = process.env.GEMINI_API_KEY?.trim();
+      if (!apiKey || apiKey === "MY_GEMINI_API_KEY" || apiKey === "YOUR_GEMINI_API_KEY") {
+        res.status(500).json({
+          error: "Gemini API key is not configured. Please set a valid GEMINI_API_KEY in the AI Studio Secrets panel.",
+        });
         return;
       }
 
@@ -55,9 +57,16 @@ async function startServer() {
       });
 
       res.json({ text: response.text || "No response generated." });
-    } catch (error) {
+    } catch (error: any) {
       console.error("[AI] Server generation error:", error);
-      res.status(500).json({ error: "Failed to generate response." });
+      const msg = typeof error?.message === "string" ? error.message : "";
+      if (msg.includes("API key not valid") || msg.includes("API_KEY_INVALID")) {
+        res.status(500).json({
+          error: "The server GEMINI_API_KEY is invalid. Please update GEMINI_API_KEY in the AI Studio Secrets panel.",
+        });
+        return;
+      }
+      res.status(500).json({ error: "Failed to generate AI response. Please try again." });
     }
   });
 
