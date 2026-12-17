@@ -143,24 +143,29 @@ const OnboardingModal = ({ onComplete }: { onComplete: () => void }) => {
 
   const steps: OnboardingStep[] = [
     {
-      title: "Welcome to the Vault",
-      description: "Your central hub for kitchen standards and precision prep. Access all recipes in one secure location.",
-      icon: <ChefHat className="w-10 h-10" />
+      title: "Redesigned Recipe Vault",
+      description: "Browse recipes organized by color-coded kitchen stations (Grill, Sauté, Fryer, Prep), filter by category chips, and tap New recipe anytime right above your stations.",
+      icon: <ChefHat className="w-9 h-9" />
     },
     {
-      title: "Vault AI Assistant",
-      description: "Meet your AI-powered kitchen companion. Ask about ingredients, prep steps, or station assignments for instant answers.",
-      icon: <Sparkles className="w-10 h-10" />
+      title: "Ask the Vault & Voice Input",
+      description: "Type, tap a suggested prompt, or use the mic button—either in the Ask the Vault card or the center Voice button—to query your live recipe database for steps, temps, allergens, and hold times.",
+      icon: <Sparkles className="w-9 h-9" />
     },
     {
-      title: "Precision Scaling",
-      description: "Scale with confidence. Adjust portions or batch sizes instantly, and the vault will recalculate every ingredient for you.",
-      icon: <Scale className="w-10 h-10" />
+      title: "Recently Added & Popularly Opened",
+      description: "Spot newly added or edited recipes over the last 7 or 10 days, and view Popularly Opened Recipes ranked in real time across every team member in the vault.",
+      icon: <TrendingUp className="w-9 h-9" />
     },
     {
-      title: "Kitchen-Proof Access",
-      description: "Install the vault as an app on your device to access every recipe even when the kitchen Wi-Fi goes down.",
-      icon: <Smartphone className="w-10 h-10" />
+      title: "Station Briefings & Scaling",
+      description: "Open a station Briefing for shift-ready swipeable prep cards with food-safety temps and hold times, and scale any dish by portions or batch weight in seconds.",
+      icon: <Zap className="w-9 h-9" />
+    },
+    {
+      title: "Offline-Ready & Team Access",
+      description: "Stay covered when kitchen Wi-Fi drops with saved recipes and an automatic offline header indicator, switch light or dark theme from your profile pill, and manage team roles.",
+      icon: <Smartphone className="w-9 h-9" />
     }
   ];
 
@@ -197,11 +202,15 @@ const OnboardingModal = ({ onComplete }: { onComplete: () => void }) => {
               {steps[currentStep].icon}
             </motion.div>
           </AnimatePresence>
+
+          <span className="onboarding-step-pill">
+            Step {currentStep + 1} of {steps.length}
+          </span>
           
           {/* Decorative elements */}
-          <div className="absolute top-10 left-10 w-2 h-2 rounded-full bg-green/20 animate-pulse" />
-          <div className="absolute bottom-10 right-10 w-3 h-3 rounded-full bg-amber/20 animate-pulse delay-75" />
-          <div className="absolute top-20 right-20 w-1.5 h-1.5 rounded-full bg-text-3/20 animate-pulse delay-150" />
+          <div className="absolute top-10 left-10 w-2 h-2 rounded-full bg-[var(--amber-gold)]/45 animate-pulse" />
+          <div className="absolute bottom-8 right-10 w-3 h-3 rounded-full bg-[var(--teal)]/45 animate-pulse delay-75" />
+          <div className="absolute top-16 right-16 w-1.5 h-1.5 rounded-full bg-white/25 animate-pulse delay-150" />
         </div>
 
         <div className="onboarding-content">
@@ -212,7 +221,7 @@ const OnboardingModal = ({ onComplete }: { onComplete: () => void }) => {
               animate={{ opacity: 1, x: 0 }}
               exit={{ opacity: 0, x: -20 }}
             >
-              <h2 className="onboarding-title uppercase">{steps[currentStep].title}</h2>
+              <h2 className="onboarding-title">{steps[currentStep].title}</h2>
               <p className="onboarding-text">{steps[currentStep].description}</p>
             </motion.div>
           </AnimatePresence>
@@ -227,13 +236,13 @@ const OnboardingModal = ({ onComplete }: { onComplete: () => void }) => {
               ))}
             </div>
 
-            <div className="flex gap-3">
+            <div className="flex gap-2.5">
               {currentStep > 0 && (
-                <button onClick={prevStep} className="onboarding-btn secondary uppercase">
+                <button type="button" onClick={prevStep} className="onboarding-btn secondary">
                   Back
                 </button>
               )}
-              <button onClick={nextStep} className="onboarding-btn primary uppercase">
+              <button type="button" onClick={nextStep} className="onboarding-btn primary">
                 {currentStep === steps.length - 1 ? "Get Started" : "Next"}
               </button>
             </div>
@@ -241,8 +250,10 @@ const OnboardingModal = ({ onComplete }: { onComplete: () => void }) => {
         </div>
 
         <button 
+          type="button"
           onClick={onComplete}
-          className="absolute top-4 right-4 p-2 text-text-3 hover:text-text-1 transition-colors"
+          aria-label="Close onboarding"
+          className="onboarding-close-btn"
         >
           <X className="w-5 h-5" />
         </button>
@@ -364,7 +375,7 @@ const AuthProvider = ({ children }: { children: React.ReactNode }) => {
   };
 
   useEffect(() => {
-    const hasSeenOnboarding = localStorage.getItem("recipe-vault-onboarding-seen");
+    const hasSeenOnboarding = localStorage.getItem("recipe-vault-onboarding-v2-seen");
     if (!hasSeenOnboarding) {
       setShowOnboarding(true);
     }
@@ -419,7 +430,7 @@ const AuthProvider = ({ children }: { children: React.ReactNode }) => {
 
   const handleOnboardingComplete = () => {
     setShowOnboarding(false);
-    localStorage.setItem("recipe-vault-onboarding-seen", "true");
+    localStorage.setItem("recipe-vault-onboarding-v2-seen", "true");
   };
 
   return (
