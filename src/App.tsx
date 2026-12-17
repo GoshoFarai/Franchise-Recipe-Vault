@@ -683,8 +683,9 @@ const Header = () => {
 
   if (!user) return null;
 
-  const firstName = (user.displayName || user.email || "User").trim().split(/\s+/)[0];
+  const fullName = user.displayName || user.email || "User";
   const userRole = userProfile?.role || null;
+  const userTriggerLabel = userRole ? `${fullName} — ${userRole}` : fullName;
 
   return (
     <header className="app-header">
@@ -699,33 +700,32 @@ const Header = () => {
             </div>
           </Link>
 
-          <div className="flex items-center gap-2.5 shrink-0">
-            <InstallPrompt />
+          <InstallPrompt />
 
-            <div className="relative">
-              <button
-                type="button"
-                className="user-trigger"
-                onClick={(e) => {
-                  e.stopPropagation();
-                  setIsDropdownOpen(!isDropdownOpen);
-                }}
-                aria-expanded={isDropdownOpen}
-                aria-label={`${user.displayName || "User"} menu (${isOnline ? "Online" : "Offline"})`}
-                title={`${user.displayName || "User"} • ${isOnline ? "Online" : "Offline"}`}
+          <div className="header-user-anchor">
+            <button
+              type="button"
+              className="user-trigger"
+              onClick={(e) => {
+                e.stopPropagation();
+                setIsDropdownOpen(!isDropdownOpen);
+              }}
+              aria-expanded={isDropdownOpen}
+              aria-label={userTriggerLabel}
+              title={userTriggerLabel}
+            >
+              <span className="user-trigger-text">
+                <span className="user-trigger-name">{fullName}</span>
+                {userRole && <span className="user-trigger-role">{userRole}</span>}
+              </span>
+              <ChevronDown className="user-trigger-chevron" aria-hidden="true" />
+            </button>
+
+            {isDropdownOpen && (
+              <div
+                onClick={(e) => e.stopPropagation()}
+                className="user-dropdown absolute right-0 top-full mt-2 z-50 bg-white dark:bg-[#232329] border border-[#e5dfd3] dark:border-[#383842] rounded-2xl shadow-xl p-1.5"
               >
-                <span className="user-trigger-text">
-                  <span className="user-trigger-name">{firstName}</span>
-                  {userRole && <span className="user-trigger-role">{userRole}</span>}
-                </span>
-                <ChevronDown className="user-trigger-chevron" aria-hidden="true" />
-              </button>
-
-              {isDropdownOpen && (
-                <div
-                  onClick={(e) => e.stopPropagation()}
-                  className="user-dropdown absolute right-0 top-full mt-2 z-50 bg-white dark:bg-[#232329] border border-[#e5dfd3] dark:border-[#383842] rounded-2xl shadow-xl p-1.5"
-                >
                   <div className="dropdown-user-info border-b border-[#e5dfd3] dark:border-[#383842]">
                     <div className="dropdown-user-name whitespace-nowrap">{user.displayName}</div>
                     <div className="dropdown-user-role uppercase whitespace-nowrap">{isAdmin ? "ADMIN" : "OPERATOR"}</div>
@@ -770,20 +770,19 @@ const Header = () => {
 
                   <div className="h-[1px] bg-neutral-200 dark:bg-neutral-700 my-1.5 mx-2" />
 
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setIsDropdownOpen(false);
-                      handleLogout();
-                    }}
-                    className="dropdown-item danger"
-                  >
-                    <span className="dropdown-item-icon">↗</span>
-                    <span>Logout</span>
-                  </button>
-                </div>
-              )}
-            </div>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setIsDropdownOpen(false);
+                    handleLogout();
+                  }}
+                  className="dropdown-item danger"
+                >
+                  <span className="dropdown-item-icon">↗</span>
+                  <span>Logout</span>
+                </button>
+              </div>
+            )}
           </div>
         </div>
       </div>
@@ -1025,7 +1024,7 @@ const QuickAISearch = ({ recipes = [], externalSearch = null, cardRef }: QuickAI
         : (await getDocs(collection(db, "recipes"))).docs.map(d => d.data() as Recipe);
 
       const contextStr = sourceRecipes.map((r) =>
-        `Recipe: ${r.name}\nOrigin/Notes: ${r.description || "N/A"}\nStation: ${r.station_assignment}\nTags: ${r.tags?.join(", ") || "None"}\nBase Yield: ${r.base_yield_quantity} ${r.base_yield_unit}\nIngredients:\n${r.ingredients.map((i) => `- ${i.name}: ${i.quantity} ${i.unit}`).join("\n")}\nSteps:\n${r.steps.map((s, idx) => `${idx + 1}. ${s}`).join("\n")}\nFood Safety: Min Temp ${r.food_safety_metadata.min_temp}°F, Hold Time ${r.food_safety_metadata.hold_time}h ${r.food_safety_metadata.hold_time_minutes}m`
+        `Recipe: ${r.name}\nOrigin/Notes: ${r.description || "N/A"}\nStation: ${r.station_assignment}\nTags: ${r.tags?.join(", ") || "None"}\nAllergens: ${r.allergens?.join(", ") || "None"}\nBase Yield: ${r.base_yield_quantity} ${r.base_yield_unit}\nIngredients:\n${r.ingredients.map((i) => `- ${i.name}: ${i.quantity} ${i.unit}`).join("\n")}\nSteps:\n${r.steps.map((s, idx) => `${idx + 1}. ${s}`).join("\n")}\nFood Safety: Min Temp ${r.food_safety_metadata.min_temp}°F, Hold Time ${r.food_safety_metadata.hold_time}h ${r.food_safety_metadata.hold_time_minutes}m`
       ).join("\n\n---\n\n");
 
       const res = await fetch("/api/ai/ask", {
@@ -1091,6 +1090,7 @@ const QuickAISearch = ({ recipes = [], externalSearch = null, cardRef }: QuickAI
 
       let receivedResult = false;
       let receivedError = false;
+      let capturedTranscript = "";
 
       recognition.onresult = (event) => {
         receivedResult = true;
@@ -1105,6 +1105,7 @@ const QuickAISearch = ({ recipes = [], externalSearch = null, cardRef }: QuickAI
           }
         }
         const combined = `${voicePrefixRef.current}${finalPart}${interimPart}`.trimStart();
+        capturedTranscript = combined;
         setQueryText(combined);
         syncTextareaHeight();
       };
@@ -1128,6 +1129,10 @@ const QuickAISearch = ({ recipes = [], externalSearch = null, cardRef }: QuickAI
       recognition.onend = () => {
         setIsListening(false);
         recognitionRef.current = null;
+        if (receivedResult && !receivedError && capturedTranscript.trim()) {
+          void runSearch(capturedTranscript);
+          return;
+        }
         if (!receivedResult && !receivedError) {
           setVoiceNotice("No speech captured. Check mic permission or open in a standalone browser tab.");
         }
@@ -1180,10 +1185,10 @@ const QuickAISearch = ({ recipes = [], externalSearch = null, cardRef }: QuickAI
               <Sparkles className="w-5 h-5" />
             </div>
             <div className="min-w-0">
-              <div className="vault-assistant-title">
+              <div className="ask-vault-title">
                 Ask the Vault
               </div>
-              <div className="vault-assistant-sub">
+              <div className="ask-vault-sub">
                 Get any step, temp or allergen from your own recipes.
               </div>
             </div>
@@ -3370,6 +3375,15 @@ const AdminGuard = ({ children }: { children: React.ReactNode }) => {
   return <>{children}</>;
 };
 
+const VOICE_STOP_WORDS = new Set([
+  "a", "an", "and", "are", "about", "can", "cook", "do", "does", "for", "get",
+  "give", "hold", "how", "i", "in", "ingredient", "ingredients", "is", "it",
+  "long", "make", "me", "my", "of", "on", "or", "our", "prep", "recipe",
+  "recipes", "should", "step", "steps", "tell", "temp", "temperature", "the",
+  "this", "time", "times", "to", "what", "when", "where", "which", "who",
+  "why", "with", "you", "your", "allergen", "allergens"
+]);
+
 const VoiceLookupScreen = () => {
   const navigate = useNavigate();
   const location = useLocation();
@@ -3378,15 +3392,70 @@ const VoiceLookupScreen = () => {
   const [voiceError, setVoiceError] = useState<string | null>(null);
   const [recipes, setRecipes] = useState<Recipe[]>([]);
   const [loading, setLoading] = useState(true);
+  const [aiLoading, setAiLoading] = useState(false);
+  const [aiAnswer, setAiAnswer] = useState<string | null>(null);
+  const [aiError, setAiError] = useState<string | null>(null);
   const recognitionRef = useRef<SpeechRecognitionInstance | null>(null);
   const inputRef = useRef<HTMLInputElement | null>(null);
   const lastAutoListenRef = useRef<number | null>(null);
+  const abortedRef = useRef(false);
+  const latestTranscriptRef = useRef("");
+  const askVaultByVoiceRef = useRef<(question: string) => Promise<void>>(async () => {});
 
   const emitListeningState = (active: boolean) => {
     window.dispatchEvent(new CustomEvent("rv-voice-listening", { detail: { active } }));
   };
 
+  const askVaultByVoice = async (rawQuestion: string) => {
+    const trimmed = rawQuestion.trim();
+    if (!trimmed) return;
+
+    setAiLoading(true);
+    setAiError(null);
+    setAiAnswer(null);
+    void recordSearchQuery(trimmed);
+
+    try {
+      let sourceRecipes = recipes;
+      if (sourceRecipes.length === 0) {
+        const snapshot = await getDocs(collection(db, "recipes"));
+        sourceRecipes = snapshot.docs
+          .map(d => ({ id: d.id, ...d.data({ serverTimestamps: "estimate" }) }) as Recipe)
+          .sort((a, b) => a.name.localeCompare(b.name));
+        setRecipes(sourceRecipes);
+      }
+
+      const contextStr = sourceRecipes.map((r) =>
+        `Recipe: ${r.name}\nOrigin/Notes: ${r.description || "N/A"}\nStation: ${r.station_assignment}\nTags: ${r.tags?.join(", ") || "None"}\nAllergens: ${r.allergens?.join(", ") || "None"}\nBase Yield: ${r.base_yield_quantity} ${r.base_yield_unit}\nIngredients:\n${r.ingredients.map((i) => `- ${i.name}: ${i.quantity} ${i.unit}`).join("\n")}\nSteps:\n${r.steps.map((s, idx) => `${idx + 1}. ${s}`).join("\n")}\nFood Safety: Min Temp ${r.food_safety_metadata.min_temp}°F, Hold Time ${r.food_safety_metadata.hold_time}h ${r.food_safety_metadata.hold_time_minutes}m`
+      ).join("\n\n---\n\n");
+
+      const res = await fetch("/api/ai/ask", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          question: trimmed,
+          context: contextStr,
+          concise: true,
+        }),
+      });
+      const data = await res.json().catch(() => null);
+      if (!res.ok) {
+        setAiError(data?.error || `Request failed with status ${res.status}`);
+        return;
+      }
+      setAiAnswer(data?.text || "No response generated.");
+    } catch (err) {
+      console.warn("[VoiceLookup] AI request error:", err);
+      setAiError("Error connecting to the recipe assistant. Please check your connection.");
+    } finally {
+      setAiLoading(false);
+    }
+  };
+
+  askVaultByVoiceRef.current = askVaultByVoice;
+
   const stopListening = (abort = false) => {
+    abortedRef.current = abort;
     if (recognitionRef.current) {
       try {
         if (abort) {
@@ -3406,13 +3475,16 @@ const VoiceLookupScreen = () => {
   const startListening = () => {
     const Ctor = getSpeechRecognitionCtor();
     if (!Ctor) {
-      setVoiceError("Voice recognition isn't supported in this browser. Type a recipe name below.");
+      setVoiceError("Voice recognition isn't supported in this browser. Type a recipe question below.");
       requestAnimationFrame(() => inputRef.current?.focus());
       return;
     }
 
     stopListening(true);
+    abortedRef.current = false;
+    latestTranscriptRef.current = "";
     setVoiceError(null);
+    setAiError(null);
 
     try {
       const recognition = new Ctor();
@@ -3435,7 +3507,9 @@ const VoiceLookupScreen = () => {
             interimPart += piece;
           }
         }
-        setVoiceQuery(`${finalPart}${interimPart}`.trim());
+        const combined = `${finalPart}${interimPart}`.trim();
+        latestTranscriptRef.current = combined;
+        setVoiceQuery(combined);
       };
 
       recognition.onerror = (event) => {
@@ -3451,7 +3525,7 @@ const VoiceLookupScreen = () => {
         } else if (code === "audio-capture") {
           setVoiceError("No microphone found on this device.");
         } else if (code !== "aborted") {
-          setVoiceError("Voice input unavailable right now. You can type a recipe name below.");
+          setVoiceError("Voice input unavailable right now. You can type a recipe question below.");
         }
       };
 
@@ -3459,7 +3533,12 @@ const VoiceLookupScreen = () => {
         setIsListening(false);
         emitListeningState(false);
         recognitionRef.current = null;
-        if (!receivedResult && !receivedError) {
+        const spoken = latestTranscriptRef.current.trim();
+        if (receivedResult && !receivedError && !abortedRef.current && spoken) {
+          void askVaultByVoiceRef.current(spoken);
+          return;
+        }
+        if (!receivedResult && !receivedError && !abortedRef.current) {
           setVoiceError("No speech captured. Tap the mic to try again or type below.");
         }
       };
@@ -3524,11 +3603,18 @@ const VoiceLookupScreen = () => {
   }, []);
 
   const matches = useMemo(() => {
-    const tokens = voiceQuery.trim().toLowerCase().split(/\s+/).filter(Boolean);
-    if (tokens.length === 0) return recipes;
-    return recipes.filter((r) => {
-      const haystack = [
+    const rawTokens = voiceQuery
+      .toLowerCase()
+      .replace(/[^\w\s-]/g, " ")
+      .split(/\s+/)
+      .filter(Boolean);
+    if (rawTokens.length === 0) return recipes;
+    const meaningfulTokens = rawTokens.filter((tok) => !VOICE_STOP_WORDS.has(tok));
+    const tokens = meaningfulTokens.length > 0 ? meaningfulTokens : rawTokens;
+    const getHaystack = (r: Recipe) =>
+      [
         r.name,
+        r.description || "",
         r.station_assignment,
         ...(r.tags || []),
         ...(r.allergens || []),
@@ -3536,17 +3622,26 @@ const VoiceLookupScreen = () => {
       ]
         .join(" ")
         .toLowerCase();
+
+    const exactMatches = recipes.filter((r) => {
+      const haystack = getHaystack(r);
       return tokens.every((tok) => haystack.includes(tok));
+    });
+    if (exactMatches.length > 0 || tokens.length <= 1) return exactMatches;
+
+    return recipes.filter((r) => {
+      const haystack = getHaystack(r);
+      return tokens.some((tok) => tok.length >= 2 && haystack.includes(tok));
     });
   }, [recipes, voiceQuery]);
 
   return (
-    <div className="page-container max-w-3xl mx-auto px-4 pb-12 w-full box-sizing-border-box">
+    <div className="page-container max-w-3xl mx-auto px-4 pt-4 pb-12 w-full box-sizing-border-box">
       <div className="highlight-panel mb-4">
         <div className="flex items-center justify-between gap-3 mb-3">
           <div>
             <h2 className="text-lg font-extrabold text-[var(--color-text-1)] tracking-tight">Voice Input</h2>
-            <p className="text-xs text-[var(--color-text-2)]">Speak a recipe, station, or ingredient</p>
+            <p className="text-xs text-[var(--color-text-2)]">Speak a recipe question, station, or ingredient</p>
           </div>
           <button
             type="button"
@@ -3563,21 +3658,32 @@ const VoiceLookupScreen = () => {
           </button>
         </div>
 
-        <div className="flex items-center gap-2 mb-3">
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            if (isListening) stopListening(false);
+            void askVaultByVoice(voiceQuery);
+          }}
+          className="flex items-center gap-2 mb-3"
+        >
           <div className="flex-1 flex items-center bg-[var(--canvas)] border border-[var(--color-border)] rounded-full pl-4 pr-2 min-h-[48px]">
             <input
               ref={inputRef}
               type="text"
               value={voiceQuery}
               onChange={(e) => setVoiceQuery(e.target.value)}
-              placeholder={isListening ? "Listening… speak now" : "Speak or type a recipe name"}
+              placeholder={isListening ? "Listening… speak now" : "Ask a recipe question or name"}
               className="flex-1 min-w-0 bg-transparent border-none outline-none text-sm text-[var(--color-text-1)] placeholder:text-[var(--color-text-2)]"
               aria-label="Voice transcript"
             />
             {voiceQuery.length > 0 && (
               <button
                 type="button"
-                onClick={() => setVoiceQuery("")}
+                onClick={() => {
+                  setVoiceQuery("");
+                  setAiAnswer(null);
+                  setAiError(null);
+                }}
                 className="w-10 h-10 rounded-full flex items-center justify-center text-[var(--color-text-2)] hover:text-[var(--color-text-1)] cursor-pointer"
                 aria-label="Clear voice text"
               >
@@ -3594,18 +3700,58 @@ const VoiceLookupScreen = () => {
           >
             {isListening ? <MicOff className="w-4 h-4" /> : <Mic className="w-4 h-4" />}
           </button>
-        </div>
+          <button
+            type="submit"
+            disabled={aiLoading || !voiceQuery.trim()}
+            className="btn-ask-ai"
+            aria-label={aiLoading ? "Asking Vault AI" : "Ask AI"}
+            title={aiLoading ? "Asking Vault AI" : "Ask AI"}
+          >
+            {aiLoading ? <Loader2 className="w-4 h-4 animate-spin" /> : <Send className="w-4 h-4" />}
+          </button>
+        </form>
 
         {isListening && (
           <div className="mb-3 flex items-center gap-2 px-3 py-2 rounded-xl bg-[var(--canvas)] border border-[#ef4444]/40 text-xs font-medium text-[var(--color-text-1)]">
             <span className="w-2 h-2 rounded-full bg-[#ef4444] animate-pulse shrink-0" />
-            <span>Listening… speak clearly, then tap a matching recipe below.</span>
+            <span>Listening… ask your recipe question, then pause for an answer.</span>
           </div>
         )}
 
         {voiceError && !isListening && (
           <div className="mb-3 px-3 py-2 rounded-xl bg-[#FFF0CF] dark:bg-[#2b2419] border border-[#EBC57A] text-xs text-[#18181b] dark:text-[#faf8f3]">
             {voiceError}
+          </div>
+        )}
+
+        {aiLoading && (
+          <div className="mb-4 flex items-center gap-2.5 px-3.5 py-3 rounded-2xl bg-[var(--canvas)] border border-[var(--color-border)] text-xs font-semibold text-[var(--color-text-1)]">
+            <Loader2 className="w-4 h-4 animate-spin text-[var(--teal)] shrink-0" />
+            <span>Checking recipe vault…</span>
+          </div>
+        )}
+
+        {aiError && !aiLoading && (
+          <div className="mb-4 px-3 py-2 rounded-xl bg-[#FFF0CF] dark:bg-[#2b2419] border border-[#EBC57A] text-xs text-[#18181b] dark:text-[#faf8f3]">
+            {aiError}
+          </div>
+        )}
+
+        {aiAnswer && !aiLoading && (
+          <div className="ai-result-box mb-4">
+            <div className="ai-result-content markdown-body">
+              <ReactMarkdown>{aiAnswer}</ReactMarkdown>
+            </div>
+            <div className="ai-result-footer">
+              <span className="ai-result-tag">Generated by Vault AI</span>
+              <button
+                type="button"
+                onClick={() => setAiAnswer(null)}
+                className="text-[10px] font-semibold text-[var(--color-text-2)] hover:text-[var(--color-text-1)] uppercase tracking-wider"
+              >
+                Clear
+              </button>
+            </div>
           </div>
         )}
 
