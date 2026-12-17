@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { collection, onSnapshot, doc, updateDoc } from 'firebase/firestore';
-import { db } from '../firebase';
-import { Loader2, CheckCircle, XCircle } from 'lucide-react';
+import { auth, db } from '../firebase';
+import { Loader2, CheckCircle, XCircle, ShieldCheck, Edit3, Eye } from 'lucide-react';
 
 interface User {
   uid: string;
@@ -11,6 +11,15 @@ interface User {
   requestedRole: string;
   role: string | null;
 }
+
+type RoleKey = 'staff' | 'chef' | 'manager' | 'admin';
+
+const ROLE_OPTIONS: { key: RoleKey; label: string; capability: string; canEditRecipes: boolean }[] = [
+  { key: 'staff',   label: 'STAFF',   capability: 'View & AI only',    canEditRecipes: false },
+  { key: 'chef',    label: 'CHEF',    capability: 'Add & edit recipes', canEditRecipes: true  },
+  { key: 'manager', label: 'MANAGER', capability: 'Add & edit recipes', canEditRecipes: true  },
+  { key: 'admin',   label: 'ADMIN',   capability: 'Full access',        canEditRecipes: true  },
+];
 
 const STATUS_CONFIG = {
   pending:  { label: 'PENDING',  color: 'var(--amber)', bg: 'rgba(245,158,11,0.08)',  border: 'rgba(245,158,11,0.2)'  },
@@ -25,12 +34,25 @@ const ROLE_LABELS: Record<string, string> = {
   staff:   'STAFF',
 };
 
+function canRoleEditRecipes(role: string | null | undefined): boolean {
+  return role === 'admin' || role === 'manager' || role === 'chef';
+}
+
+function normalizeRoleKey(role: string | null | undefined): RoleKey {
+  if (role === 'admin' || role === 'manager' || role === 'chef' || role === 'staff') {
+    return role;
+  }
+  return 'staff';
+}
+
 export const AdminDashboard = () => {
   const [users, setUsers] = useState<User[]>([]);
   const [loading, setLoading] = useState(true);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [activeTab, setActiveTab] = useState<'pending' | 'approved' | 'all'>('pending');
   const [actionLoading, setActionLoading] = useState<string | null>(null);
+  const [draftRoles, setDraftRoles] = useState<Record<string, RoleKey>>({});
+  const [savedUid, setSavedUid] = useState<string | null>(null);
 
   useEffect(() => {
     let cancelled = false;
@@ -68,18 +90,42 @@ export const AdminDashboard = () => {
     };
   }, []);
 
-  const approveUser = async (uid: string, requestedRole: string) => {
+  const showSavedFeedback = (uid: string) => {
+    setSavedUid(uid);
+    window.setTimeout(() => {
+      setSavedUid(prev => (prev === uid ? null : prev));
+    }, 2000);
+  };
+
+  const approveUser = async (uid: string, roleToGrant: RoleKey) => {
     setActionLoading(uid + '-approve');
     setErrorMsg(null);
     try {
       await updateDoc(doc(db, 'users', uid), {
         status: 'approved',
-        role: requestedRole,
+        role: roleToGrant,
         approvedAt: new Date(),
       });
+      showSavedFeedback(uid);
     } catch (error) {
       console.warn('[AdminDashboard] Failed to approve user:', error);
       setErrorMsg('Failed to approve user. Check admin permissions and try again.');
+    } finally {
+      setActionLoading(null);
+    }
+  };
+
+  const updateUserRole = async (uid: string, nextRole: RoleKey) => {
+    setActionLoading(`${uid}-role-${nextRole}`);
+    setErrorMsg(null);
+    try {
+      await updateDoc(doc(db, 'users', uid), {
+        role: nextRole,
+      });
+      showSavedFeedback(uid);
+    } catch (error) {
+      console.warn('[AdminDashboard] Failed to update user role:', error);
+      setErrorMsg('Failed to update user role. Check admin permissions and try again.');
     } finally {
       setActionLoading(null);
     }
@@ -115,7 +161,7 @@ export const AdminDashboard = () => {
   );
 
   return (
-    <div style={{ padding: '0 16px 32px' }}>
+    <div style={{ padding: '0 16px 32px', maxWidth: '820px', margin: '0 auto' }}>
 
       {/* Header */}
       <div style={{ marginBottom: '20px' }}>
@@ -127,17 +173,26 @@ export const AdminDashboard = () => {
           color: 'var(--text-2)',
           marginBottom: '4px',
         }}>
-          USER MANAGEMENT
+          USER MANAGEMENT & RECIPE PERMISSIONS
         </h1>
         <div style={{
           fontFamily: 'var(--body)',
           fontSize: '24px',
-          fontWeight: '600',
+          fontWeight: '700',
           color: 'var(--text-1)',
           letterSpacing: '-0.01em',
         }}>
           {pendingCount > 0 ? `${pendingCount} pending approval` : 'All users managed'}
         </div>
+        <p style={{
+          fontFamily: 'var(--body)',
+          fontSize: '13px',
+          color: 'var(--text-2)',
+          marginTop: '4px',
+          lineHeight: 1.45,
+        }}>
+          Grant Chef, Manager, or Admin roles to let team members add and edit recipes, or keep them on Staff for view-only access.
+        </p>
       </div>
 
       {/* Tabs */}
@@ -151,8 +206,10 @@ export const AdminDashboard = () => {
         {(['pending', 'approved', 'all'] as const).map(tab => (
           <button
             key={tab}
+            type="button"
             onClick={() => setActiveTab(tab)}
             style={{
+              minHeight: '40px',
               padding: '7px 14px',
               borderRadius: '20px',
               border: `1px solid ${activeTab === tab ? 'var(--green)' : 'var(--border)'}`,
@@ -216,20 +273,28 @@ export const AdminDashboard = () => {
           NO USERS IN THIS CATEGORY
         </div>
       ) : (
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
           {filteredUsers.map(user => {
             const statusCfg = STATUS_CONFIG[user.status] || STATUS_CONFIG.pending;
+            const isApproved = user.status === 'approved';
+            const currentOrDraftRole: RoleKey = isApproved
+              ? normalizeRoleKey(user.role)
+              : (draftRoles[user.uid] || normalizeRoleKey(user.requestedRole));
+            const hasRecipeWriteAccess = isApproved && canRoleEditRecipes(user.role);
+            const isPrimaryAdminAccount =
+              user.uid === auth.currentUser?.uid || user.email === 'fatsogee8@gmail.com';
+
             return (
               <div
                 key={user.uid}
                 style={{
                   background: 'var(--surface)',
                   border: '1px solid var(--border)',
-                  borderRadius: '12px',
-                  padding: '14px 16px',
+                  borderRadius: '16px',
+                  padding: '16px',
                   display: 'flex',
                   flexDirection: 'column',
-                  gap: '10px',
+                  gap: '12px',
                 }}
               >
                 {/* User info */}
@@ -238,7 +303,7 @@ export const AdminDashboard = () => {
                     <div style={{
                       fontFamily: 'var(--body)',
                       fontSize: '15px',
-                      fontWeight: '500',
+                      fontWeight: '700',
                       color: 'var(--text-1)',
                       marginBottom: '2px',
                       overflow: 'hidden',
@@ -246,10 +311,20 @@ export const AdminDashboard = () => {
                       whiteSpace: 'nowrap',
                     }}>
                       {user.displayName || 'Unknown'}
+                      {isPrimaryAdminAccount && (
+                        <span style={{
+                          marginLeft: '6px',
+                          fontSize: '11px',
+                          fontWeight: '600',
+                          color: 'var(--text-2)',
+                        }}>
+                          (You)
+                        </span>
+                      )}
                     </div>
                     <div style={{
                       fontFamily: 'var(--mono)',
-                      fontSize: '10px',
+                      fontSize: '11px',
                       color: 'var(--text-3)',
                       overflow: 'hidden',
                       textOverflow: 'ellipsis',
@@ -261,13 +336,13 @@ export const AdminDashboard = () => {
 
                   {/* Status badge */}
                   <div style={{
-                    padding: '3px 8px',
-                    borderRadius: '4px',
+                    padding: '4px 9px',
+                    borderRadius: '9999px',
                     background: statusCfg.bg,
                     border: `1px solid ${statusCfg.border}`,
                     color: statusCfg.color,
                     fontFamily: 'var(--mono)',
-                    fontSize: '9px',
+                    fontSize: '10px',
                     fontWeight: '700',
                     letterSpacing: '0.08em',
                     whiteSpace: 'nowrap',
@@ -277,66 +352,189 @@ export const AdminDashboard = () => {
                   </div>
                 </div>
 
-                {/* Role info */}
-                <div style={{ display: 'flex', gap: '8px', alignItems: 'center' }}>
+                {/* Role & Recipe Access summary */}
+                <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px', alignItems: 'center' }}>
                   <div style={{
                     fontFamily: 'var(--mono)',
-                    fontSize: '9px',
+                    fontSize: '10px',
                     color: 'var(--text-3)',
                     letterSpacing: '0.06em',
                   }}>
                     REQUESTED:
                   </div>
                   <div style={{
-                    padding: '2px 8px',
-                    borderRadius: '4px',
+                    padding: '3px 8px',
+                    borderRadius: '6px',
                     background: 'var(--elevated)',
                     border: '1px solid var(--border)',
                     color: 'var(--text-2)',
                     fontFamily: 'var(--mono)',
-                    fontSize: '9px',
+                    fontSize: '10px',
                     fontWeight: '700',
                     letterSpacing: '0.08em',
                   }}>
-                    {ROLE_LABELS[user.requestedRole] || user.requestedRole?.toUpperCase() || 'UNKNOWN'}
+                    {ROLE_LABELS[user.requestedRole] || user.requestedRole?.toUpperCase() || 'STAFF'}
                   </div>
-                  {user.role && (
-                    <>
-                      <div style={{ fontFamily: 'var(--mono)', fontSize: '9px', color: 'var(--text-3)' }}>→ GRANTED:</div>
-                      <div style={{
-                        padding: '2px 8px',
-                        borderRadius: '4px',
-                        background: 'var(--green-bg)',
-                        border: '1px solid var(--green-dim)',
-                        color: 'var(--green)',
-                        fontFamily: 'var(--mono)',
-                        fontSize: '9px',
-                        fontWeight: '700',
-                        letterSpacing: '0.08em',
-                      }}>
-                        {ROLE_LABELS[user.role] || user.role.toUpperCase()}
-                      </div>
-                    </>
+
+                  {isApproved && (
+                    <div style={{
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      gap: '5px',
+                      padding: '3px 9px',
+                      borderRadius: '9999px',
+                      background: hasRecipeWriteAccess ? 'var(--green-bg)' : 'var(--elevated)',
+                      border: `1px solid ${hasRecipeWriteAccess ? 'var(--green-dim)' : 'var(--border)'}`,
+                      color: hasRecipeWriteAccess ? 'var(--green)' : 'var(--text-2)',
+                      fontFamily: 'var(--mono)',
+                      fontSize: '10px',
+                      fontWeight: '700',
+                      letterSpacing: '0.06em',
+                    }}>
+                      {hasRecipeWriteAccess
+                        ? <Edit3 style={{ width: 11, height: 11 }} />
+                        : <Eye style={{ width: 11, height: 11 }} />
+                      }
+                      <span>{hasRecipeWriteAccess ? 'CAN ADD & EDIT RECIPES' : 'VIEW & AI ONLY'}</span>
+                    </div>
+                  )}
+
+                  {savedUid === user.uid && (
+                    <span style={{
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      gap: '4px',
+                      fontFamily: 'var(--mono)',
+                      fontSize: '10px',
+                      fontWeight: '700',
+                      color: 'var(--green)',
+                    }}>
+                      <ShieldCheck style={{ width: 12, height: 12 }} />
+                      SAVED
+                    </span>
                   )}
                 </div>
 
-                {/* Actions — only for pending */}
-                {user.status === 'pending' && (
+                {/* Role & Recipe Permission Selector */}
+                <div style={{
+                  padding: '10px',
+                  borderRadius: '12px',
+                  background: 'var(--canvas)',
+                  border: '1px solid var(--border)',
+                  display: 'flex',
+                  flexDirection: 'column',
+                  gap: '8px',
+                }}>
+                  <div style={{
+                    fontFamily: 'var(--mono)',
+                    fontSize: '10px',
+                    fontWeight: '700',
+                    letterSpacing: '0.08em',
+                    color: 'var(--text-2)',
+                  }}>
+                    {isApproved ? 'GRANT ROLE & RECIPE PERMISSION' : 'SELECT ROLE TO GRANT ON APPROVAL'}
+                  </div>
+
+                  <div style={{
+                    display: 'grid',
+                    gridTemplateColumns: 'repeat(2, minmax(0, 1fr))',
+                    gap: '6px',
+                  }}>
+                    {ROLE_OPTIONS.map((opt) => {
+                      const isSelected = currentOrDraftRole === opt.key;
+                      const isUpdatingThis = actionLoading === `${user.uid}-role-${opt.key}`;
+                      const isDisabled =
+                        !!actionLoading ||
+                        (isPrimaryAdminAccount && isApproved && opt.key !== 'admin');
+
+                      return (
+                        <button
+                          key={opt.key}
+                          type="button"
+                          disabled={isDisabled}
+                          aria-pressed={isSelected}
+                          onClick={() => {
+                            if (isApproved) {
+                              if (opt.key !== user.role) {
+                                void updateUserRole(user.uid, opt.key);
+                              }
+                            } else {
+                              setDraftRoles(prev => ({ ...prev, [user.uid]: opt.key }));
+                            }
+                          }}
+                          style={{
+                            minHeight: '44px',
+                            padding: '8px 10px',
+                            borderRadius: '10px',
+                            border: `1px solid ${
+                              isSelected
+                                ? (opt.canEditRecipes ? 'var(--green)' : 'var(--text-1)')
+                                : 'var(--border)'
+                            }`,
+                            background: isSelected
+                              ? (opt.canEditRecipes ? 'var(--green-bg)' : 'var(--elevated)')
+                              : 'var(--surface)',
+                            color: isSelected
+                              ? (opt.canEditRecipes ? 'var(--green)' : 'var(--text-1)')
+                              : 'var(--text-2)',
+                            cursor: isDisabled ? 'not-allowed' : 'pointer',
+                            opacity: isDisabled && !isSelected ? 0.45 : 1,
+                            display: 'flex',
+                            flexDirection: 'column',
+                            alignItems: 'flex-start',
+                            justifyContent: 'center',
+                            textAlign: 'left',
+                            gap: '2px',
+                            transition: 'border-color 150ms ease, background-color 150ms ease',
+                          }}
+                        >
+                          <span style={{
+                            display: 'flex',
+                            alignItems: 'center',
+                            gap: '6px',
+                            fontFamily: 'var(--mono)',
+                            fontSize: '11px',
+                            fontWeight: '700',
+                            letterSpacing: '0.06em',
+                          }}>
+                            {isUpdatingThis && (
+                              <Loader2 style={{ width: 11, height: 11, animation: 'spin 1s linear infinite' }} />
+                            )}
+                            {opt.label}
+                          </span>
+                          <span style={{
+                            fontFamily: 'var(--body)',
+                            fontSize: '11px',
+                            fontWeight: '500',
+                            color: 'var(--text-2)',
+                          }}>
+                            {opt.capability}
+                          </span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+
+                {/* Approve / Reject Actions for Pending or Rejected */}
+                {user.status !== 'approved' && (
                   <div style={{ display: 'flex', gap: '8px' }}>
                     <button
-                      onClick={() => approveUser(user.uid, user.requestedRole)}
+                      type="button"
+                      onClick={() => approveUser(user.uid, currentOrDraftRole)}
                       disabled={!!actionLoading}
                       style={{
                         flex: 1,
+                        minHeight: '44px',
                         padding: '10px',
                         background: 'var(--green-bg)',
                         border: '1px solid var(--green-dim)',
-                        borderRadius: '8px',
+                        borderRadius: '10px',
                         color: 'var(--green)',
                         fontFamily: 'var(--mono)',
-                        fontSize: '10px',
+                        fontSize: '11px',
                         fontWeight: '700',
-                        letterSpacing: '0.08em',
+                        letterSpacing: '0.06em',
                         cursor: 'pointer',
                         display: 'flex',
                         alignItems: 'center',
@@ -346,39 +544,42 @@ export const AdminDashboard = () => {
                       }}
                     >
                       {actionLoading === user.uid + '-approve'
-                        ? <Loader2 style={{ width: 12, height: 12, animation: 'spin 1s linear infinite' }} />
-                        : <CheckCircle style={{ width: 12, height: 12 }} />
+                        ? <Loader2 style={{ width: 13, height: 13, animation: 'spin 1s linear infinite' }} />
+                        : <CheckCircle style={{ width: 13, height: 13 }} />
                       }
-                      APPROVE
+                      APPROVE AS {ROLE_LABELS[currentOrDraftRole]}
                     </button>
-                    <button
-                      onClick={() => rejectUser(user.uid)}
-                      disabled={!!actionLoading}
-                      style={{
-                        flex: 1,
-                        padding: '10px',
-                        background: 'rgba(239,68,68,0.06)',
-                        border: '1px solid rgba(239,68,68,0.2)',
-                        borderRadius: '8px',
-                        color: 'var(--red)',
-                        fontFamily: 'var(--mono)',
-                        fontSize: '10px',
-                        fontWeight: '700',
-                        letterSpacing: '0.08em',
-                        cursor: 'pointer',
-                        display: 'flex',
-                        alignItems: 'center',
-                        justifyContent: 'center',
-                        gap: '6px',
-                        opacity: actionLoading ? 0.5 : 1,
-                      }}
-                    >
-                      {actionLoading === user.uid + '-reject'
-                        ? <Loader2 style={{ width: 12, height: 12, animation: 'spin 1s linear infinite' }} />
-                        : <XCircle style={{ width: 12, height: 12 }} />
-                      }
-                      REJECT
-                    </button>
+                    {user.status === 'pending' && (
+                      <button
+                        type="button"
+                        onClick={() => rejectUser(user.uid)}
+                        disabled={!!actionLoading}
+                        style={{
+                          minHeight: '44px',
+                          padding: '10px 16px',
+                          background: 'rgba(239,68,68,0.06)',
+                          border: '1px solid rgba(239,68,68,0.2)',
+                          borderRadius: '10px',
+                          color: 'var(--red)',
+                          fontFamily: 'var(--mono)',
+                          fontSize: '11px',
+                          fontWeight: '700',
+                          letterSpacing: '0.06em',
+                          cursor: 'pointer',
+                          display: 'flex',
+                          alignItems: 'center',
+                          justifyContent: 'center',
+                          gap: '6px',
+                          opacity: actionLoading ? 0.5 : 1,
+                        }}
+                      >
+                        {actionLoading === user.uid + '-reject'
+                          ? <Loader2 style={{ width: 13, height: 13, animation: 'spin 1s linear infinite' }} />
+                          : <XCircle style={{ width: 13, height: 13 }} />
+                        }
+                        REJECT
+                      </button>
+                    )}
                   </div>
                 )}
               </div>
@@ -389,3 +590,4 @@ export const AdminDashboard = () => {
     </div>
   );
 };
+

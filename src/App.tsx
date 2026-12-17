@@ -390,7 +390,13 @@ const AuthProvider = ({ children }: { children: React.ReactNode }) => {
       console.error("[Auth] Redirect result error:", error);
     });
 
+    let profileUnsubscribe: (() => void) | null = null;
+
     const unsubscribe = onAuthStateChanged(auth, async (firebaseUser) => {
+      if (profileUnsubscribe) {
+        profileUnsubscribe();
+        profileUnsubscribe = null;
+      }
       setLoading(true); // Ensure loading is true when state changes
       try {
         setUser(firebaseUser);
@@ -415,6 +421,17 @@ const AuthProvider = ({ children }: { children: React.ReactNode }) => {
               console.warn("[Auth] Admin sync failed:", e);
             }
           }
+
+          const profileRef = doc(db, "users", firebaseUser.uid);
+          profileUnsubscribe = onSnapshot(profileRef, (snap) => {
+            if (snap.exists()) {
+              const latestProfile = snap.data() as UserProfile;
+              setUserProfile(latestProfile);
+              setIsAdmin(firebaseUser.email === adminEmail || latestProfile.role === "admin");
+            }
+          }, (err) => {
+            console.warn("[Auth] Profile listener warning:", err);
+          });
         } else {
           setIsAdmin(false);
           setUserProfile(null);
@@ -425,7 +442,10 @@ const AuthProvider = ({ children }: { children: React.ReactNode }) => {
         setLoading(false);
       }
     });
-    return unsubscribe;
+    return () => {
+      unsubscribe();
+      if (profileUnsubscribe) profileUnsubscribe();
+    };
   }, []);
 
   const handleOnboardingComplete = () => {
@@ -1661,7 +1681,8 @@ const RecipeList = () => {
     const saved = localStorage.getItem('rv-station-collapse');
     return saved ? JSON.parse(saved) : {};
   });
-  const { user } = useAuth();
+  const { user, isAdmin, can } = useAuth();
+  const canEditRecipes = isAdmin || can("editRecipes");
 
   useEffect(() => {
     localStorage.setItem('rv-station-collapse', JSON.stringify(collapsedStations));
@@ -1974,10 +1995,12 @@ const RecipeList = () => {
       <section aria-label="Recipes">
         <div className="recipes-section-header">
           <h2 className="recipes-section-title">Recipes</h2>
-          <Link to="/add" className="btn-new-recipe">
-            <Plus className="w-[18px] h-[18px] btn-new-recipe-icon" />
-            <span>New recipe</span>
-          </Link>
+          {canEditRecipes && (
+            <Link to="/add" className="btn-new-recipe">
+              <Plus className="w-[18px] h-[18px] btn-new-recipe-icon" />
+              <span>New recipe</span>
+            </Link>
+          )}
         </div>
 
         {/* Category Filters */}
@@ -2077,7 +2100,8 @@ const RecipeList = () => {
 const RecipeForm = () => {
   const { id } = useParams();
   const navigate = useNavigate();
-  const { user } = useAuth();
+  const { user, isAdmin, can } = useAuth();
+  const canEditRecipes = isAdmin || can("editRecipes");
   const [loading, setLoading] = useState(false);
   const [fetching, setFetching] = useState(false);
   const [newTag, setNewTag] = useState("");
@@ -2142,14 +2166,13 @@ const RecipeForm = () => {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!user) return;
+    if (!user || !canEditRecipes) return;
     setLoading(true);
     try {
       if (id) {
-        // Update existing
+        // Update existing while preserving original authorUid & createdAt
         await setDoc(doc(db, "recipes", id), {
           ...formData,
-          authorUid: user.uid,
           updatedAt: serverTimestamp(),
         }, { merge: true });
         navigate(`/recipe/${id}`, { replace: true });
@@ -2258,6 +2281,27 @@ const RecipeForm = () => {
       navigate(id ? `/recipe/${id}` : ROUTES.HOME, { replace: true });
     }
   };
+
+  if (!canEditRecipes) {
+    return (
+      <div className="max-w-xl mx-auto px-4 py-12">
+        <button
+          type="button"
+          onClick={handleCancelBack}
+          className="inline-flex items-center gap-2 text-text-3 hover:text-text-1 mb-6 transition-colors font-mono text-xs uppercase tracking-widest cursor-pointer"
+        >
+          <ArrowLeft className="w-4 h-4" />
+          Back to Vault
+        </button>
+        <div className="bg-surface border border-border rounded-2xl p-8 text-center">
+          <h2 className="text-xl font-bold text-text-1 mb-2">Recipe Editing Restricted</h2>
+          <p className="text-sm text-text-2 leading-relaxed">
+            Your account does not currently have permission to add or edit recipes. Ask an administrator to grant you a Chef, Manager, or Admin role in the Admin Dashboard.
+          </p>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="max-w-4xl mx-auto px-4 py-12 w-full box-sizing-border-box">
@@ -2757,7 +2801,7 @@ const RecipeDetail = () => {
   const [scalingMode, setScalingMode] = useState<"portion" | "batch">("portion");
   const [loading, setLoading] = useState(true);
   const trackedOpenIdRef = useRef<string | null>(null);
-  const { user, isAdmin } = useAuth();
+  const { user, isAdmin, can } = useAuth();
 
   const handleDelete = async () => {
     if (!id || !window.confirm("Are you sure you want to delete this recipe?")) return;
@@ -2835,6 +2879,8 @@ const RecipeDetail = () => {
   }
 
   const canSeePrivateNotes = isAdmin || recipe.authorUid === user?.uid;
+  const canEditRecipe = isAdmin || can("editRecipes");
+  const canDeleteRecipe = isAdmin || can("deleteRecipes") || recipe.authorUid === user?.uid;
   const isBatch = recipe.type === 'batch';
   const stationColor = STATION_COLORS[recipe.station_assignment.toUpperCase()] || STATION_COLORS.OTHER;
 
@@ -2908,17 +2954,17 @@ const RecipeDetail = () => {
 
           {/* Row 3 */}
           <div className="detail-actions">
-            {canSeePrivateNotes && (
-              <>
-                <Link to={`/edit/${recipe.id}`} className="action-btn edit">
-                  <Edit3 className="w-3.5 h-3.5" />
-                  EDIT RECIPE
-                </Link>
-                <button onClick={handleDelete} className="action-btn delete">
-                  <Trash2 className="w-3.5 h-3.5" />
-                  DELETE RECIPE
-                </button>
-              </>
+            {canEditRecipe && (
+              <Link to={`/edit/${recipe.id}`} className="action-btn edit">
+                <Edit3 className="w-3.5 h-3.5" />
+                EDIT RECIPE
+              </Link>
+            )}
+            {canDeleteRecipe && (
+              <button onClick={handleDelete} className="action-btn delete">
+                <Trash2 className="w-3.5 h-3.5" />
+                DELETE RECIPE
+              </button>
             )}
           </div>
 
