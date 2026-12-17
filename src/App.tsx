@@ -1,5 +1,5 @@
 import { useState, useEffect, useMemo, useRef, createContext, useContext } from "react";
-import { BrowserRouter as Router, Routes, Route, Link, useParams, useNavigate, Navigate } from "react-router-dom";
+import { BrowserRouter as Router, Routes, Route, Link, useParams, useNavigate, useLocation, Navigate } from "react-router-dom";
 import { 
   Search, 
   ChefHat, 
@@ -28,7 +28,14 @@ import {
   X,
   Sparkle,
   Zap,
-  Smartphone
+  Smartphone,
+  Home,
+  Mic,
+  MicOff,
+  TrendingUp,
+  Eye,
+  List,
+  Shield
 } from "lucide-react";
 import { motion, AnimatePresence } from "motion/react";
 import { clsx, type ClassValue } from "clsx";
@@ -59,7 +66,9 @@ import {
   Timestamp,
   setDoc,
   deleteDoc,
-  updateDoc
+  updateDoc,
+  limit,
+  increment
 } from "firebase/firestore";
 import { AdminDashboard } from "./components/AdminDashboard";
 
@@ -452,10 +461,124 @@ interface Recipe {
   private_notes?: string;
   authorUid: string;
   createdAt: Timestamp;
+  updatedAt?: Timestamp;
   type: 'menu' | 'batch';
   batchYield?: number;
   batchYieldUnit?: 'g' | 'kg' | 'ml' | 'L' | 'count';
   storage?: 'fridge' | 'ambient' | 'freezer';
+}
+
+interface PopularSearchStat {
+  id: string;
+  query: string;
+  normalized: string;
+  count: number;
+  lastSearchedAt?: Timestamp;
+}
+
+interface RecipeOpenStat {
+  id: string;
+  recipeId: string;
+  name: string;
+  station: string;
+  openCount: number;
+  lastOpenedAt?: Timestamp;
+}
+
+interface SpeechRecognitionAlternativeLike {
+  transcript: string;
+}
+
+interface SpeechRecognitionResultLike {
+  isFinal: boolean;
+  length: number;
+  [index: number]: SpeechRecognitionAlternativeLike;
+}
+
+interface SpeechRecognitionEventLike {
+  resultIndex: number;
+  results: {
+    length: number;
+    [index: number]: SpeechRecognitionResultLike;
+  };
+}
+
+interface SpeechRecognitionErrorEventLike {
+  error: string;
+}
+
+interface SpeechRecognitionInstance {
+  continuous: boolean;
+  interimResults: boolean;
+  lang: string;
+  onresult: ((event: SpeechRecognitionEventLike) => void) | null;
+  onerror: ((event: SpeechRecognitionErrorEventLike) => void) | null;
+  onend: (() => void) | null;
+  start: () => void;
+  stop: () => void;
+  abort: () => void;
+}
+
+type SpeechRecognitionConstructor = new () => SpeechRecognitionInstance;
+
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+function formatRelativeAge(ms: number): string {
+  const diffMs = Math.max(0, Date.now() - ms);
+  const mins = Math.floor(diffMs / 60000);
+  if (mins < 1) return "Just now";
+  if (mins < 60) return `${mins}m ago`;
+  const hours = Math.floor(mins / 60);
+  if (hours < 24) return `${hours}h ago`;
+  const days = Math.floor(hours / 24);
+  return `${days}d ago`;
+}
+
+async function recordRecipeOpen(recipe: Recipe): Promise<void> {
+  if (!recipe.id || !recipe.name) return;
+  try {
+    await setDoc(
+      doc(db, "recipe_opens", recipe.id),
+      {
+        recipeId: recipe.id,
+        name: recipe.name.slice(0, 200),
+        station: (recipe.station_assignment || "OTHER").slice(0, 50),
+        openCount: increment(1),
+        lastOpenedAt: serverTimestamp(),
+      },
+      { merge: true }
+    );
+  } catch (err) {
+    console.warn("[RecipeOpens] Failed to record open:", err);
+  }
+}
+
+async function recordSearchQuery(rawQuery: string): Promise<void> {
+  const cleanQuery = rawQuery.trim().replace(/\s+/g, " ").slice(0, 120);
+  const normalized = cleanQuery.toLowerCase();
+  if (normalized.length < 2) return;
+
+  let hash = 0;
+  for (let i = 0; i < normalized.length; i += 1) {
+    hash = ((hash << 5) - hash + normalized.charCodeAt(i)) | 0;
+  }
+  const slugBase = normalized.replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 48) || "q";
+  const docId = `${slugBase}_${Math.abs(hash).toString(36)}`;
+
+  try {
+    await setDoc(
+      doc(db, "search_analytics", docId),
+      {
+        query: cleanQuery,
+        normalized,
+        count: increment(1),
+        lastSearchedAt: serverTimestamp(),
+      },
+      { merge: true }
+    );
+  } catch (err) {
+    console.warn("[SearchAnalytics] Failed to record query:", err);
+  }
 }
 
 // --- Components ---
@@ -497,8 +620,6 @@ const Header = () => {
     return name.substring(0, 2).toUpperCase();
   };
 
-  const firstName = user.displayName?.split(" ")[0] || "User";
-
   return (
     <header className="app-header">
       <div className="header-row-1">
@@ -511,15 +632,8 @@ const Header = () => {
           </div>
         </Link>
 
-        <div className="flex items-center gap-2 shrink-0">
+        <div className="flex items-center gap-2.5 shrink-0">
           <InstallPrompt />
-          <div className={cn(
-            "status-pill uppercase",
-            !isOnline && "bg-red-500/10 border-red-500/30 text-red-500"
-          )}>
-            <div className={cn("status-dot", !isOnline && "bg-red-500 animate-none")} />
-            <span>{isOnline ? "Online" : "Offline"}</span>
-          </div>
 
           <div className="relative">
             <button
@@ -530,10 +644,11 @@ const Header = () => {
                 setIsDropdownOpen(!isDropdownOpen);
               }}
               aria-expanded={isDropdownOpen}
+              aria-label={`${user.displayName || "User"} menu (${isOnline ? "Online" : "Offline"})`}
+              title={`${user.displayName || "User"} • ${isOnline ? "Online" : "Offline"}`}
             >
-              <div className="user-avatar">{getInitials(user.displayName)}</div>
-              <span className="user-trigger-name">{firstName}</span>
-              <ChevronDown className="user-trigger-chevron w-3.5 h-3.5" />
+              <span className="user-avatar">{getInitials(user.displayName)}</span>
+              <span className={cn("user-status-dot", !isOnline && "offline")} aria-hidden="true" />
             </button>
 
             {isDropdownOpen && (
@@ -599,6 +714,15 @@ const Header = () => {
               </div>
             )}
           </div>
+
+          <Link
+            to="/add"
+            className="header-new-recipe-btn"
+            aria-label="New Recipe"
+            title="New Recipe"
+          >
+            <Plus className="w-5 h-5" />
+          </Link>
         </div>
       </div>
     </header>
@@ -758,17 +882,46 @@ const RecipeCard = ({ recipe }: { recipe: Recipe }) => {
   );
 };
 
-const QuickAISearch = () => {
+interface QuickAISearchProps {
+  recipes?: Recipe[];
+  externalSearch?: { query: string; id: number } | null;
+  cardRef?: React.RefObject<HTMLDivElement | null>;
+}
+
+const QuickAISearch = ({ recipes = [], externalSearch = null, cardRef }: QuickAISearchProps) => {
   const [queryText, setQueryText] = useState("");
   const [result, setResult] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
+  const [isListening, setIsListening] = useState(false);
+  const [voiceNotice, setVoiceNotice] = useState<string | null>(null);
   const textareaRef = useRef<HTMLTextAreaElement | null>(null);
+  const recognitionRef = useRef<SpeechRecognitionInstance | null>(null);
+  const voicePrefixRef = useRef<string>("");
+  const lastExternalIdRef = useRef<number | null>(null);
 
   const quickPrompts = [
-    "Alfredo prep steps",
-    "Signature sauce allergens",
-    "Fryer hold times",
+    { label: "Alfredo prep steps", icon: <List className="w-3.5 h-3.5 text-[#f6c84c] shrink-0" /> },
+    { label: "Signature sauce allergens", icon: <Shield className="w-3.5 h-3.5 text-[#f6c84c] shrink-0" /> },
+    { label: "Fryer hold times", icon: <Clock className="w-3.5 h-3.5 text-[#f6c84c] shrink-0" /> },
   ];
+
+  const getSpeechRecognitionCtor = (): SpeechRecognitionConstructor | null => {
+    if (typeof window === "undefined") return null;
+    const win = window as unknown as {
+      SpeechRecognition?: SpeechRecognitionConstructor;
+      webkitSpeechRecognition?: SpeechRecognitionConstructor;
+    };
+    return win.SpeechRecognition ?? win.webkitSpeechRecognition ?? null;
+  };
+
+  const syncTextareaHeight = () => {
+    requestAnimationFrame(() => {
+      if (textareaRef.current) {
+        textareaRef.current.style.height = "auto";
+        textareaRef.current.style.height = `${textareaRef.current.scrollHeight}px`;
+      }
+    });
+  };
 
   const resetTextareaHeight = () => {
     if (textareaRef.current) {
@@ -776,20 +929,44 @@ const QuickAISearch = () => {
     }
   };
 
+  useEffect(() => {
+    return () => {
+      if (recognitionRef.current) {
+        try {
+          recognitionRef.current.abort();
+        } catch {
+          // ignore cleanup abort errors
+        }
+        recognitionRef.current = null;
+      }
+    };
+  }, []);
+
   const runSearch = async (question: string) => {
     const trimmed = question.trim();
     if (!trimmed || loading) return;
 
+    if (recognitionRef.current && isListening) {
+      try {
+        recognitionRef.current.stop();
+      } catch {
+        // ignore stop errors
+      }
+      setIsListening(false);
+    }
+
+    setVoiceNotice(null);
     setLoading(true);
     setResult(null);
+    void recordSearchQuery(trimmed);
 
     try {
-      // 1. Fetch recipes from Firestore for context
-      const snapshot = await getDocs(collection(db, "recipes"));
-      const recipes = snapshot.docs.map(doc => doc.data());
+      const sourceRecipes = recipes.length > 0
+        ? recipes
+        : (await getDocs(collection(db, "recipes"))).docs.map(d => d.data() as Recipe);
 
-      const contextStr = recipes.map((r: any) => 
-        `Recipe: ${r.name}\nOrigin/Notes: ${r.description || "N/A"}\nStation: ${r.station_assignment}\nTags: ${r.tags?.join(", ") || "None"}\nBase Yield: ${r.base_yield_quantity} ${r.base_yield_unit}\nIngredients:\n${r.ingredients.map((i: any) => `- ${i.name}: ${i.quantity} ${i.unit}`).join("\n")}\nSteps:\n${r.steps.map((s: any, idx: number) => `${idx + 1}. ${s}`).join("\n")}\nFood Safety: Min Temp ${r.food_safety_metadata.min_temp}°F, Hold Time ${r.food_safety_metadata.hold_time}h ${r.food_safety_metadata.hold_time_minutes}m`
+      const contextStr = sourceRecipes.map((r) =>
+        `Recipe: ${r.name}\nOrigin/Notes: ${r.description || "N/A"}\nStation: ${r.station_assignment}\nTags: ${r.tags?.join(", ") || "None"}\nBase Yield: ${r.base_yield_quantity} ${r.base_yield_unit}\nIngredients:\n${r.ingredients.map((i) => `- ${i.name}: ${i.quantity} ${i.unit}`).join("\n")}\nSteps:\n${r.steps.map((s, idx) => `${idx + 1}. ${s}`).join("\n")}\nFood Safety: Min Temp ${r.food_safety_metadata.min_temp}°F, Hold Time ${r.food_safety_metadata.hold_time}h ${r.food_safety_metadata.hold_time_minutes}m`
       ).join("\n\n---\n\n");
 
       const res = await fetch("/api/ai/ask", {
@@ -815,6 +992,91 @@ const QuickAISearch = () => {
     }
   };
 
+  useEffect(() => {
+    if (!externalSearch || externalSearch.id === lastExternalIdRef.current) return;
+    lastExternalIdRef.current = externalSearch.id;
+    setQueryText(externalSearch.query);
+    syncTextareaHeight();
+    void runSearch(externalSearch.query);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [externalSearch]);
+
+  const handleToggleVoice = () => {
+    if (loading) return;
+
+    if (isListening && recognitionRef.current) {
+      try {
+        recognitionRef.current.stop();
+      } catch {
+        // ignore
+      }
+      setIsListening(false);
+      return;
+    }
+
+    const Ctor = getSpeechRecognitionCtor();
+    if (!Ctor) {
+      setVoiceNotice("Voice dictation is not supported in this browser. Type your question instead.");
+      return;
+    }
+
+    try {
+      setVoiceNotice(null);
+      const existing = queryText.trim();
+      voicePrefixRef.current = existing ? `${existing} ` : "";
+
+      const recognition = new Ctor();
+      recognition.continuous = false;
+      recognition.interimResults = true;
+      recognition.lang = typeof navigator !== "undefined" ? navigator.language || "en-US" : "en-US";
+
+      recognition.onresult = (event) => {
+        let finalPart = "";
+        let interimPart = "";
+        for (let i = 0; i < event.results.length; i += 1) {
+          const piece = event.results[i]?.[0]?.transcript ?? "";
+          if (event.results[i]?.isFinal) {
+            finalPart += piece;
+          } else {
+            interimPart += piece;
+          }
+        }
+        const combined = `${voicePrefixRef.current}${finalPart}${interimPart}`.trimStart();
+        setQueryText(combined);
+        syncTextareaHeight();
+      };
+
+      recognition.onerror = (event) => {
+        setIsListening(false);
+        recognitionRef.current = null;
+        const code = event.error;
+        if (code === "not-allowed" || code === "service-not-allowed") {
+          setVoiceNotice("Microphone permission denied. Allow mic access or type your question.");
+        } else if (code === "no-speech") {
+          setVoiceNotice("No speech detected. Tap the mic and speak closer to try again.");
+        } else if (code === "audio-capture") {
+          setVoiceNotice("No microphone detected on this device.");
+        } else if (code !== "aborted") {
+          setVoiceNotice("Voice input unavailable right now. Please type your question.");
+        }
+      };
+
+      recognition.onend = () => {
+        setIsListening(false);
+        recognitionRef.current = null;
+        textareaRef.current?.focus();
+      };
+
+      recognitionRef.current = recognition;
+      recognition.start();
+      setIsListening(true);
+    } catch {
+      setIsListening(false);
+      recognitionRef.current = null;
+      setVoiceNotice("Could not start microphone dictation. Please type your question.");
+    }
+  };
+
   const handleSearch = async (e: React.FormEvent) => {
     e.preventDefault();
     const currentQuery = queryText;
@@ -826,39 +1088,50 @@ const QuickAISearch = () => {
 
   const handleQuickPrompt = async (prompt: string) => {
     setQueryText(prompt);
-    requestAnimationFrame(() => {
-      if (textareaRef.current) {
-        textareaRef.current.style.height = "auto";
-        textareaRef.current.style.height = `${textareaRef.current.scrollHeight}px`;
-      }
-    });
+    syncTextareaHeight();
     await runSearch(prompt);
   };
 
-  return (
-    <div className="ai-search-container">
-      <img
-        src="/kitchen-vault-bg.jpg"
-        alt=""
-        aria-hidden="true"
-        className="ai-kitchen-bg"
-      />
-      <div aria-hidden="true" className="ai-liquid-glass" />
+  const instantMatches = useMemo(() => {
+    const term = queryText.trim().toLowerCase();
+    if (term.length < 2 || loading || result) return [];
+    return recipes
+      .filter((r) =>
+        r.name.toLowerCase().includes(term) ||
+        r.station_assignment?.toLowerCase().includes(term) ||
+        r.tags?.some((t) => t.toLowerCase().includes(term))
+      )
+      .slice(0, 3);
+  }, [queryText, recipes, loading, result]);
 
+  return (
+    <div ref={cardRef} className="ai-search-container">
       <div className="ai-search-content">
         <div className="ai-search-header">
-          <div className="ai-search-icon">
-            <Sparkles className="w-4 h-4" />
+          <div className="ai-search-header-left">
+            <div className="ai-search-icon">
+              <Sparkles className="w-5 h-5" />
+            </div>
+            <div className="min-w-0">
+              <div className="vault-assistant-title leading-tight truncate">
+                Vault Assistant
+              </div>
+              <div className="vault-assistant-sub leading-tight truncate">
+                Recipes, temps and allergens
+              </div>
+            </div>
           </div>
-          <div>
-            <h3 className="vault-assistant-title">Vault Assistant</h3>
-            <p className="vault-assistant-sub">Semantic Recipe Retrieval</p>
-          </div>
+
+          {isListening && (
+            <span className="ai-voice-badge">
+              <Mic className="w-3 h-3" />
+              <span>Listening</span>
+            </span>
+          )}
         </div>
 
-        <form onSubmit={handleSearch} className="ai-input-row flex items-end gap-2 w-full">
-          <div className="relative flex-1 min-w-0 flex">
-            <Search className="w-4 h-4 text-white/75 absolute left-3.5 top-3.5 z-10 pointer-events-none" />
+        <form onSubmit={handleSearch} className={cn("vault-command-bar", isListening && "is-listening")}>
+          <div className="vault-command-row">
             <textarea
               ref={textareaRef}
               rows={1}
@@ -874,37 +1147,128 @@ const QuickAISearch = () => {
                   void handleSearch(e);
                 }
               }}
-              placeholder="Alfredo"
-              className="glass-search-input min-w-0 flex-1 w-full resize-none overflow-y-hidden min-h-[44px] rounded-[22px] pl-10 pr-4 py-2.5 text-[13px] leading-[22px] outline-none transition-[border-color,box-shadow] duration-150"
+              placeholder={isListening ? "Listening… speak your question" : "Ask about any recipe"}
+              className="vault-command-input"
+              aria-label="Ask about any recipe"
             />
+            <div className="vault-command-actions">
+              {queryText.length > 0 && !loading && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setQueryText("");
+                    resetTextareaHeight();
+                    textareaRef.current?.focus();
+                  }}
+                  className="btn-clear-input"
+                  aria-label="Clear search text"
+                  title="Clear"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              )}
+
+              <button
+                type="button"
+                onClick={handleToggleVoice}
+                disabled={loading}
+                className={cn("btn-voice-input", isListening && "active")}
+                aria-label={isListening ? "Stop voice dictation" : "Start voice dictation"}
+                aria-pressed={isListening}
+                title={isListening ? "Stop listening" : "Speak your question"}
+              >
+                {isListening ? <MicOff className="w-4 h-4" /> : <Mic className="w-4 h-4" />}
+              </button>
+
+              <button
+                type="submit"
+                disabled={loading || !queryText.trim()}
+                className="btn-ask-ai"
+                aria-label={loading ? "Searching recipes" : "Ask AI"}
+                title={loading ? "Searching recipes" : "Ask AI"}
+              >
+                {loading ? (
+                  <Loader2 className="w-4 h-4 animate-spin" />
+                ) : (
+                  <Send className="w-4 h-4" />
+                )}
+              </button>
+            </div>
           </div>
-          <button 
-            type="submit" 
-            disabled={loading}
-            className="btn-ask-ai shrink-0"
-          >
-            {loading ? <Loader2 className="w-4 h-4 animate-spin" /> : <Send className="w-4 h-4" />}
-            <span>{loading ? "SEARCHING..." : "ASK AI"}</span>
-          </button>
         </form>
 
-        <div className="flex flex-wrap gap-2 mt-3.5">
+        {instantMatches.length > 0 && (
+          <div className="instant-jump-row scrollbar-hide">
+            <span className="text-[10px] font-bold uppercase tracking-wider text-white/60 shrink-0 pl-1">
+              Jump:
+            </span>
+            {instantMatches.map((match) => {
+              const stationColor = STATION_COLORS[match.station_assignment?.toUpperCase() || "OTHER"] || STATION_COLORS.OTHER;
+              return (
+                <Link
+                  key={match.id}
+                  to={`/recipe/${match.id}`}
+                  className="instant-jump-pill"
+                >
+                  <span className="w-2 h-2 rounded-full shrink-0" style={{ backgroundColor: stationColor }} />
+                  <span className="truncate max-w-[140px]">{match.name}</span>
+                  <ArrowRight className="w-3 h-3 opacity-75 shrink-0" />
+                </Link>
+              );
+            })}
+          </div>
+        )}
+
+        {(isListening || voiceNotice) && (
+          <div className="voice-status-banner" role="status" aria-live="polite">
+            <div className="flex items-center gap-2.5 min-w-0">
+              {isListening && (
+                <span className="voice-eq" aria-hidden="true">
+                  <span />
+                  <span />
+                  <span />
+                </span>
+              )}
+              <span className="truncate">
+                {isListening
+                  ? "Listening… review transcript, then tap send"
+                  : voiceNotice}
+              </span>
+            </div>
+            <button
+              type="button"
+              onClick={() => {
+                if (isListening) {
+                  handleToggleVoice();
+                } else {
+                  setVoiceNotice(null);
+                }
+              }}
+              className="text-[11px] font-bold uppercase tracking-wider text-[#f6c84c] shrink-0 px-2 py-1"
+            >
+              {isListening ? "Stop" : "Dismiss"}
+            </button>
+          </div>
+        )}
+
+        <div className="search-chips-row scrollbar-hide">
           {quickPrompts.map((prompt) => (
             <button
-              key={prompt}
+              key={prompt.label}
               type="button"
               disabled={loading}
-              onClick={() => handleQuickPrompt(prompt)}
+              onClick={() => handleQuickPrompt(prompt.label)}
               className="glass-prompt-chip"
             >
-              {prompt}
+              {prompt.icon}
+              <span>{prompt.label}</span>
             </button>
           ))}
         </div>
 
         <AnimatePresence>
           {result && (
-            <motion.div 
+            <motion.div
               initial={{ opacity: 0, height: 0 }}
               animate={{ opacity: 1, height: "auto" }}
               exit={{ opacity: 0, height: 0 }}
@@ -915,14 +1279,14 @@ const QuickAISearch = () => {
               </div>
               <div className="ai-result-footer">
                 <span className="ai-result-tag">Generated by Vault AI</span>
-                <button 
+                <button
                   type="button"
                   onClick={() => {
                     setResult(null);
                     setQueryText("");
                     resetTextareaHeight();
                   }}
-                  className="text-[9px] font-mono text-text-3 hover:text-text-2 uppercase tracking-widest"
+                  className="text-[10px] font-semibold text-[var(--color-text-2)] hover:text-[var(--color-text-1)] uppercase tracking-wider"
                 >
                   Clear
                 </button>
@@ -946,11 +1310,11 @@ const ALLERGEN_COLORS: Record<string, string> = {
 };
 
 const STATION_COLORS: Record<string, string> = {
-  GRILL: "var(--color-amber)",
-  SAUTÉ: "var(--color-green)",
-  FRYER: "var(--color-red)",
-  PREP: "var(--color-blue)",
-  OTHER: "var(--color-text-3)"
+  GRILL: "var(--station-grill)",
+  SAUTÉ: "var(--station-saute)",
+  FRYER: "var(--station-fryer)",
+  PREP: "var(--station-prep)",
+  OTHER: "var(--station-other)"
 };
 
 const GridCard = ({ recipe }: { recipe: Recipe }) => {
@@ -968,32 +1332,28 @@ const GridCard = ({ recipe }: { recipe: Recipe }) => {
         style={{ backgroundColor: isBatch ? 'var(--color-amber)' : stationColor }}
       />
       <div className="grid-card-top">
-        <div className="flex justify-between items-start">
-          <div className="grid-card-tags">
-            <span 
-              className="grid-tag station uppercase"
-              style={{ color: stationColor, borderColor: stationColor, backgroundColor: `${stationColor}15` }}
-            >
-              {recipe.station_assignment}
-            </span>
-            <span className={cn("grid-tag category uppercase", isBatch && "batch")}>
-              {isBatch ? "⚙ BATCH" : "MENU"}
-            </span>
-          </div>
-          {recipe.allergens && recipe.allergens.length > 0 && (
-            <div className="flex gap-1 mt-1">
-              {recipe.allergens.map(allergen => (
-                <div 
-                  key={allergen} 
-                  className={cn("w-1.5 h-1.5 rounded-full", ALLERGEN_COLORS[allergen.toLowerCase()] || "bg-gray-400")}
-                  title={allergen}
-                />
-              ))}
-            </div>
-          )}
+        <div className="grid-card-tags">
+          <span 
+            className="grid-tag station uppercase"
+            style={{ color: stationColor, borderColor: stationColor, backgroundColor: `${stationColor}15` }}
+          >
+            {recipe.station_assignment}
+          </span>
+          <span className={cn("grid-tag category uppercase", isBatch && "batch")}>
+            {isBatch ? "⚙ BATCH" : "MENU"}
+          </span>
         </div>
         <h3 className="grid-card-name">{recipe.name}</h3>
       </div>
+      {recipe.allergens && recipe.allergens.length > 0 && (
+        <div className="allergen-chips">
+          {recipe.allergens.map(allergen => (
+            <span key={allergen} className="allergen-chip">
+              {allergen}
+            </span>
+          ))}
+        </div>
+      )}
       {isBatch && <div className="grid-card-batch-icon">⚙</div>}
     </Link>
   );
@@ -1200,6 +1560,8 @@ const STATION_ORDER = ['GRILL', 'SAUTÉ', 'FRYER', 'PREP', 'OTHER'];
 
 const RecipeList = () => {
   const [recipes, setRecipes] = useState<Recipe[]>([]);
+  const [recentWindowDays, setRecentWindowDays] = useState<7 | 10>(7);
+  const [popularOpens, setPopularOpens] = useState<RecipeOpenStat[]>([]);
   const [loading, setLoading] = useState(true);
   const [selectedTag, setSelectedTag] = useState<string | null>(null);
   const [activeDeck, setActiveDeck] = useState<{ recipes: Recipe[], station: string } | null>(null);
@@ -1248,165 +1610,323 @@ const RecipeList = () => {
     return stations;
   }, [groupedRecipes]);
 
-  useEffect(() => {
-    const q = query(collection(db, "recipes"), orderBy("createdAt", "desc"));
-    const unsubscribe = onSnapshot(q, (snapshot) => {
-      const recipeData = snapshot.docs.map(doc => ({
-        id: doc.id,
-        ...doc.data()
-      })) as Recipe[];
-      setRecipes(recipeData);
-      setLoading(false);
+  const recentAddedRecipes = useMemo(() => {
+    const cutoff = Date.now() - recentWindowDays * DAY_MS;
+    return recipes
+      .map((recipe) => ({
+        recipe,
+        createdMs: recipe.createdAt?.toMillis?.() ?? 0,
+      }))
+      .filter((entry) => entry.createdMs >= cutoff)
+      .sort((a, b) => b.createdMs - a.createdMs)
+      .slice(0, 12);
+  }, [recipes, recentWindowDays]);
 
-      // Seed if empty
-      if (recipeData.length === 0 && user) {
-        const seedData = [
-          {
-            name: "Classic Smash Burger",
-            description: "A diner-style classic with a crispy crust and juicy center. Perfected over years of backyard grilling.",
-            base_yield_quantity: 1,
-            base_yield_unit: "burger",
-            station_assignment: "Grill",
-            food_safety_metadata: { min_temp: 160, hold_time: 2, hold_time_minutes: 0 },
-            ingredients: [
-              { id: "i1", name: "Beef Patty (80/20)", quantity: 150, unit: "g" },
-              { id: "i2", name: "Brioche Bun", quantity: 1, unit: "count" },
-              { id: "i3", name: "American Cheese", quantity: 1, unit: "slice" }
-            ],
-            steps: ["Preheat grill to 450F", "Smash patty for 10 seconds", "Cook until 160F internal"],
-            tags: ["Main Course", "Signature"],
-            allergens: ["gluten", "dairy"],
-            private_notes: "Use the heavy press for better crust.",
-            authorUid: user.uid,
-            createdAt: serverTimestamp()
-          },
-          {
-            name: "Truffle Fries",
-            description: "Elevated comfort food. These fries are tossed in premium truffle oil and aged parmesan.",
-            base_yield_quantity: 1,
-            base_yield_unit: "order",
-            station_assignment: "Fryer",
-            food_safety_metadata: { min_temp: 140, hold_time: 4, hold_time_minutes: 0 },
-            ingredients: [
-              { id: "i4", name: "Russet Fries", quantity: 200, unit: "g" },
-              { id: "i5", name: "Truffle Oil", quantity: 5, unit: "ml" },
-              { id: "i6", name: "Parmesan", quantity: 10, unit: "g" }
-            ],
-            steps: ["Fry at 350F for 3.5 mins", "Toss with oil and cheese immediately"],
-            tags: ["Appetizer", "Vegetarian"],
-            allergens: ["dairy"],
-            private_notes: "Don't over-oil or they get soggy.",
-            authorUid: user.uid,
-            createdAt: serverTimestamp()
-          }
-        ];
-        seedData.forEach(async (recipe) => {
-          try {
-            await addDoc(collection(db, "recipes"), recipe);
-          } catch (error) {
-            handleFirestoreError(error, OperationType.CREATE, "recipes");
-          }
-        });
+  useEffect(() => {
+    if (!user) return;
+    let cancelled = false;
+
+    const loadPopularOpens = async () => {
+      try {
+        const opensQuery = query(
+          collection(db, "recipe_opens"),
+          orderBy("openCount", "desc"),
+          limit(10)
+        );
+        const snapshot = await getDocs(opensQuery);
+        if (cancelled) return;
+        const stats = snapshot.docs.map((d) => ({
+          id: d.id,
+          ...(d.data() as Omit<RecipeOpenStat, "id">),
+        }));
+        setPopularOpens(stats);
+      } catch (err) {
+        console.warn("[RecipeOpens] Fetch skipped:", err);
       }
-    }, (error) => {
-      handleFirestoreError(error, OperationType.LIST, "recipes");
-      setLoading(false);
-    });
-    return unsubscribe;
+    };
+
+    void loadPopularOpens();
+    return () => {
+      cancelled = true;
+    };
+  }, [user]);
+
+  const popularOpenedRecipes = useMemo(() => {
+    const recipeMap = new Map(recipes.map((r) => [r.id, r]));
+    return popularOpens
+      .map((stat) => ({
+        stat,
+        recipe: recipeMap.get(stat.recipeId || stat.id),
+      }))
+      .filter((entry): entry is { stat: RecipeOpenStat; recipe: Recipe } => Boolean(entry.recipe));
+  }, [popularOpens, recipes]);
+
+  useEffect(() => {
+    if (!user) return;
+    let cancelled = false;
+    let unsubscribe: (() => void) | undefined;
+
+    const timer = window.setTimeout(() => {
+      if (cancelled) return;
+      const q = query(collection(db, "recipes"), orderBy("createdAt", "desc"));
+      unsubscribe = onSnapshot(q, (snapshot) => {
+        if (cancelled) return;
+        const recipeData = snapshot.docs.map(doc => ({
+          id: doc.id,
+          ...doc.data()
+        })) as Recipe[];
+        setRecipes(recipeData);
+        setLoading(false);
+
+        // Seed if empty
+        if (recipeData.length === 0 && user) {
+          const seedData = [
+            {
+              name: "Classic Smash Burger",
+              description: "A diner-style classic with a crispy crust and juicy center. Perfected over years of backyard grilling.",
+              base_yield_quantity: 1,
+              base_yield_unit: "burger",
+              station_assignment: "Grill",
+              food_safety_metadata: { min_temp: 160, hold_time: 2, hold_time_minutes: 0 },
+              ingredients: [
+                { id: "i1", name: "Beef Patty (80/20)", quantity: 150, unit: "g" },
+                { id: "i2", name: "Brioche Bun", quantity: 1, unit: "count" },
+                { id: "i3", name: "American Cheese", quantity: 1, unit: "slice" }
+              ],
+              steps: ["Preheat grill to 450F", "Smash patty for 10 seconds", "Cook until 160F internal"],
+              tags: ["Main Course", "Signature"],
+              allergens: ["gluten", "dairy"],
+              private_notes: "Use the heavy press for better crust.",
+              authorUid: user.uid,
+              createdAt: serverTimestamp()
+            },
+            {
+              name: "Truffle Fries",
+              description: "Elevated comfort food. These fries are tossed in premium truffle oil and aged parmesan.",
+              base_yield_quantity: 1,
+              base_yield_unit: "order",
+              station_assignment: "Fryer",
+              food_safety_metadata: { min_temp: 140, hold_time: 4, hold_time_minutes: 0 },
+              ingredients: [
+                { id: "i4", name: "Russet Fries", quantity: 200, unit: "g" },
+                { id: "i5", name: "Truffle Oil", quantity: 5, unit: "ml" },
+                { id: "i6", name: "Parmesan", quantity: 10, unit: "g" }
+              ],
+              steps: ["Fry at 350F for 3.5 mins", "Toss with oil and cheese immediately"],
+              tags: ["Appetizer", "Vegetarian"],
+              allergens: ["dairy"],
+              private_notes: "Don't over-oil or they get soggy.",
+              authorUid: user.uid,
+              createdAt: serverTimestamp()
+            }
+          ];
+          seedData.forEach(async (recipe) => {
+            try {
+              await addDoc(collection(db, "recipes"), recipe);
+            } catch (error) {
+              handleFirestoreError(error, OperationType.CREATE, "recipes");
+            }
+          });
+        }
+      }, (error) => {
+        handleFirestoreError(error, OperationType.LIST, "recipes");
+        setLoading(false);
+      });
+    }, 0);
+
+    return () => {
+      cancelled = true;
+      window.clearTimeout(timer);
+      unsubscribe?.();
+    };
   }, [user]);
 
   if (loading) return <div className="flex justify-center py-20"><Loader2 className="w-8 h-8 animate-spin text-green" /></div>;
 
   return (
-    <div className="page-container max-w-7xl mx-auto px-5 pb-12 w-full box-sizing-border-box overflow-x-hidden">
+    <div className="page-container max-w-7xl mx-auto px-4 pb-12 w-full box-sizing-border-box overflow-x-hidden">
       {/* AI Search Integration */}
-      <QuickAISearch />
+      <QuickAISearch recipes={recipes} />
 
-      {/* Row 2: Category Filters */}
-      <div className="w-full mb-5">
-        <div className="flex items-center gap-2 overflow-x-auto scrollbar-hide py-1 md:flex-wrap">
+      {/* Category Filters */}
+      <div className="category-chips-row scrollbar-hide">
+        <button 
+          type="button"
+          onClick={() => setSelectedTag(null)}
+          className={cn("category-chip", !selectedTag && "active")}
+        >
+          All
+        </button>
+        {allTags.map(tag => (
           <button 
             type="button"
-            onClick={() => setSelectedTag(null)}
-            className={cn(
-              "min-h-[44px] px-4 py-2 rounded-full text-xs font-semibold tracking-wide transition-colors border whitespace-nowrap shrink-0 cursor-pointer",
-              !selectedTag
-                ? "bg-[#18181b] border-[#18181b] text-white dark:bg-[#faf8f3] dark:border-[#faf8f3] dark:text-[#18181b]"
-                : "bg-white dark:bg-[#1c1c21] border-[#e5dfd3] dark:border-[#34343d] text-[#18181b] dark:text-[#faf8f3] hover:border-[#cfc8b8]"
-            )}
+            key={tag}
+            onClick={() => setSelectedTag(selectedTag === tag ? null : tag)}
+            className={cn("category-chip", selectedTag === tag && "active")}
           >
-            All
+            {tag}
           </button>
-          {allTags.map(tag => (
-            <button 
-              type="button"
-              key={tag}
-              onClick={() => setSelectedTag(selectedTag === tag ? null : tag)}
-              className={cn(
-                "min-h-[44px] px-4 py-2 rounded-full text-xs font-semibold tracking-wide transition-colors border whitespace-nowrap shrink-0 cursor-pointer",
-                selectedTag === tag
-                  ? "bg-[#18181b] border-[#18181b] text-white dark:bg-[#faf8f3] dark:border-[#faf8f3] dark:text-[#18181b]"
-                  : "bg-white dark:bg-[#1c1c21] border-[#e5dfd3] dark:border-[#34343d] text-[#18181b] dark:text-[#faf8f3] hover:border-[#cfc8b8]"
-              )}
-            >
-              {tag}
-            </button>
-          ))}
-        </div>
+        ))}
       </div>
 
-      {/* Row 3: Primary Action */}
-      <div className="w-full mb-7">
-        <Link 
-          to="/add" 
-          className="w-full sm:w-auto inline-flex items-center justify-center gap-2 min-h-[48px] px-6 py-3 bg-[#18181b] dark:bg-[#f6c84c] text-white dark:text-[#18181b] border border-transparent hover:opacity-90 rounded-full text-xs font-bold tracking-wider uppercase shadow-sm transition-opacity whitespace-nowrap cursor-pointer"
-        >
-          <Plus className="w-4 h-4" />
-          <span>NEW RECIPE</span>
-        </Link>
-      </div>
+      {/* Recently Added Recipes Row (7 or 10 days) above Popularly Opened Recipes */}
+      <section aria-label="Recently added and popularly opened recipes" className="home-highlights-stack">
+        <div className="highlight-panel">
+          <div className="highlight-panel-header">
+            <span className="highlight-panel-title">
+              <Clock className="w-3.5 h-3.5 text-[#00a87e]" />
+              <span>Recently Added</span>
+            </span>
+            <div className="flex items-center gap-1.5" role="tablist" aria-label="Recently added timeframe">
+              {([7, 10] as const).map((days) => (
+                <button
+                  key={days}
+                  type="button"
+                  role="tab"
+                  aria-selected={recentWindowDays === days}
+                  onClick={() => setRecentWindowDays(days)}
+                  className={cn(
+                    "min-h-[32px] px-2.5 py-1 rounded-full text-[11px] font-bold border transition-colors cursor-pointer",
+                    recentWindowDays === days
+                      ? "bg-[#18181b] border-[#18181b] text-white dark:bg-[#faf8f3] dark:border-[#faf8f3] dark:text-[#18181b]"
+                      : "bg-[var(--canvas)] border-[var(--color-border)] text-[var(--color-text-2)] hover:text-[var(--color-text-1)]"
+                  )}
+                >
+                  {days}d
+                </button>
+              ))}
+            </div>
+          </div>
+
+          {recentAddedRecipes.length > 0 ? (
+            <div className="recent-strip scrollbar-hide">
+              {recentAddedRecipes.map(({ recipe, createdMs }) => {
+                const stationColor = STATION_COLORS[recipe.station_assignment?.toUpperCase() || "OTHER"] || STATION_COLORS.OTHER;
+                return (
+                  <Link
+                    key={recipe.id}
+                    to={`/recipe/${recipe.id}`}
+                    className="recent-card"
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="recent-badge new">New</span>
+                      <span className="text-[10px] font-semibold text-[var(--color-text-2)] whitespace-nowrap">
+                        {formatRelativeAge(createdMs)}
+                      </span>
+                    </div>
+                    <div className="text-[13px] font-bold text-[var(--color-text-1)] leading-snug line-clamp-2">
+                      {recipe.name}
+                    </div>
+                    <div className="flex items-center gap-1.5 min-w-0">
+                      <span className="w-2 h-2 rounded-full shrink-0" style={{ backgroundColor: stationColor }} />
+                      <span className="text-[10px] font-bold uppercase tracking-wider truncate" style={{ color: stationColor }}>
+                        {recipe.station_assignment}
+                      </span>
+                    </div>
+                  </Link>
+                );
+              })}
+            </div>
+          ) : (
+            <p className="text-[12px] text-[var(--color-text-2)] py-1">
+              No newly created recipes in the last {recentWindowDays} days.
+            </p>
+          )}
+        </div>
+
+        <div className="highlight-panel">
+          <div className="highlight-panel-header">
+            <span className="highlight-panel-title">
+              <TrendingUp className="w-3.5 h-3.5 text-[#c78d00] dark:text-[#f5c242]" />
+              <span>Popularly Opened Recipes</span>
+            </span>
+            <span className="highlight-panel-meta">All Users</span>
+          </div>
+          <p className="text-[11px] text-[var(--color-text-2)] mb-2.5 leading-snug">
+            Most-opened recipes across every team member in the vault — ranked by total recipe opens.
+          </p>
+
+          {popularOpenedRecipes.length > 0 ? (
+            <div className="recent-strip scrollbar-hide">
+              {popularOpenedRecipes.map(({ stat, recipe }, idx) => {
+                const stationColor = STATION_COLORS[recipe.station_assignment?.toUpperCase() || "OTHER"] || STATION_COLORS.OTHER;
+                return (
+                  <Link
+                    key={recipe.id}
+                    to={`/recipe/${recipe.id}`}
+                    className="recent-card"
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="recent-badge edited">#{idx + 1}</span>
+                      <span className="inline-flex items-center gap-1 text-[10px] font-semibold text-[var(--color-text-2)] whitespace-nowrap">
+                        <Eye className="w-3 h-3" />
+                        <span>{stat.openCount} {stat.openCount === 1 ? "open" : "opens"}</span>
+                      </span>
+                    </div>
+                    <div className="text-[13px] font-bold text-[var(--color-text-1)] leading-snug line-clamp-2">
+                      {recipe.name}
+                    </div>
+                    <div className="flex items-center gap-1.5 min-w-0">
+                      <span className="w-2 h-2 rounded-full shrink-0" style={{ backgroundColor: stationColor }} />
+                      <span className="text-[10px] font-bold uppercase tracking-wider truncate" style={{ color: stationColor }}>
+                        {recipe.station_assignment}
+                      </span>
+                    </div>
+                  </Link>
+                );
+              })}
+            </div>
+          ) : (
+            <p className="text-[12px] text-[var(--color-text-2)] py-1">
+              Open any recipe to start tracking the most viewed dishes across all users.
+            </p>
+          )}
+        </div>
+      </section>
 
       {/* Station Sections */}
-      <div className="space-y-4">
+      <div>
         {stationsToRender.map(station => {
           const stationRecipes = groupedRecipes[station];
           const isCollapsed = collapsedStations[station];
+          const stationColor = STATION_COLORS[station] || STATION_COLORS.OTHER;
           
           return (
             <div
               key={station}
-              className={cn(
-                "station-section bg-white dark:bg-[#1c1c21] border border-[#e5dfd3] dark:border-[#2e2e36] rounded-[24px] shadow-[0_2px_10px_rgba(24,24,27,0.03)] overflow-hidden",
-                isCollapsed && "collapsed"
-              )}
+              className={cn("station-section", isCollapsed && "collapsed")}
             >
-              <div className="flex items-center justify-between gap-2 p-2.5">
+              <div className="station-card-row">
                 <button
                   type="button"
                   onClick={() => toggleStation(station)}
                   aria-expanded={!isCollapsed}
-                  className="flex-1 min-w-0 flex items-center justify-between gap-3 min-h-[56px] px-3.5 py-2.5 rounded-2xl hover:bg-[#faf8f3] dark:hover:bg-white/5 transition-colors text-left cursor-pointer"
+                  className="station-card-trigger"
                 >
-                  <div className="flex flex-col gap-0.5 min-w-0">
+                  <div className="flex items-center gap-3 min-w-0">
                     <span
-                      className="text-sm font-bold tracking-wider uppercase truncate"
-                      style={{ color: STATION_COLORS[station] || STATION_COLORS.OTHER }}
-                    >
-                      {station}
-                    </span>
-                    <span className="text-xs font-semibold text-[#52525b] dark:text-[#c4c4cc]">
-                      {stationRecipes.length} recipe{stationRecipes.length !== 1 ? 's' : ''}
-                    </span>
+                      className="station-dot"
+                      style={{ backgroundColor: stationColor }}
+                    />
+                    <div className="min-w-0">
+                      <div
+                        className="station-name truncate"
+                        style={{ color: stationColor }}
+                      >
+                        {station}
+                      </div>
+                      <div className="station-count">
+                        {stationRecipes.length} recipe{stationRecipes.length !== 1 ? 's' : ''}
+                      </div>
+                    </div>
                   </div>
-                  <ChevronDown className="station-header-chevron w-4 h-4 text-[#52525b] dark:text-[#c4c4cc] shrink-0" />
+                  <ChevronDown className="station-header-chevron w-4 h-4 shrink-0" />
                 </button>
-
-                <div className="w-px h-8 bg-[#e5dfd3] dark:bg-[#34343d] shrink-0" />
 
                 <button 
                   type="button"
                   onClick={() => setActiveDeck({ recipes: stationRecipes, station })}
-                  className="flex items-center justify-center gap-1.5 min-h-[44px] px-4 py-2.5 bg-[#f3efe6] dark:bg-[#26262c] border border-[#e5dfd3] dark:border-[#383842] rounded-full text-xs font-semibold text-[#18181b] dark:text-[#faf8f3] hover:bg-[#f6c84c] hover:text-[#18181b] hover:border-[#f6c84c] transition-colors shrink-0 cursor-pointer"
+                  className="btn-briefing"
                 >
                   <Zap className="w-3.5 h-3.5" />
                   <span>BRIEFING</span>
@@ -1414,7 +1934,7 @@ const RecipeList = () => {
               </div>
               
               {!isCollapsed && (
-                <div className="station-grid px-3.5 pb-3.5 pt-2 border-t border-[#e5dfd3] dark:border-[#2e2e36]">
+                <div className="station-grid">
                   {stationRecipes.map(recipe => (
                     <GridCard key={recipe.id} recipe={recipe} />
                   ))}
@@ -1425,7 +1945,7 @@ const RecipeList = () => {
         })}
 
         {filteredRecipes.length === 0 && (
-          <div className="py-20 text-center border border-dashed border-border rounded-2xl">
+          <div className="py-20 text-center border border-dashed border-border rounded-[20px]">
             <ChefHat className="w-12 h-12 text-text-3 mx-auto mb-4 opacity-20" />
             <p className="text-text-3 font-mono text-xs uppercase tracking-widest">No recipes found in the vault.</p>
           </div>
@@ -1520,7 +2040,8 @@ const RecipeForm = () => {
         // Update existing
         await setDoc(doc(db, "recipes", id), {
           ...formData,
-          authorUid: user.uid, 
+          authorUid: user.uid,
+          updatedAt: serverTimestamp(),
         }, { merge: true });
       } else {
         // Create new
@@ -2112,6 +2633,7 @@ const RecipeDetail = () => {
   const [yieldMultiplier, setYieldMultiplier] = useState(1);
   const [scalingMode, setScalingMode] = useState<"portion" | "batch">("portion");
   const [loading, setLoading] = useState(true);
+  const trackedOpenIdRef = useRef<string | null>(null);
   const { user, isAdmin } = useAuth();
 
   const handleDelete = async () => {
@@ -2126,16 +2648,33 @@ const RecipeDetail = () => {
 
   useEffect(() => {
     if (!id) return;
-    const recipeRef = doc(db, "recipes", id);
-    const unsubscribe = onSnapshot(recipeRef, (snapshot) => {
-      if (snapshot.exists()) {
-        setRecipe({ id: snapshot.id, ...snapshot.data() } as Recipe);
-      }
-      setLoading(false);
-    }, (error) => {
-      handleFirestoreError(error, OperationType.GET, `recipes/${id}`);
-    });
-    return unsubscribe;
+    let cancelled = false;
+    let unsubscribe: (() => void) | undefined;
+
+    const timer = window.setTimeout(() => {
+      if (cancelled) return;
+      const recipeRef = doc(db, "recipes", id);
+      unsubscribe = onSnapshot(recipeRef, (snapshot) => {
+        if (cancelled) return;
+        if (snapshot.exists()) {
+          const loaded = { id: snapshot.id, ...snapshot.data() } as Recipe;
+          setRecipe(loaded);
+          if (auth.currentUser && trackedOpenIdRef.current !== snapshot.id) {
+            trackedOpenIdRef.current = snapshot.id;
+            void recordRecipeOpen(loaded);
+          }
+        }
+        setLoading(false);
+      }, (error) => {
+        handleFirestoreError(error, OperationType.GET, `recipes/${id}`);
+      });
+    }, 0);
+
+    return () => {
+      cancelled = true;
+      window.clearTimeout(timer);
+      unsubscribe?.();
+    };
   }, [id]);
 
   const formatHoldTime = (hours: number, minutes: number) => {
@@ -2410,6 +2949,15 @@ const AISearch = () => {
   const [messages, setMessages] = useState<{ role: "user" | "ai"; content: string }[]>([]);
   const [loading, setLoading] = useState(false);
   const { user } = useAuth();
+  const location = useLocation();
+  const inputRef = useRef<HTMLInputElement | null>(null);
+
+  useEffect(() => {
+    const rafId = requestAnimationFrame(() => {
+      inputRef.current?.focus();
+    });
+    return () => cancelAnimationFrame(rafId);
+  }, [location.key, (location.state as { focusAt?: number } | null)?.focusAt]);
 
   const handleSearch = async (e: React.FormEvent | string) => {
     if (typeof e !== "string") e.preventDefault();
@@ -2419,6 +2967,7 @@ const AISearch = () => {
     setQueryText("");
     setMessages(prev => [...prev, { role: "user", content: userMsg }]);
     setLoading(true);
+    void recordSearchQuery(userMsg);
 
     try {
       // 1. Fetch recipes from Firestore for context
@@ -2472,8 +3021,8 @@ const AISearch = () => {
   ];
 
   return (
-    <div className="max-w-4xl mx-auto px-4 py-12 flex flex-col h-[calc(100vh-120px)]">
-      <div className="flex items-center gap-4 mb-8">
+    <div className="max-w-4xl mx-auto px-4 py-6 flex flex-col h-[calc(100dvh-164px)]">
+      <div className="flex items-center gap-4 mb-6">
         <div className="w-[44px] h-[44px] bg-green-bg border border-green-dim rounded-xl flex items-center justify-center">
           <span className="text-[20px] text-green">✦</span>
         </div>
@@ -2483,7 +3032,7 @@ const AISearch = () => {
         </div>
       </div>
 
-      <div className="flex-1 overflow-y-auto space-y-6 mb-6 pr-4 scrollbar-thin scrollbar-thumb-border">
+      <div className="flex-1 overflow-y-auto space-y-6 mb-4 pr-2 scrollbar-thin scrollbar-thumb-border">
         {messages.length === 0 && (
           <div className="h-full flex flex-col items-start justify-center max-w-md mx-auto w-full">
             <span className="ai-suggestion-label text-text-3 mb-4">Suggested Queries</span>
@@ -2492,7 +3041,7 @@ const AISearch = () => {
                 <button 
                   key={i}
                   onClick={() => handleSearch(q.text)}
-                  className="flex items-center justify-between w-full bg-surface border border-border rounded-xl p-[12px_14px] hover:bg-elevated hover:border-border-hi transition-all text-left"
+                  className="flex items-center justify-between w-full bg-surface border border-border rounded-xl p-[12px_14px] min-h-[44px] hover:bg-elevated hover:border-border-hi transition-all text-left"
                 >
                   <div className="flex items-center gap-3">
                     <span className="text-base">{q.emoji}</span>
@@ -2541,16 +3090,18 @@ const AISearch = () => {
 
       <form onSubmit={handleSearch} className="relative">
         <input 
+          ref={inputRef}
           type="text"
           value={queryText}
           onChange={(e) => setQueryText(e.target.value)}
           placeholder="e.g., 'How do I prep the Smash Burger?'"
-          className="vault-assistant-input w-full bg-surface border border-border rounded-xl px-6 py-4 text-text-1 placeholder:text-text-3 focus:outline-none focus:ring-2 focus:ring-green/20 focus:border-green/50 transition-all"
+          className="vault-assistant-input w-full bg-surface border border-border rounded-xl pl-5 pr-14 py-3.5 text-text-1 placeholder:text-text-3 focus:outline-none focus:ring-2 focus:ring-green/20 focus:border-green/50 transition-all"
         />
         <button 
           type="submit"
           disabled={loading}
-          className="absolute right-3 top-1/2 -translate-y-1/2 w-10 h-10 bg-green hover:bg-green/80 disabled:opacity-50 disabled:hover:bg-green text-white rounded-lg flex items-center justify-center transition-colors"
+          aria-label="Send question"
+          className="absolute right-2 top-1/2 -translate-y-1/2 w-11 h-11 bg-green hover:bg-green/80 disabled:opacity-50 disabled:hover:bg-green text-white rounded-lg flex items-center justify-center transition-colors"
         >
           <Send className="w-5 h-5" />
         </button>
@@ -2676,6 +3227,199 @@ const AdminGuard = ({ children }: { children: React.ReactNode }) => {
   return <>{children}</>;
 };
 
+const BOTTOM_NAV_ROUTES = ["/", "/search", "/admin"];
+
+const useShowBottomNav = () => {
+  const { pathname } = useLocation();
+  const { user, loading, userProfile } = useAuth();
+  const isAuthorized = !loading && !!user && (userProfile?.role === 'admin' || userProfile?.status === 'approved');
+  return isAuthorized && BOTTOM_NAV_ROUTES.includes(pathname);
+};
+
+const BottomNav = () => {
+  const showBottomNav = useShowBottomNav();
+  const { pathname } = useLocation();
+  const navigate = useNavigate();
+  const [showBriefingPicker, setShowBriefingPicker] = useState(false);
+  const [pickerLoading, setPickerLoading] = useState(false);
+  const [pickerError, setPickerError] = useState<string | null>(null);
+  const [stationGroups, setStationGroups] = useState<Record<string, Recipe[]>>({});
+  const [activeDeck, setActiveDeck] = useState<{ recipes: Recipe[]; station: string } | null>(null);
+
+  useEffect(() => {
+    setShowBriefingPicker(false);
+    setActiveDeck(null);
+  }, [pathname]);
+
+  const stations = useMemo(() => {
+    const ordered = STATION_ORDER.filter(s => (stationGroups[s]?.length || 0) > 0);
+    Object.keys(stationGroups).forEach(s => {
+      if (!STATION_ORDER.includes(s) && stationGroups[s].length > 0) {
+        ordered.push(s);
+      }
+    });
+    return ordered;
+  }, [stationGroups]);
+
+  const openBriefingPicker = async () => {
+    setShowBriefingPicker(true);
+    setPickerLoading(true);
+    setPickerError(null);
+    try {
+      const q = query(collection(db, "recipes"), orderBy("createdAt", "desc"));
+      const snapshot = await getDocs(q);
+      const recipeData = snapshot.docs.map(d => ({ id: d.id, ...d.data() })) as Recipe[];
+      const grouped = recipeData.reduce((acc, recipe) => {
+        const station = recipe.station_assignment?.toUpperCase() || 'OTHER';
+        if (!acc[station]) acc[station] = [];
+        acc[station].push(recipe);
+        return acc;
+      }, {} as Record<string, Recipe[]>);
+      setStationGroups(grouped);
+    } catch (err) {
+      console.warn("[BottomNav] Failed to load stations for briefing:", err);
+      setPickerError("Unable to load stations right now.");
+    } finally {
+      setPickerLoading(false);
+    }
+  };
+
+  if (!showBottomNav) return null;
+
+  return (
+    <>
+      <nav className="bottom-nav" aria-label="Primary navigation">
+        <div className="bottom-nav-inner">
+          <button
+            type="button"
+            onClick={() => {
+              setShowBriefingPicker(false);
+              if (pathname === "/") {
+                window.scrollTo({ top: 0, behavior: "smooth" });
+              } else {
+                navigate("/");
+              }
+            }}
+            className={cn("bottom-nav-item", pathname === "/" && "active")}
+            aria-label="Home"
+          >
+            <Home className="w-5 h-5" />
+            <span>Home</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => {
+              setShowBriefingPicker(false);
+              navigate("/search", { state: { focusAt: Date.now() } });
+            }}
+            className={cn("bottom-nav-ask", pathname === "/search" && "active")}
+            aria-label="Ask AI"
+          >
+            <span className="bottom-nav-ask-circle">
+              <Mic className="w-6 h-6" />
+            </span>
+            <span className="bottom-nav-ask-label">Ask</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={openBriefingPicker}
+            className={cn("bottom-nav-item", (showBriefingPicker || !!activeDeck) && "active")}
+            aria-label="Briefing"
+          >
+            <Zap className="w-5 h-5" />
+            <span>Briefing</span>
+          </button>
+        </div>
+      </nav>
+
+      {showBriefingPicker && (
+        <div
+          className="station-picker-backdrop"
+          onClick={() => setShowBriefingPicker(false)}
+          role="dialog"
+          aria-modal="true"
+          aria-label="Select station briefing"
+        >
+          <div className="station-picker-sheet" onClick={(e) => e.stopPropagation()}>
+            <div className="flex items-center justify-between mb-3">
+              <div>
+                <h3 className="text-base font-extrabold text-[var(--color-text-1)]">Station Briefing</h3>
+                <p className="text-xs text-[var(--color-text-2)]">Choose a station to start its briefing</p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setShowBriefingPicker(false)}
+                className="w-11 h-11 rounded-full flex items-center justify-center border border-[var(--color-border)] bg-[var(--canvas)] text-[var(--color-text-1)] cursor-pointer"
+                aria-label="Close station picker"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            {pickerLoading ? (
+              <div className="py-10 flex justify-center">
+                <Loader2 className="w-6 h-6 animate-spin text-[var(--color-text-2)]" />
+              </div>
+            ) : pickerError ? (
+              <div className="py-6 text-center text-xs text-[var(--color-text-2)]">{pickerError}</div>
+            ) : stations.length === 0 ? (
+              <div className="py-6 text-center text-xs text-[var(--color-text-2)]">No stations available yet.</div>
+            ) : (
+              <div className="space-y-2 max-h-[60vh] overflow-y-auto">
+                {stations.map((station) => {
+                  const stationRecipes = stationGroups[station];
+                  const stationColor = STATION_COLORS[station] || STATION_COLORS.OTHER;
+                  return (
+                    <button
+                      key={station}
+                      type="button"
+                      onClick={() => {
+                        setShowBriefingPicker(false);
+                        setActiveDeck({ recipes: stationRecipes, station });
+                      }}
+                      className="station-picker-row"
+                    >
+                      <div className="flex items-center gap-3 min-w-0">
+                        <span className="station-dot" style={{ backgroundColor: stationColor }} />
+                        <div className="min-w-0">
+                          <div className="station-name truncate" style={{ color: stationColor }}>
+                            {station}
+                          </div>
+                          <div className="station-count">
+                            {stationRecipes.length} recipe{stationRecipes.length !== 1 ? 's' : ''}
+                          </div>
+                        </div>
+                      </div>
+                      <ArrowRight className="w-4 h-4 text-[var(--color-text-2)] shrink-0" />
+                    </button>
+                  );
+                })}
+              </div>
+            )}
+          </div>
+        </div>
+      )}
+
+      <AnimatePresence>
+        {activeDeck && (
+          <QuickReferenceDeck
+            recipes={activeDeck.recipes}
+            stationName={activeDeck.station}
+            onClose={() => setActiveDeck(null)}
+          />
+        )}
+      </AnimatePresence>
+    </>
+  );
+};
+
+const MainShell = ({ children }: { children: React.ReactNode }) => {
+  const showBottomNav = useShowBottomNav();
+  return <main className={cn(showBottomNav && "has-bottom-nav")}>{children}</main>;
+};
+
 export default function App() {
   if (!isFirebaseConfigured) {
     return (
@@ -2702,20 +3446,11 @@ export default function App() {
 
   return (
     <ThemeProvider>
-      <div className="min-h-screen relative isolate bg-[#faf8f3] dark:bg-[#121215] text-[var(--text-1)] selection:bg-[#f6c84c]/40 transition-colors duration-300">
-        {/* Warm sunlit cream / amber ambient glow */}
-        <div
-          aria-hidden="true"
-          className="fixed inset-0 pointer-events-none -z-10"
-          style={{
-            background:
-              "radial-gradient(circle at 88% 10%, rgba(246, 200, 76, 0.24), transparent 52%), radial-gradient(circle at 12% 88%, rgba(246, 200, 76, 0.12), transparent 50%)",
-          }}
-        />
+      <div className="min-h-screen relative isolate bg-[var(--color-base)] text-[var(--color-text-1)] selection:bg-[#F5C242]/40 transition-colors duration-300">
         <AuthProvider>
           <Router>
             <Header />
-            <main>
+            <MainShell>
               <Routes>
                 <Route path="/login" element={<Login />} />
                 <Route path="/" element={<ProtectedRoute><AuthorizationGuard><RecipeList /></AuthorizationGuard></ProtectedRoute>} />
@@ -2725,7 +3460,8 @@ export default function App() {
                 <Route path="/edit/:id" element={<ProtectedRoute><AuthorizationGuard><RecipeForm /></AuthorizationGuard></ProtectedRoute>} />
                 <Route path="/admin" element={<ProtectedRoute><AuthorizationGuard><AdminGuard><AdminDashboard /></AdminGuard></AuthorizationGuard></ProtectedRoute>} />
               </Routes>
-            </main>
+            </MainShell>
+            <BottomNav />
           </Router>
         </AuthProvider>
       </div>

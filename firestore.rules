@@ -73,7 +73,7 @@ service cloud.firestore {
 
     function isValidRecipe(data) {
       let requiredFields = ['name', 'base_yield_quantity', 'base_yield_unit', 'station_assignment', 'ingredients', 'steps', 'authorUid', 'createdAt', 'food_safety_metadata'];
-      let optionalFields = ['private_notes', 'tags', 'description', 'type', 'batchYield', 'batchYieldUnit', 'storage', 'allergens'];
+      let optionalFields = ['private_notes', 'tags', 'description', 'type', 'batchYield', 'batchYieldUnit', 'storage', 'allergens', 'updatedAt'];
       
       return data.keys().hasAll(requiredFields) &&
              data.keys().hasOnly(requiredFields.concat(optionalFields)) &&
@@ -96,23 +96,41 @@ service cloud.firestore {
              (!('batchYield' in data) || (data.batchYield is number)) &&
              (!('batchYieldUnit' in data) || (data.batchYieldUnit is string)) &&
              (!('storage' in data) || (data.storage is string)) &&
+             (!('updatedAt' in data) || (data.updatedAt is timestamp)) &&
              data.authorUid is string &&
              data.createdAt is timestamp;
+    }
+
+    function isValidSearchStat(data) {
+      return data.keys().hasAll(['query', 'normalized', 'count', 'lastSearchedAt']) &&
+             data.keys().hasOnly(['query', 'normalized', 'count', 'lastSearchedAt']) &&
+             data.query is string && data.query.size() >= 1 && data.query.size() <= 120 &&
+             data.normalized is string && data.normalized.size() >= 1 && data.normalized.size() <= 120 &&
+             data.count is number && data.count >= 1 &&
+             data.lastSearchedAt is timestamp;
+    }
+
+    function isValidRecipeOpenStat(data) {
+      return data.keys().hasAll(['recipeId', 'name', 'station', 'openCount', 'lastOpenedAt']) &&
+             data.keys().hasOnly(['recipeId', 'name', 'station', 'openCount', 'lastOpenedAt']) &&
+             data.recipeId is string && data.recipeId.size() >= 1 && data.recipeId.size() <= 128 &&
+             data.name is string && data.name.size() >= 1 && data.name.size() <= 200 &&
+             data.station is string && data.station.size() >= 1 && data.station.size() <= 50 &&
+             data.openCount is number && data.openCount >= 1 &&
+             data.lastOpenedAt is timestamp;
     }
 
     // ===============================================================
     // Rules
     // ===============================================================
 
-    match /users {
+    match /users/{userId} {
+      allow get: if isOwner(userId) || isAdmin();
       allow list: if isAdmin();
-      match /{userId} {
-        allow get: if isOwner(userId) || isAdmin();
-        allow create: if isOwner(userId) && isValidUser(request.resource.data) && 
-                        (request.resource.data.role == null || 
-                         (request.resource.data.role == 'admin' && request.auth.token.email == "fatsogee8@gmail.com" && request.auth.token.email_verified == true));
-        allow update: if (isOwner(userId) && isValidUser(request.resource.data) && request.resource.data.role == resource.data.role) || isAdmin();
-      }
+      allow create: if isOwner(userId) && isValidUser(request.resource.data) && 
+                      (request.resource.data.role == null || 
+                       (request.resource.data.role == 'admin' && request.auth.token.email == "fatsogee8@gmail.com" && request.auth.token.email_verified == true));
+      allow update: if (isOwner(userId) && isValidUser(request.resource.data) && request.resource.data.role == resource.data.role) || isAdmin();
     }
 
     match /recipes/{recipeId} {
@@ -121,6 +139,26 @@ service cloud.firestore {
       allow update: if isAuthenticated() && isValidRecipe(request.resource.data) && 
                       ((resource.data.authorUid == request.auth.uid && request.resource.data.authorUid == resource.data.authorUid && request.resource.data.createdAt == resource.data.createdAt) || isAdmin());
       allow delete: if isAuthenticated() && (resource.data.authorUid == request.auth.uid || isAdmin());
+    }
+
+    match /search_analytics/{searchId} {
+      allow read: if isAuthenticated();
+      allow create: if isAuthenticated() && isValidSearchStat(request.resource.data) && request.resource.data.count == 1;
+      allow update: if isAuthenticated() && isValidSearchStat(request.resource.data) &&
+                      request.resource.data.normalized == resource.data.normalized &&
+                      request.resource.data.count == resource.data.count + 1;
+    }
+
+    match /recipe_opens/{recipeId} {
+      allow read: if isAuthenticated();
+      allow create: if isAuthenticated() &&
+                      isValidRecipeOpenStat(request.resource.data) &&
+                      request.resource.data.recipeId == recipeId &&
+                      request.resource.data.openCount == 1;
+      allow update: if isAuthenticated() &&
+                      isValidRecipeOpenStat(request.resource.data) &&
+                      request.resource.data.recipeId == resource.data.recipeId &&
+                      request.resource.data.openCount == resource.data.openCount + 1;
     }
   }
 }

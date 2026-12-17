@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { collection, onSnapshot, doc, updateDoc } from 'firebase/firestore';
-import { db, handleFirestoreError, OperationType } from '../firebase';
-import { Loader2, CheckCircle, XCircle, Clock } from 'lucide-react';
+import { db } from '../firebase';
+import { Loader2, CheckCircle, XCircle } from 'lucide-react';
 
 interface User {
   uid: string;
@@ -28,27 +28,49 @@ const ROLE_LABELS: Record<string, string> = {
 export const AdminDashboard = () => {
   const [users, setUsers] = useState<User[]>([]);
   const [loading, setLoading] = useState(true);
+  const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [activeTab, setActiveTab] = useState<'pending' | 'approved' | 'all'>('pending');
   const [actionLoading, setActionLoading] = useState<string | null>(null);
 
   useEffect(() => {
+    let cancelled = false;
+    let unsubscribe: (() => void) | null = null;
     const usersRef = collection(db, 'users');
-    const unsubscribe = onSnapshot(usersRef, (snapshot) => {
-      const usersData = snapshot.docs.map(d => ({
-        uid: d.id,
-        ...d.data()
-      })) as User[];
-      setUsers(usersData);
-      setLoading(false);
-    }, (error) => {
-      handleFirestoreError(error, OperationType.LIST, 'users');
-      setLoading(false);
-    });
-    return () => unsubscribe();
+
+    const timerId = window.setTimeout(() => {
+      if (cancelled) return;
+      unsubscribe = onSnapshot(usersRef, (snapshot) => {
+        if (cancelled) return;
+        const usersData = snapshot.docs.map(d => ({
+          uid: d.id,
+          ...d.data()
+        })) as User[];
+        setUsers(usersData);
+        setErrorMsg(null);
+        setLoading(false);
+      }, (error) => {
+        if (cancelled) return;
+        console.warn('[AdminDashboard] Failed to load users:', error);
+        const code = (error as { code?: string })?.code;
+        setErrorMsg(
+          code === 'permission-denied'
+            ? 'Missing Firestore permissions to list users. Publish the updated firestore.rules in Firebase Console and refresh.'
+            : 'Unable to load users right now. Please try again.'
+        );
+        setLoading(false);
+      });
+    }, 0);
+
+    return () => {
+      cancelled = true;
+      window.clearTimeout(timerId);
+      if (unsubscribe) unsubscribe();
+    };
   }, []);
 
   const approveUser = async (uid: string, requestedRole: string) => {
     setActionLoading(uid + '-approve');
+    setErrorMsg(null);
     try {
       await updateDoc(doc(db, 'users', uid), {
         status: 'approved',
@@ -56,7 +78,8 @@ export const AdminDashboard = () => {
         approvedAt: new Date(),
       });
     } catch (error) {
-      handleFirestoreError(error, OperationType.UPDATE, `users/${uid}`);
+      console.warn('[AdminDashboard] Failed to approve user:', error);
+      setErrorMsg('Failed to approve user. Check admin permissions and try again.');
     } finally {
       setActionLoading(null);
     }
@@ -64,13 +87,15 @@ export const AdminDashboard = () => {
 
   const rejectUser = async (uid: string) => {
     setActionLoading(uid + '-reject');
+    setErrorMsg(null);
     try {
       await updateDoc(doc(db, 'users', uid), {
         status: 'rejected',
         role: null,
       });
     } catch (error) {
-      handleFirestoreError(error, OperationType.UPDATE, `users/${uid}`);
+      console.warn('[AdminDashboard] Failed to reject user:', error);
+      setErrorMsg('Failed to reject user. Check admin permissions and try again.');
     } finally {
       setActionLoading(null);
     }
@@ -159,6 +184,25 @@ export const AdminDashboard = () => {
         ))}
       </div>
 
+      {errorMsg && (
+        <div
+          role="alert"
+          style={{
+            marginBottom: '16px',
+            padding: '12px 14px',
+            borderRadius: '10px',
+            background: 'rgba(239,68,68,0.08)',
+            border: '1px solid rgba(239,68,68,0.25)',
+            color: 'var(--red)',
+            fontFamily: 'var(--body)',
+            fontSize: '13px',
+            lineHeight: 1.45,
+          }}
+        >
+          {errorMsg}
+        </div>
+      )}
+
       {/* User list */}
       {filteredUsers.length === 0 ? (
         <div style={{
@@ -174,7 +218,7 @@ export const AdminDashboard = () => {
       ) : (
         <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
           {filteredUsers.map(user => {
-            const statusCfg = STATUS_CONFIG[user.status];
+            const statusCfg = STATUS_CONFIG[user.status] || STATUS_CONFIG.pending;
             return (
               <div
                 key={user.uid}
