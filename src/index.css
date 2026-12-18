@@ -3,39 +3,45 @@
 @custom-variant dark (&:where(.dark, .dark *));
 
 :root {
-  --kitchen-bg:      #E9ECEF;
-  --kitchen-ink:     #14181C;
-  --kitchen-muted:   #4B5560;
+  --kitchen-bg:      #ECEBE7;
+  --kitchen-ink:     #1F2428;
+  --kitchen-muted:   #59616A;
   --kitchen-hairline:#BCC3CA;
-  --kitchen-accent:  #FF5A1F;
+  --kitchen-header-bg: #2A2F34;
+  --kitchen-accent:  #E0703A;
+  --kitchen-input-bg: #FAFAF7;
+  --kitchen-briefing-bg: #F4F3EF;
+  --kitchen-border-input: #9AA2AA;
+  --kitchen-border-chip:  #A9B0B7;
+  --kitchen-rule-section: #C3C8CD;
   --kitchen-role:    #AEB6BE;
   --kitchen-radius:  6px;
   --kitchen-radius-band: 8px;
 
-  --dark:        #14181C;
+  --dark:        #1F2428;
   --white:       #ffffff;
-  --canvas:      #E9ECEF;
+  --canvas:      #ECEBE7;
   --surface:     #ffffff;
-  --surface-2:   #E9ECEF;
+  --surface-2:   #ECEBE7;
   --border:      #BCC3CA;
-  --text-1:      #14181C;
-  --text-2:      #4B5560;
-  --text-3:      #4B5560;
-  --teal:        #087A5F;
-  --teal-bg:     rgba(8, 122, 95, 0.10);
-  --teal-border: rgba(8, 122, 95, 0.24);
+  --text-1:      #1F2428;
+  --text-2:      #59616A;
+  --text-3:      #59616A;
+  --teal:        #1F6F5C;
+  --teal-bg:     rgba(31, 111, 92, 0.10);
+  --teal-border: rgba(31, 111, 92, 0.24);
   --amber-gold:  #F5C242;
-  --beige-btn:   #E9ECEF;
-  --blue:        #6B4FD3;
-  --danger:      #C8323F;
-  --warning:     #A35F00;
-  --station-grill: #A35F00;
-  --station-saute: #087A5F;
-  --station-fryer: #C8323F;
-  --station-prep:  #6B4FD3;
+  --beige-btn:   #ECEBE7;
+  --blue:        #5E52A8;
+  --danger:      #A8403F;
+  --warning:     #8F5B1F;
+  --station-grill: #8F5B1F;
+  --station-saute: #1F6F5C;
+  --station-fryer: #A8403F;
+  --station-prep:  #5E52A8;
   --station-pizza: #B83B14;
   --station-bar:   #1F4E79;
-  --station-other: #4B5560;
+  --station-other: #59616A;
   --radius-card: 8px;
   --radius-pill: 9999px;
   --vault-card-bg-top: #2B2118;
@@ -48,23 +54,23 @@
   --vault-sub-text: rgba(255, 255, 255, 0.78);
   --vault-label-text: rgba(255, 255, 255, 0.72);
   --vault-text: #ffffff;
-  --vault-placeholder: #4B5560;
-  --offline-strip-bg: #14181C;
+  --vault-placeholder: #59616A;
+  --offline-strip-bg: #2A2F34;
   --offline-strip-text: #ffffff;
 
-  --color-base: #E9ECEF;
+  --color-base: #ECEBE7;
   --color-surface: #ffffff;
-  --color-elevated: #E9ECEF;
+  --color-elevated: #ECEBE7;
   --color-border: #BCC3CA;
   --color-border-hi: #8E97A0;
-  --color-green: #087A5F;
-  --color-green-dim: rgba(8, 122, 95, 0.25);
-  --color-green-bg: rgba(8, 122, 95, 0.10);
-  --color-amber: #A35F00;
-  --color-text-1: #14181C;
-  --color-text-2: #4B5560;
-  --color-text-3: #4B5560;
-  --color-red: #C8323F;
+  --color-green: #1F6F5C;
+  --color-green-dim: rgba(31, 111, 92, 0.25);
+  --color-green-bg: rgba(31, 111, 92, 0.10);
+  --color-amber: #8F5B1F;
+  --color-text-1: #1F2428;
+  --color-text-2: #59616A;
+  --color-text-3: #59616A;
+  --color-red: #A8403F;
 
   --font-mono: 'IBM Plex Mono', ui-monospace, monospace;
   --font-display: 'Barlow Condensed', 'Arial Narrow', sans-serif;
@@ -82,13 +88,13 @@
   --text-2:      #AEB6BE;
   --text-3:      #90909b;
   --beige-btn:   #26262c;
-  --station-grill: #A35F00;
-  --station-saute: #087A5F;
-  --station-fryer: #C8323F;
-  --station-prep:  #6B4FD3;
+  --station-grill: #8F5B1F;
+  --station-saute: #1F6F5C;
+  --station-fryer: #A8403F;
+  --station-prep:  #5E52A8;
   --station-pizza: #B83B14;
   --station-bar:   #1F4E79;
-  --station-other: #4B5560;
+  --station-other: #59616A;
 
   --color-base: #121215;
   --color-surface: #1c1c21;
@@ -117,7 +123,10 @@ html, body {
   --color-kitchen-ink: var(--kitchen-ink);
   --color-kitchen-muted: var(--kitchen-muted);
   --color-kitchen-hairline: var(--kitchen-hairline);
+  --color-kitchen-header-bg: var(--kitchen-header-bg);
   --color-kitchen-accent: var(--kitchen-accent);
+  --color-kitchen-input-bg: var(--kitchen-input-bg);
+  --color-kitchen-briefing-bg: var(--kitchen-briefing-bg);
 
   --color-base: var(--color-base);
   --color-surface: var(--color-surface);
@@ -374,7 +383,7 @@ html, body {
   display: flex;
   flex-direction: column;
   width: 100%;
-  background: var(--kitchen-ink);
+  background: var(--kitchen-header-bg);
   border-bottom: none;
   position: sticky;
   top: 0;
@@ -427,7 +436,7 @@ html, body {
   width: 100%;
   padding: 6px 16px;
   border-top: 1px solid rgba(255, 255, 255, 0.14);
-  background: var(--kitchen-ink);
+  background: var(--kitchen-header-bg);
   color: #ffffff;
   font-family: var(--font-body);
   font-size: 12px;
@@ -726,8 +735,8 @@ main {
   justify-content: center;
   width: 100%;
   min-height: 52px;
-  background: #ffffff;
-  border: 2px solid var(--kitchen-ink);
+  background: var(--kitchen-input-bg);
+  border: 1.5px solid var(--kitchen-border-input);
   border-radius: var(--kitchen-radius);
   padding: 0 4px 0 14px;
   box-shadow: none;
@@ -784,7 +793,7 @@ main {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  background: #E9ECEF;
+  background: var(--kitchen-bg);
   border: none;
   color: var(--kitchen-ink);
   cursor: pointer;
@@ -792,7 +801,7 @@ main {
   transition: background-color 150ms ease, color 150ms ease;
 }
 .btn-voice-input:hover:not(:disabled) {
-  background: #DCE1E6;
+  background: rgba(31, 36, 40, 0.08);
 }
 .btn-voice-input.active {
   background: var(--danger);
@@ -926,7 +935,7 @@ main {
   letter-spacing: normal;
   color: var(--color-text-1);
   background: transparent;
-  border: 1.5px solid var(--color-text-1);
+  border: 1px solid var(--kitchen-border-chip);
   cursor: pointer;
   white-space: nowrap;
   flex-shrink: 0;
@@ -1688,7 +1697,7 @@ main {
 
 /* Recipes Section Header */
 .kitchen-recipes-section {
-  border-top: 1.5px solid var(--color-text-1);
+  border-top: 1px solid var(--kitchen-rule-section);
   padding-top: 14px;
 }
 .recipes-section-header {
@@ -1750,7 +1759,7 @@ main {
   padding: 0 16px;
   border-radius: var(--kitchen-radius);
   background: transparent;
-  border: 1.5px solid var(--color-text-1);
+  border: 1px solid var(--kitchen-border-chip);
   color: var(--color-text-1);
   font-family: var(--font-body);
   font-size: 15px;
@@ -1869,7 +1878,7 @@ main {
   height: 44px;
   padding: 0 14px;
   border-radius: var(--kitchen-radius);
-  background: #ffffff;
+  background: var(--kitchen-briefing-bg);
   border: none;
   color: var(--kitchen-ink);
   font-family: var(--font-display);
@@ -2211,7 +2220,7 @@ main {
 }
 
 .kitchen-highlight-section.top-ink {
-  border-top: 1.5px solid var(--color-text-1);
+  border-top: 1px solid var(--kitchen-rule-section);
 }
 
 .kitchen-highlight-section.top-hairline {
@@ -2272,7 +2281,7 @@ main {
   font-size: 13px;
   font-weight: 600;
   text-transform: uppercase;
-  border: 1.5px solid var(--color-text-1);
+  border: 1px solid var(--kitchen-border-chip);
   border-radius: 0;
   background: #ffffff;
   color: var(--kitchen-ink);
@@ -2292,7 +2301,7 @@ main {
 }
 
 .recent-window-btn:not(:first-child) {
-  margin-left: -1.5px;
+  margin-left: -1px;
 }
 
 .recent-window-btn.active {
