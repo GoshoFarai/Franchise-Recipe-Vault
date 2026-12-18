@@ -1975,7 +1975,10 @@ const RecipeList = () => {
   const [recipes, setRecipes] = useState<Recipe[]>([]);
   const [recentWindowDays, setRecentWindowDays] = useState<7 | 10>(7);
   const [popularOpens, setPopularOpens] = useState<RecipeOpenStat[]>([]);
+  const [showAllRecent, setShowAllRecent] = useState(false);
+  const [recentCollapsed, setRecentCollapsed] = useState(false);
   const [showAllPopular, setShowAllPopular] = useState(false);
+  const [popularCollapsed, setPopularCollapsed] = useState(false);
   const [loading, setLoading] = useState(true);
   const [selectedTag, setSelectedTag] = useState<string | null>(null);
   const [excludedAllergens, setExcludedAllergens] = useState<string[]>([]);
@@ -2211,7 +2214,22 @@ const RecipeList = () => {
       <section aria-label="New this week and most opened recipes" className="home-highlights-stack">
         <div className="kitchen-highlight-section top-ink">
           <div className="kitchen-highlight-header">
-            <h2 className="kitchen-highlight-title">New this week</h2>
+            <button
+              type="button"
+              onClick={() => setRecentCollapsed((prev) => !prev)}
+              aria-expanded={!recentCollapsed}
+              className="kitchen-highlight-toggle"
+            >
+              <ChevronDown
+                className={cn(
+                  "w-4 h-4 text-[var(--color-text-2)] transition-transform shrink-0",
+                  recentCollapsed && "-rotate-90"
+                )}
+                aria-hidden="true"
+              />
+              <h2 className="kitchen-highlight-title">New this week</h2>
+              <span className="kitchen-highlight-toggle-count">({recentAddedRecipes.length})</span>
+            </button>
             <div className="kitchen-segmented-control" role="tablist" aria-label="Recently added timeframe">
               {([7, 10] as const).map((days) => (
                 <button
@@ -2231,84 +2249,121 @@ const RecipeList = () => {
             </div>
           </div>
 
-          {recentAddedRecipes.length > 0 ? (
-            <div className="kitchen-recipe-rows">
-              {recentAddedRecipes.map(({ recipe, activityMs, kind }) => {
-                const stationColor = STATION_COLORS[recipe.station_assignment?.toUpperCase() || "OTHER"] || STATION_COLORS.OTHER;
-                return (
-                  <Link
-                    key={recipe.id}
-                    to={`/recipe/${recipe.id}`}
-                    className="kitchen-recipe-row"
+          {!recentCollapsed && (
+            recentAddedRecipes.length > 0 ? (
+              <>
+                <div className="kitchen-highlight-grid">
+                  {(showAllRecent ? recentAddedRecipes : recentAddedRecipes.slice(0, 4)).map(({ recipe, activityMs, kind }) => {
+                    const stationColor = STATION_COLORS[recipe.station_assignment?.toUpperCase() || "OTHER"] || STATION_COLORS.OTHER;
+                    return (
+                      <Link
+                        key={recipe.id}
+                        to={`/recipe/${recipe.id}`}
+                        className="kitchen-highlight-card"
+                      >
+                        <div className="kitchen-highlight-card-meta">
+                          <div className="flex items-center gap-1.5 min-w-0">
+                            <span className="w-2.5 h-2.5 rounded-full shrink-0" style={{ backgroundColor: stationColor }} />
+                            <span className={cn("recent-badge shrink-0", kind === "new" ? "new" : "edited")}>
+                              {kind === "new" ? "New" : "Edited"}
+                            </span>
+                          </div>
+                          <span className="font-mono text-[10px] font-medium text-[var(--color-text-2)] whitespace-nowrap shrink-0">
+                            {formatRelativeAge(activityMs)}
+                          </span>
+                        </div>
+                        <span className="kitchen-highlight-card-name" title={recipe.name}>
+                          {recipe.name}
+                        </span>
+                      </Link>
+                    );
+                  })}
+                </div>
+                {recentAddedRecipes.length > 4 && (
+                  <button
+                    type="button"
+                    onClick={() => setShowAllRecent((prev) => !prev)}
+                    className="min-h-[44px] inline-flex items-center font-mono text-[12px] font-semibold uppercase tracking-[0.06em] text-[var(--color-text-2)] hover:text-[var(--color-text-1)] cursor-pointer mt-1"
                   >
-                    <div className="flex items-center gap-2.5 min-w-0">
-                      <span className="w-2.5 h-2.5 rounded-full shrink-0" style={{ backgroundColor: stationColor }} />
-                      <span className="text-[15px] font-semibold text-[var(--color-text-1)] truncate">
-                        {recipe.name}
-                      </span>
-                      <span className={cn("recent-badge shrink-0", kind === "new" ? "new" : "edited")}>
-                        {kind === "new" ? "New" : "Edited"}
-                      </span>
-                    </div>
-                    <span className="font-mono text-[12px] font-medium text-[var(--color-text-2)] whitespace-nowrap shrink-0">
-                      {formatRelativeAge(activityMs)}
-                    </span>
-                  </Link>
-                );
-              })}
-            </div>
-          ) : (
-            <p className="kitchen-highlight-body">
-              Nothing added or changed in {recentWindowDays} days.
-            </p>
+                    {showAllRecent ? "Show less" : `Show all (${recentAddedRecipes.length})`}
+                  </button>
+                )}
+              </>
+            ) : (
+              <p className="kitchen-highlight-body">
+                Nothing added or changed in {recentWindowDays} days.
+              </p>
+            )
           )}
         </div>
 
         <div className="kitchen-highlight-section top-hairline">
           <div className="kitchen-highlight-header">
-            <h2 className="kitchen-highlight-title">Most opened</h2>
+            <button
+              type="button"
+              onClick={() => setPopularCollapsed((prev) => !prev)}
+              aria-expanded={!popularCollapsed}
+              className="kitchen-highlight-toggle"
+            >
+              <ChevronDown
+                className={cn(
+                  "w-4 h-4 text-[var(--color-text-2)] transition-transform shrink-0",
+                  popularCollapsed && "-rotate-90"
+                )}
+                aria-hidden="true"
+              />
+              <h2 className="kitchen-highlight-title">Most opened</h2>
+              <span className="kitchen-highlight-toggle-count">({popularOpenedRecipes.length})</span>
+            </button>
             <span className="kitchen-highlight-meta">All users</span>
           </div>
-          <p className="kitchen-highlight-body">
-            Top recipes across every team member.
-          </p>
 
-          {popularOpenedRecipes.length > 0 && (
+          {!popularCollapsed && (
             <>
-              <div className="kitchen-recipe-rows">
-                {(showAllPopular ? popularOpenedRecipes : popularOpenedRecipes.slice(0, 3)).map(({ stat, recipe }, idx) => {
-                  const stationColor = STATION_COLORS[recipe.station_assignment?.toUpperCase() || "OTHER"] || STATION_COLORS.OTHER;
-                  return (
-                    <Link
-                      key={recipe.id}
-                      to={`/recipe/${recipe.id}`}
-                      className="kitchen-recipe-row"
+              <p className="kitchen-highlight-body">
+                Top recipes across every team member.
+              </p>
+
+              {popularOpenedRecipes.length > 0 && (
+                <>
+                  <div className="kitchen-highlight-grid">
+                    {(showAllPopular ? popularOpenedRecipes : popularOpenedRecipes.slice(0, 4)).map(({ stat, recipe }, idx) => {
+                      const stationColor = STATION_COLORS[recipe.station_assignment?.toUpperCase() || "OTHER"] || STATION_COLORS.OTHER;
+                      return (
+                        <Link
+                          key={recipe.id}
+                          to={`/recipe/${recipe.id}`}
+                          className="kitchen-highlight-card"
+                        >
+                          <div className="kitchen-highlight-card-meta">
+                            <div className="flex items-center gap-1.5 min-w-0">
+                              <span className="font-mono text-[11px] font-semibold text-[var(--color-text-2)] shrink-0">
+                                #{idx + 1}
+                              </span>
+                              <span className="w-2.5 h-2.5 rounded-full shrink-0" style={{ backgroundColor: stationColor }} />
+                            </div>
+                            <span className="inline-flex items-center gap-1 font-mono text-[10px] font-medium text-[var(--color-text-2)] whitespace-nowrap shrink-0">
+                              <Eye className="w-3 h-3" aria-hidden="true" />
+                              <span>{stat.openCount}</span>
+                            </span>
+                          </div>
+                          <span className="kitchen-highlight-card-name" title={recipe.name}>
+                            {recipe.name}
+                          </span>
+                        </Link>
+                      );
+                    })}
+                  </div>
+                  {popularOpenedRecipes.length > 4 && (
+                    <button
+                      type="button"
+                      onClick={() => setShowAllPopular((prev) => !prev)}
+                      className="min-h-[44px] inline-flex items-center font-mono text-[12px] font-semibold uppercase tracking-[0.06em] text-[var(--color-text-2)] hover:text-[var(--color-text-1)] cursor-pointer mt-1"
                     >
-                      <div className="flex items-center gap-2.5 min-w-0">
-                        <span className="font-mono text-[12px] font-semibold text-[var(--color-text-2)] shrink-0">
-                          #{idx + 1}
-                        </span>
-                        <span className="w-2.5 h-2.5 rounded-full shrink-0" style={{ backgroundColor: stationColor }} />
-                        <span className="text-[15px] font-semibold text-[var(--color-text-1)] truncate">
-                          {recipe.name}
-                        </span>
-                      </div>
-                      <span className="inline-flex items-center gap-1 font-mono text-[12px] font-medium text-[var(--color-text-2)] whitespace-nowrap shrink-0">
-                        <Eye className="w-3.5 h-3.5" aria-hidden="true" />
-                        <span>{stat.openCount} {stat.openCount === 1 ? "open" : "opens"}</span>
-                      </span>
-                    </Link>
-                  );
-                })}
-              </div>
-              {popularOpenedRecipes.length > 3 && (
-                <button
-                  type="button"
-                  onClick={() => setShowAllPopular((prev) => !prev)}
-                  className="min-h-[44px] inline-flex items-center font-mono text-[12px] font-semibold uppercase tracking-[0.06em] text-[var(--color-text-2)] hover:text-[var(--color-text-1)] cursor-pointer mt-1"
-                >
-                  {showAllPopular ? "Show top 3" : `Show all (${popularOpenedRecipes.length})`}
-                </button>
+                      {showAllPopular ? "Show top 4" : `Show all (${popularOpenedRecipes.length})`}
+                    </button>
+                  )}
+                </>
               )}
             </>
           )}
