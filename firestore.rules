@@ -73,7 +73,7 @@ service cloud.firestore {
 
     function isValidRecipe(data) {
       let requiredFields = ['name', 'base_yield_quantity', 'base_yield_unit', 'station_assignment', 'ingredients', 'steps', 'authorUid', 'createdAt', 'food_safety_metadata'];
-      let optionalFields = ['private_notes', 'tags', 'description', 'type', 'batchYield', 'batchYieldUnit', 'storage', 'allergens', 'updatedAt'];
+      let optionalFields = ['private_notes', 'tags', 'description', 'type', 'batchYield', 'batchYieldUnit', 'storage', 'allergens', 'platingPhotoUrl', 'updatedAt'];
       
       return data.keys().hasAll(requiredFields) &&
              data.keys().hasOnly(requiredFields.concat(optionalFields)) &&
@@ -91,6 +91,7 @@ service cloud.firestore {
              data.steps is list && data.steps.size() <= 50 &&
              (!('tags' in data) || (data.tags is list && data.tags.size() <= 20)) &&
              (!('allergens' in data) || (data.allergens is list && data.allergens.size() <= 10)) &&
+             (!('platingPhotoUrl' in data) || (data.platingPhotoUrl is string && data.platingPhotoUrl.size() <= 500000)) &&
              (!('private_notes' in data) || (data.private_notes is string && data.private_notes.size() <= 2000)) &&
              (!('type' in data) || (data.type is string && data.type in ['menu', 'batch'])) &&
              (!('batchYield' in data) || (data.batchYield is number)) &&

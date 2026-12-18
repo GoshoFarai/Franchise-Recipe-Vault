@@ -2487,6 +2487,7 @@ const RecipeForm = () => {
   const [newTag, setNewTag] = useState("");
   const [photoProcessing, setPhotoProcessing] = useState(false);
   const [photoError, setPhotoError] = useState<string | null>(null);
+  const [submitError, setSubmitError] = useState<string | null>(null);
   const photoInputRef = useRef<HTMLInputElement | null>(null);
   const preselectedStation = (location.state as { station?: string } | null)?.station;
   const [formData, setFormData] = useState<Omit<Recipe, "id" | "createdAt" | "authorUid">>({
@@ -2553,26 +2554,45 @@ const RecipeForm = () => {
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!user || !canEditRecipes) return;
+    setSubmitError(null);
+    if (!isFirebaseConfigured || !db) {
+      setSubmitError("Firebase is not configured on this deployment. Check your VITE_FIREBASE_* environment variables.");
+      return;
+    }
     setLoading(true);
     try {
+      const { platingPhotoUrl, ...restFormData } = formData;
+      const trimmedPhoto = platingPhotoUrl?.trim() || "";
+      const payload = trimmedPhoto
+        ? { ...restFormData, platingPhotoUrl: trimmedPhoto }
+        : id
+          ? { ...restFormData, platingPhotoUrl: "" }
+          : restFormData;
+
       if (id) {
         // Update existing while preserving original authorUid & createdAt
         await setDoc(doc(db, "recipes", id), {
-          ...formData,
+          ...payload,
           updatedAt: serverTimestamp(),
         }, { merge: true });
         navigate(`/recipe/${id}`, { replace: true });
       } else {
         // Create new
         const createdRef = await addDoc(collection(db, "recipes"), {
-          ...formData,
+          ...payload,
           authorUid: user.uid,
           createdAt: serverTimestamp()
         });
         navigate(`/recipe/${createdRef.id}`, { replace: true });
       }
     } catch (err) {
-      handleFirestoreError(err, id ? OperationType.UPDATE : OperationType.CREATE, `recipes/${id || ''}`);
+      const message = err instanceof Error ? err.message : "Failed to save recipe.";
+      setSubmitError(
+        message.toLowerCase().includes("permission")
+          ? "Permission denied by Firestore rules. Deploy the updated firestore.rules (allowing platingPhotoUrl) to your Firebase project."
+          : `Could not save recipe: ${message}`
+      );
+      console.error("[RecipeForm] Save failed:", err);
     } finally {
       setLoading(false);
     }
@@ -3231,6 +3251,12 @@ const RecipeForm = () => {
             />
           </section>
         </div>
+
+        {submitError && (
+          <div className="mx-6 md:mx-8 mb-4 px-4 py-3 rounded-[6px] bg-red/10 border-[1.5px] border-red text-xs font-mono text-red">
+            {submitError}
+          </div>
+        )}
 
         <div className="p-6 md:p-8 border-t border-border bg-elevated/40 flex justify-end">
           <button 
