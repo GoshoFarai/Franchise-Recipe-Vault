@@ -22,25 +22,31 @@ export function InstallPrompt() {
 
   return (
     <button
+      type="button"
       onClick={install}
+      aria-label="Install Recipe Vault app"
       style={{
-        display: 'flex',
+        display: 'inline-flex',
         alignItems: 'center',
-        gap: '5px',
-        padding: '5px 10px',
-        background: 'rgba(34,197,94,0.08)',
-        border: '1px solid #166534',
-        borderRadius: '20px',
-        fontFamily: 'Space Mono, monospace',
-        fontSize: '9px',
-        fontWeight: '700',
-        letterSpacing: '0.1em',
-        color: '#22c55e',
+        justifyContent: 'center',
+        gap: '4px',
+        minHeight: '44px',
+        padding: '0 12px',
+        background: 'var(--kitchen-accent)',
+        border: 'none',
+        borderRadius: 'var(--kitchen-radius)',
+        fontFamily: 'var(--font-display)',
+        fontSize: '15px',
+        fontWeight: '800',
+        letterSpacing: '0.06em',
+        textTransform: 'uppercase',
+        color: 'var(--kitchen-ink)',
         cursor: 'pointer',
-        whiteSpace: 'nowrap'
+        whiteSpace: 'nowrap',
+        flexShrink: 0,
       }}
     >
-      ↓ INSTALL
+      Install
     </button>
   );
 }

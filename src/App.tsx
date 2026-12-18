@@ -11,7 +11,6 @@ import {
   WifiOff, 
   Info,
   Sparkles,
-  Send,
   Loader2,
   Plus,
   Trash2,
@@ -143,18 +142,18 @@ const OnboardingModal = ({ onComplete }: { onComplete: () => void }) => {
 
   const steps: OnboardingStep[] = [
     {
-      title: "Redesigned Recipe Vault",
-      description: "Browse recipes organized by color-coded kitchen stations (Grill, Sauté, Fryer, Prep), filter by category chips, and tap New recipe anytime right above your stations.",
+      title: "Kitchen Station Bands",
+      description: "Browse recipes organized by color-coded kitchen station bands (Grill, Sauté, Fryer, Prep), filter by category chips, and tap + New Recipe anytime right above your stations.",
       icon: <ChefHat className="w-9 h-9" />
     },
     {
-      title: "Ask the Vault & Voice Input",
-      description: "Type, tap a suggested prompt, or use the mic button—either in the Ask the Vault card or the center Voice button—to query your live recipe database for steps, temps, allergens, and hold times.",
+      title: "Check a Spec & Voice Input",
+      description: "Type, tap a suggested prompt, or use the mic button—either in Check a Spec on Home or the center Voice button—to query your live recipe database for steps, temps, allergens, and hold times.",
       icon: <Sparkles className="w-9 h-9" />
     },
     {
-      title: "Recently Added & Popularly Opened",
-      description: "Spot newly added or edited recipes over the last 7 or 10 days, and view Popularly Opened Recipes ranked in real time across every team member in the vault.",
+      title: "New This Week & Most Opened",
+      description: "Spot newly added or edited recipes over the last 7 or 10 days, and view Most Opened recipes ranked in real time across every team member in the vault.",
       icon: <TrendingUp className="w-9 h-9" />
     },
     {
@@ -164,7 +163,7 @@ const OnboardingModal = ({ onComplete }: { onComplete: () => void }) => {
     },
     {
       title: "Offline-Ready & Team Access",
-      description: "Stay covered when kitchen Wi-Fi drops with saved recipes and an automatic offline header indicator, switch light or dark theme from your profile pill, and manage team roles.",
+      description: "Stay covered when kitchen Wi-Fi drops with saved recipes and an automatic offline header indicator, switch light or dark theme from your profile menu, and manage team roles.",
       icon: <Smartphone className="w-9 h-9" />
     }
   ];
@@ -206,11 +205,6 @@ const OnboardingModal = ({ onComplete }: { onComplete: () => void }) => {
           <span className="onboarding-step-pill">
             Step {currentStep + 1} of {steps.length}
           </span>
-          
-          {/* Decorative elements */}
-          <div className="absolute top-10 left-10 w-2 h-2 rounded-full bg-[var(--amber-gold)]/45 animate-pulse" />
-          <div className="absolute bottom-8 right-10 w-3 h-3 rounded-full bg-[var(--teal)]/45 animate-pulse delay-75" />
-          <div className="absolute top-16 right-16 w-1.5 h-1.5 rounded-full bg-white/25 animate-pulse delay-150" />
         </div>
 
         <div className="onboarding-content">
@@ -267,12 +261,12 @@ type Theme = "dark" | "light";
 const ThemeContext = createContext<{
   theme: Theme;
   toggleTheme: () => void;
-}>({ theme: "dark", toggleTheme: () => {} });
+}>({ theme: "light", toggleTheme: () => {} });
 
 const ThemeProvider = ({ children }: { children: React.ReactNode }) => {
   const [theme, setTheme] = useState<Theme>(() => {
     const saved = localStorage.getItem("recipe-vault-theme");
-    return (saved as Theme) || "dark";
+    return (saved as Theme) || "light";
   });
 
   const toggleTheme = () => {
@@ -723,11 +717,8 @@ const Header = () => {
       <div className="header-bar-inner">
         <div className="header-row-1">
           <Link to="/" className="header-identity">
-            <div className="header-logo">
-              <ChefHat className="w-[18px] h-[18px]" />
-            </div>
             <div className="header-name-block">
-              <h1 className="header-title uppercase">Recipe Vault</h1>
+              <h1 className="header-title">RECIPE VAULT</h1>
             </div>
           </Link>
 
@@ -755,9 +746,9 @@ const Header = () => {
             {isDropdownOpen && (
               <div
                 onClick={(e) => e.stopPropagation()}
-                className="user-dropdown absolute right-0 top-full mt-2 z-50 bg-white dark:bg-[#232329] border border-[#e5dfd3] dark:border-[#383842] rounded-2xl shadow-xl p-1.5"
+                className="user-dropdown absolute right-0 top-full mt-2 z-50 bg-[var(--color-surface)] border-[1.5px] border-[var(--color-text-1)] rounded-[8px] shadow-xl p-1.5"
               >
-                  <div className="dropdown-user-info border-b border-[#e5dfd3] dark:border-[#383842]">
+                  <div className="dropdown-user-info border-b border-[var(--color-border)]">
                     <div className="dropdown-user-name whitespace-nowrap">{user.displayName}</div>
                     <div className="dropdown-user-role uppercase whitespace-nowrap">{isAdmin ? "ADMIN" : "OPERATOR"}</div>
                   </div>
@@ -783,7 +774,7 @@ const Header = () => {
                   >
                     <span className="dropdown-item-icon">🌙</span>
                     <span>Dark Mode</span>
-                    {theme === "dark" && <Check className="ml-auto w-3.5 h-3.5 text-[#00a87e]" />}
+                    {theme === "dark" && <Check className="ml-auto w-3.5 h-3.5 text-[#087A5F]" />}
                   </button>
 
                   <button
@@ -796,7 +787,7 @@ const Header = () => {
                   >
                     <span className="dropdown-item-icon">☀️</span>
                     <span>Light Mode</span>
-                    {theme === "light" && <Check className="ml-auto w-3.5 h-3.5 text-[#00a87e]" />}
+                    {theme === "light" && <Check className="ml-auto w-3.5 h-3.5 text-[#087A5F]" />}
                   </button>
 
                   <div className="h-[1px] bg-neutral-200 dark:bg-neutral-700 my-1.5 mx-2" />
@@ -998,9 +989,9 @@ const QuickAISearch = ({ recipes = [], externalSearch = null, cardRef }: QuickAI
   const lastExternalIdRef = useRef<number | null>(null);
 
   const quickPrompts = [
-    { label: "How do I prep the Alfredo?", icon: <List className="w-4 h-4 text-[var(--amber-gold)] shrink-0" /> },
-    { label: "What allergens are in the signature sauce?", icon: <Shield className="w-4 h-4 text-[var(--amber-gold)] shrink-0" /> },
-    { label: "How long can fryer chips be held?", icon: <Flame className="w-4 h-4 text-[var(--amber-gold)] shrink-0" /> },
+    { label: "Alfredo prep steps", icon: <List className="w-4 h-4 text-[var(--amber-gold)] shrink-0" /> },
+    { label: "Signature sauce allergens", icon: <Shield className="w-4 h-4 text-[var(--amber-gold)] shrink-0" /> },
+    { label: "Fryer hold times", icon: <Flame className="w-4 h-4 text-[var(--amber-gold)] shrink-0" /> },
   ];
 
   const syncTextareaHeight = () => {
@@ -1212,16 +1203,13 @@ const QuickAISearch = ({ recipes = [], externalSearch = null, cardRef }: QuickAI
       <div className="ai-search-content">
         <div className="ai-search-header">
           <div className="ai-search-header-left">
-            <div className="ai-search-icon">
-              <Sparkles className="w-5 h-5" />
-            </div>
             <div className="min-w-0">
-              <div className="ask-vault-title">
-                Ask the Vault
-              </div>
-              <div className="ask-vault-sub">
-                Get any step, temp or allergen from your own recipes.
-              </div>
+              <h2 className="ask-vault-title">
+                Check a spec
+              </h2>
+              <p className="ask-vault-sub">
+                Steps, temps, allergens. Straight from your recipes.
+              </p>
             </div>
           </div>
 
@@ -1291,9 +1279,9 @@ const QuickAISearch = ({ recipes = [], externalSearch = null, cardRef }: QuickAI
                 title={loading ? "Searching recipes" : "Ask AI"}
               >
                 {loading ? (
-                  <Loader2 className="w-4 h-4 animate-spin" />
+                  <Loader2 className="w-5 h-5 animate-spin" />
                 ) : (
-                  <Send className="w-4 h-4" />
+                  <ArrowRight className="w-5 h-5" />
                 )}
               </button>
             </div>
@@ -1302,7 +1290,7 @@ const QuickAISearch = ({ recipes = [], externalSearch = null, cardRef }: QuickAI
 
         {instantMatches.length > 0 && (
           <div className="instant-jump-row scrollbar-hide">
-            <span className="text-[10px] font-bold uppercase tracking-wider text-white/60 shrink-0 pl-1">
+            <span className="text-[11px] font-bold uppercase tracking-wider text-[var(--color-text-2)] shrink-0">
               Jump:
             </span>
             {instantMatches.map((match) => {
@@ -1354,8 +1342,6 @@ const QuickAISearch = ({ recipes = [], externalSearch = null, cardRef }: QuickAI
           </div>
         )}
 
-        <div className="try-asking-label">TRY ASKING</div>
-
         <div className="search-chips-row scrollbar-hide">
           {quickPrompts.map((prompt) => (
             <button
@@ -1365,7 +1351,6 @@ const QuickAISearch = ({ recipes = [], externalSearch = null, cardRef }: QuickAI
               onClick={() => handleQuickPrompt(prompt.label)}
               className="glass-prompt-chip"
             >
-              {prompt.icon}
               <span>{prompt.label}</span>
             </button>
           ))}
@@ -1517,19 +1502,21 @@ const QuickReferenceDeck = ({ recipes, onClose, stationName }: { recipes: Recipe
     <div className="fixed inset-0 z-[100] bg-base/95 backdrop-blur-xl flex flex-col items-center justify-center p-6">
       <div className="absolute top-8 left-8 flex items-center gap-3">
         <div 
-          className="w-3 h-3 rounded-full animate-pulse" 
+          className="w-3 h-3 rounded-[4px]" 
           style={{ backgroundColor: stationColor }}
         />
-        <h2 className="font-display text-xl font-bold uppercase tracking-widest text-text-1">
-          {stationName} <span className="text-text-3 ml-2">Briefing</span>
+        <h2 className="font-display text-2xl font-extrabold uppercase tracking-[0.06em] text-text-1">
+          {stationName} <span className="text-text-2 ml-2">Briefing</span>
         </h2>
       </div>
 
       <button 
+        type="button"
         onClick={onClose}
-        className="absolute top-8 right-8 p-3 bg-elevated border border-border rounded-full text-text-3 hover:text-text-1 transition-colors"
+        aria-label="Close briefing"
+        className="absolute top-6 right-6 min-w-[44px] min-h-[44px] p-2.5 bg-surface border-[1.5px] border-text-1 rounded-[6px] text-text-1 hover:bg-elevated transition-colors flex items-center justify-center cursor-pointer"
       >
-        <X className="w-6 h-6" />
+        <X className="w-5 h-5" />
       </button>
 
       <div className="relative w-full max-w-md aspect-[3/4] flex items-center justify-center">
@@ -1557,13 +1544,13 @@ const QuickReferenceDeck = ({ recipes, onClose, stationName }: { recipes: Recipe
                 paginate(-1);
               }
             }}
-            className="absolute inset-0 bg-surface border border-border rounded-3xl p-8 shadow-2xl flex flex-col overflow-hidden"
+            className="absolute inset-0 bg-surface border-[1.5px] border-text-1 rounded-[8px] p-7 shadow-xl flex flex-col overflow-hidden"
             style={{ borderLeft: `6px solid ${stationColor}` }}
           >
-            <div className="flex justify-between items-start mb-6">
+            <div className="flex justify-between items-start mb-5">
               <div className="flex flex-wrap gap-2">
                 {currentRecipe.tags.map(tag => (
-                  <span key={tag} className="text-[10px] font-mono font-bold text-text-3 border border-border px-2 py-0.5 rounded uppercase tracking-wider">
+                  <span key={tag} className="text-[10px] font-mono font-bold text-text-2 border border-border px-2 py-0.5 rounded-[4px] uppercase tracking-wider">
                     {tag}
                   </span>
                 ))}
@@ -1572,28 +1559,28 @@ const QuickReferenceDeck = ({ recipes, onClose, stationName }: { recipes: Recipe
                 {currentRecipe.allergens?.map(allergen => (
                   <div 
                     key={allergen} 
-                    className={cn("w-2 h-2 rounded-full", ALLERGEN_COLORS[allergen.toLowerCase()] || "bg-gray-400")}
+                    className={cn("w-2.5 h-2.5 rounded-full", ALLERGEN_COLORS[allergen.toLowerCase()] || "bg-gray-400")}
                     title={allergen}
                   />
                 ))}
               </div>
             </div>
 
-            <h3 className="font-display text-3xl font-bold text-text-1 mb-6 leading-tight">
+            <h3 className="font-display text-3xl font-extrabold uppercase tracking-[0.01em] text-text-1 mb-5 leading-tight">
               {currentRecipe.name}
             </h3>
 
             <div className="space-y-6 flex-1 overflow-y-auto scrollbar-hide">
               <div className="space-y-2">
-                <p className="text-[10px] font-mono text-text-3 uppercase tracking-widest font-bold">Critical Specs</p>
+                <p className="text-[10px] font-mono text-text-2 uppercase tracking-widest font-bold">Critical Specs</p>
                 <div className="grid grid-cols-2 gap-3">
-                  <div className="bg-elevated p-3 rounded-xl border border-border">
-                    <p className="text-[9px] font-mono text-text-3 uppercase mb-1">Min Temp</p>
-                    <p className="text-xl font-bold text-amber">{currentRecipe.food_safety_metadata.min_temp}°F</p>
+                  <div className="bg-base p-3 rounded-[6px] border-[1.5px] border-border">
+                    <p className="text-[9px] font-mono text-text-2 uppercase mb-1">Min Temp</p>
+                    <p className="text-xl font-bold font-mono text-amber">{currentRecipe.food_safety_metadata.min_temp}°F</p>
                   </div>
-                  <div className="bg-elevated p-3 rounded-xl border border-border">
-                    <p className="text-[9px] font-mono text-text-3 uppercase mb-1">Hold Time</p>
-                    <p className="text-xl font-bold text-text-1">
+                  <div className="bg-base p-3 rounded-[6px] border-[1.5px] border-border">
+                    <p className="text-[9px] font-mono text-text-2 uppercase mb-1">Hold Time</p>
+                    <p className="text-xl font-bold font-mono text-text-1">
                       {currentRecipe.food_safety_metadata.hold_time}h {currentRecipe.food_safety_metadata.hold_time_minutes}m
                     </p>
                   </div>
@@ -1601,28 +1588,28 @@ const QuickReferenceDeck = ({ recipes, onClose, stationName }: { recipes: Recipe
               </div>
 
               <div className="space-y-3">
-                <p className="text-[10px] font-mono text-text-3 uppercase tracking-widest font-bold">Method Highlights</p>
+                <p className="text-[10px] font-mono text-text-2 uppercase tracking-widest font-bold">Method Highlights</p>
                 <div className="space-y-3">
                   {currentRecipe.steps.slice(0, 3).map((step, i) => (
                     <div key={i} className="flex gap-3">
-                      <span className="text-text-3 font-mono text-sm">{i + 1}.</span>
-                      <p className="text-sm text-text-2 leading-relaxed">{step}</p>
+                      <span className="text-text-2 font-mono text-sm font-semibold">{i + 1}.</span>
+                      <p className="text-sm text-text-1 leading-relaxed">{step}</p>
                     </div>
                   ))}
                   {currentRecipe.steps.length > 3 && (
-                    <p className="text-[10px] font-mono text-text-3 italic pl-7">+ {currentRecipe.steps.length - 3} more steps in full recipe</p>
+                    <p className="text-[10px] font-mono text-text-2 italic pl-7">+ {currentRecipe.steps.length - 3} more steps in full recipe</p>
                   )}
                 </div>
               </div>
             </div>
 
-            <div className="mt-8 pt-6 border-t border-border flex justify-between items-center">
-              <p className="text-[10px] font-mono text-text-3 uppercase tracking-widest">
+            <div className="mt-6 pt-5 border-t border-border flex justify-between items-center">
+              <p className="text-[11px] font-mono font-semibold text-text-2 uppercase tracking-widest">
                 Card {currentIndex + 1} of {recipes.length}
               </p>
               <Link 
                 to={`/recipe/${currentRecipe.id}`}
-                className="flex items-center gap-2 text-xs font-bold uppercase tracking-widest"
+                className="inline-flex items-center gap-2 min-h-[44px] font-display text-base font-extrabold uppercase tracking-[0.06em]"
                 style={{ color: stationColor }}
               >
                 Open Full Vault <ArrowRight className="w-4 h-4" />
@@ -1632,36 +1619,40 @@ const QuickReferenceDeck = ({ recipes, onClose, stationName }: { recipes: Recipe
         </AnimatePresence>
       </div>
 
-      <div className="mt-12 flex items-center gap-8">
+      <div className="mt-10 flex items-center gap-8">
         <button 
+          type="button"
           onClick={() => paginate(-1)}
           disabled={currentIndex === 0}
-          className="p-4 bg-elevated border border-border rounded-full text-text-3 hover:text-text-1 disabled:opacity-20 transition-all"
+          aria-label="Previous card"
+          className="min-w-[44px] min-h-[44px] p-3 bg-surface border-[1.5px] border-text-1 rounded-[6px] text-text-1 hover:bg-elevated disabled:opacity-25 transition-all cursor-pointer flex items-center justify-center"
         >
-          <ArrowLeft className="w-6 h-6" />
+          <ArrowLeft className="w-5 h-5" />
         </button>
         <div className="flex gap-2">
           {recipes.map((_, idx) => (
             <div 
               key={idx}
               className={cn(
-                "w-1.5 h-1.5 rounded-full transition-all duration-300",
-                idx === currentIndex ? "w-6" : "bg-text-3"
+                "w-2 h-2 rounded-[4px] transition-all duration-300",
+                idx === currentIndex ? "w-6" : "bg-border-hi"
               )}
               style={{ backgroundColor: idx === currentIndex ? stationColor : undefined }}
             />
           ))}
         </div>
         <button 
+          type="button"
           onClick={() => paginate(1)}
           disabled={currentIndex === recipes.length - 1}
-          className="p-4 bg-elevated border border-border rounded-full text-text-3 hover:text-text-1 disabled:opacity-20 transition-all"
+          aria-label="Next card"
+          className="min-w-[44px] min-h-[44px] p-3 bg-surface border-[1.5px] border-text-1 rounded-[6px] text-text-1 hover:bg-elevated disabled:opacity-25 transition-all cursor-pointer flex items-center justify-center"
         >
-          <ArrowRight className="w-6 h-6" />
+          <ArrowRight className="w-5 h-5" />
         </button>
       </div>
 
-      <p className="mt-8 text-[10px] font-mono text-text-3 uppercase tracking-[0.2em] animate-pulse">
+      <p className="mt-6 text-[10px] font-mono text-text-2 uppercase tracking-[0.2em]">
         Swipe or use arrows to navigate
       </p>
     </div>
@@ -1675,6 +1666,7 @@ const RecipeList = () => {
   const [recipes, setRecipes] = useState<Recipe[]>([]);
   const [recentWindowDays, setRecentWindowDays] = useState<7 | 10>(7);
   const [popularOpens, setPopularOpens] = useState<RecipeOpenStat[]>([]);
+  const [showAllPopular, setShowAllPopular] = useState(false);
   const [loading, setLoading] = useState(true);
   const [selectedTag, setSelectedTag] = useState<string | null>(null);
   const [collapsedStations, setCollapsedStations] = useState<Record<string, boolean>>(() => {
@@ -1872,19 +1864,16 @@ const RecipeList = () => {
   if (loading) return <div className="flex justify-center py-20"><Loader2 className="w-8 h-8 animate-spin text-green" /></div>;
 
   return (
-    <div className="page-container max-w-7xl mx-auto px-4 pt-4 pb-12 w-full box-sizing-border-box overflow-x-hidden">
-      {/* AI Search Integration */}
+    <div className="page-container kitchen-home-container max-w-7xl mx-auto px-4 pb-12 w-full box-sizing-border-box overflow-x-hidden">
+      {/* Check a spec */}
       <QuickAISearch recipes={recipes} />
 
-      {/* Recently Added Recipes Row (7 or 10 days) above Popularly Opened Recipes */}
-      <section aria-label="Recently added and popularly opened recipes" className="home-highlights-stack">
-        <div className="highlight-panel">
-          <div className="highlight-panel-header">
-            <span className="highlight-panel-title">
-              <Clock className="w-4 h-4 text-[var(--teal)] shrink-0" />
-              <span>Recently Added</span>
-            </span>
-            <div className="flex items-center gap-1.5" role="tablist" aria-label="Recently added timeframe">
+      {/* New this week (7d / 10d) + Most opened */}
+      <section aria-label="New this week and most opened recipes" className="home-highlights-stack">
+        <div className="kitchen-highlight-section top-ink">
+          <div className="kitchen-highlight-header">
+            <h2 className="kitchen-highlight-title">New this week</h2>
+            <div className="kitchen-segmented-control" role="tablist" aria-label="Recently added timeframe">
               {([7, 10] as const).map((days) => (
                 <button
                   key={days}
@@ -1904,100 +1893,96 @@ const RecipeList = () => {
           </div>
 
           {recentAddedRecipes.length > 0 ? (
-            <div className="recent-strip scrollbar-hide">
+            <div className="kitchen-recipe-rows">
               {recentAddedRecipes.map(({ recipe, activityMs, kind }) => {
                 const stationColor = STATION_COLORS[recipe.station_assignment?.toUpperCase() || "OTHER"] || STATION_COLORS.OTHER;
                 return (
                   <Link
                     key={recipe.id}
                     to={`/recipe/${recipe.id}`}
-                    className="recent-card"
+                    className="kitchen-recipe-row"
                   >
-                    <div className="flex items-center justify-between gap-2">
-                      <span className={cn("recent-badge", kind === "new" ? "new" : "edited")}>
+                    <div className="flex items-center gap-2.5 min-w-0">
+                      <span className="w-2.5 h-2.5 rounded-full shrink-0" style={{ backgroundColor: stationColor }} />
+                      <span className="text-[15px] font-semibold text-[var(--color-text-1)] truncate">
+                        {recipe.name}
+                      </span>
+                      <span className={cn("recent-badge shrink-0", kind === "new" ? "new" : "edited")}>
                         {kind === "new" ? "New" : "Edited"}
                       </span>
-                      <span className="text-[10px] font-semibold text-[var(--color-text-2)] whitespace-nowrap">
-                        {formatRelativeAge(activityMs)}
-                      </span>
                     </div>
-                    <div className="text-[13px] font-bold text-[var(--color-text-1)] leading-snug line-clamp-2">
-                      {recipe.name}
-                    </div>
-                    <div className="flex items-center gap-1.5 min-w-0">
-                      <span className="w-2 h-2 rounded-full shrink-0" style={{ backgroundColor: stationColor }} />
-                      <span className="text-[10px] font-bold uppercase tracking-wider truncate" style={{ color: stationColor }}>
-                        {recipe.station_assignment}
-                      </span>
-                    </div>
+                    <span className="font-mono text-[12px] font-medium text-[var(--color-text-2)] whitespace-nowrap shrink-0">
+                      {formatRelativeAge(activityMs)}
+                    </span>
                   </Link>
                 );
               })}
             </div>
           ) : (
-            <p className="text-[13px] text-[var(--color-text-2)] leading-snug">
-              No recipes added or updated in the last {recentWindowDays} days.
+            <p className="kitchen-highlight-body">
+              Nothing added or changed in {recentWindowDays} days.
             </p>
           )}
         </div>
 
-        <div className="highlight-panel">
-          <div className="highlight-panel-header">
-            <span className="highlight-panel-title">
-              <TrendingUp className="w-4 h-4 text-[var(--station-grill)] shrink-0" />
-              <span>Popularly Opened Recipes</span>
-            </span>
-            <span className="highlight-panel-meta">All Users</span>
+        <div className="kitchen-highlight-section top-hairline">
+          <div className="kitchen-highlight-header">
+            <h2 className="kitchen-highlight-title">Most opened</h2>
+            <span className="kitchen-highlight-meta">All users</span>
           </div>
-          <p className="text-[13px] text-[var(--color-text-2)] leading-snug">
-            Most-opened recipes across every team member in the vault — ranked by total recipe opens.
+          <p className="kitchen-highlight-body">
+            Top recipes across every team member.
           </p>
 
-          {popularOpenedRecipes.length > 0 ? (
-            <div className="recent-strip scrollbar-hide mt-2.5">
-              {popularOpenedRecipes.map(({ stat, recipe }, idx) => {
-                const stationColor = STATION_COLORS[recipe.station_assignment?.toUpperCase() || "OTHER"] || STATION_COLORS.OTHER;
-                return (
-                  <Link
-                    key={recipe.id}
-                    to={`/recipe/${recipe.id}`}
-                    className="recent-card"
-                  >
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="recent-badge edited">#{idx + 1}</span>
-                      <span className="inline-flex items-center gap-1 text-[10px] font-semibold text-[var(--color-text-2)] whitespace-nowrap">
-                        <Eye className="w-3 h-3" />
+          {popularOpenedRecipes.length > 0 && (
+            <>
+              <div className="kitchen-recipe-rows">
+                {(showAllPopular ? popularOpenedRecipes : popularOpenedRecipes.slice(0, 3)).map(({ stat, recipe }, idx) => {
+                  const stationColor = STATION_COLORS[recipe.station_assignment?.toUpperCase() || "OTHER"] || STATION_COLORS.OTHER;
+                  return (
+                    <Link
+                      key={recipe.id}
+                      to={`/recipe/${recipe.id}`}
+                      className="kitchen-recipe-row"
+                    >
+                      <div className="flex items-center gap-2.5 min-w-0">
+                        <span className="font-mono text-[12px] font-semibold text-[var(--color-text-2)] shrink-0">
+                          #{idx + 1}
+                        </span>
+                        <span className="w-2.5 h-2.5 rounded-full shrink-0" style={{ backgroundColor: stationColor }} />
+                        <span className="text-[15px] font-semibold text-[var(--color-text-1)] truncate">
+                          {recipe.name}
+                        </span>
+                      </div>
+                      <span className="inline-flex items-center gap-1 font-mono text-[12px] font-medium text-[var(--color-text-2)] whitespace-nowrap shrink-0">
+                        <Eye className="w-3.5 h-3.5" aria-hidden="true" />
                         <span>{stat.openCount} {stat.openCount === 1 ? "open" : "opens"}</span>
                       </span>
-                    </div>
-                    <div className="text-[13px] font-bold text-[var(--color-text-1)] leading-snug line-clamp-2">
-                      {recipe.name}
-                    </div>
-                    <div className="flex items-center gap-1.5 min-w-0">
-                      <span className="w-2 h-2 rounded-full shrink-0" style={{ backgroundColor: stationColor }} />
-                      <span className="text-[10px] font-bold uppercase tracking-wider truncate" style={{ color: stationColor }}>
-                        {recipe.station_assignment}
-                      </span>
-                    </div>
-                  </Link>
-                );
-              })}
-            </div>
-          ) : (
-            <p className="text-[13px] text-[var(--color-text-2)] mt-1 leading-snug">
-              Open any recipe to start tracking the most viewed dishes across all users.
-            </p>
+                    </Link>
+                  );
+                })}
+              </div>
+              {popularOpenedRecipes.length > 3 && (
+                <button
+                  type="button"
+                  onClick={() => setShowAllPopular((prev) => !prev)}
+                  className="min-h-[44px] inline-flex items-center font-mono text-[12px] font-semibold uppercase tracking-[0.06em] text-[var(--color-text-2)] hover:text-[var(--color-text-1)] cursor-pointer mt-1"
+                >
+                  {showAllPopular ? "Show top 3" : `Show all (${popularOpenedRecipes.length})`}
+                </button>
+              )}
+            </>
           )}
         </div>
       </section>
 
       {/* Recipes Section */}
-      <section aria-label="Recipes">
+      <section aria-label="Recipes" className="kitchen-recipes-section">
         <div className="recipes-section-header">
-          <h2 className="recipes-section-title">Recipes</h2>
+          <h2 className="recipes-section-title">RECIPES</h2>
           {canEditRecipes && (
             <Link to="/add" className="btn-new-recipe">
-              <Plus className="w-[18px] h-[18px] btn-new-recipe-icon" />
+              <Plus className="w-5 h-5 btn-new-recipe-icon" strokeWidth={2.5} aria-hidden="true" />
               <span>New recipe</span>
             </Link>
           )}
@@ -2025,7 +2010,7 @@ const RecipeList = () => {
         </div>
 
         {/* Station Sections */}
-        <div>
+        <div className="station-bands-stack">
           {stationsToRender.map(station => {
             const stationRecipes = groupedRecipes[station];
             const isCollapsed = collapsedStations[station];
@@ -2037,31 +2022,30 @@ const RecipeList = () => {
                 key={station}
                 className={cn("station-section", isCollapsed && "collapsed")}
               >
-                <div className="station-card-row">
+                <div
+                  className="station-card-row"
+                  style={{ backgroundColor: stationColor }}
+                >
                   <button
                     type="button"
                     onClick={() => toggleStation(station)}
                     aria-expanded={!isCollapsed}
                     className="station-card-trigger"
                   >
-                    <div className="flex items-center gap-3 min-w-0">
-                      <span
-                        className="station-dot"
-                        style={{ backgroundColor: stationColor }}
-                      />
+                    <div className="station-band-left">
+                      <span className="station-band-count">
+                        {stationRecipes.length}
+                      </span>
                       <div className="min-w-0">
-                        <div
-                          className="station-name truncate"
-                          style={{ color: stationColor }}
-                        >
+                        <div className="station-band-name truncate">
                           {stationLabel}
                         </div>
-                        <div className="station-count">
-                          {stationRecipes.length} recipe{stationRecipes.length !== 1 ? 's' : ''}
+                        <div className="station-band-sub">
+                          recipe{stationRecipes.length !== 1 ? 's' : ''}
                         </div>
                       </div>
                     </div>
-                    <ChevronDown className="station-header-chevron w-4 h-4 shrink-0" />
+                    <ChevronDown className="station-header-chevron w-[18px] h-[18px] shrink-0" aria-hidden="true" />
                   </button>
 
                   <button 
@@ -2069,7 +2053,7 @@ const RecipeList = () => {
                     onClick={() => navigate(`${ROUTES.BRIEFING}/${encodeURIComponent(station)}`)}
                     className="btn-briefing"
                   >
-                    <Zap className="w-3.5 h-3.5" />
+                    <Zap className="w-4 h-4 shrink-0" aria-hidden="true" />
                     <span>BRIEFING</span>
                   </button>
                 </div>
@@ -2288,13 +2272,13 @@ const RecipeForm = () => {
         <button
           type="button"
           onClick={handleCancelBack}
-          className="inline-flex items-center gap-2 text-text-3 hover:text-text-1 mb-6 transition-colors font-mono text-xs uppercase tracking-widest cursor-pointer"
+          className="inline-flex items-center gap-2 min-h-[44px] text-text-2 hover:text-text-1 mb-6 transition-colors font-mono text-xs uppercase tracking-widest cursor-pointer"
         >
           <ArrowLeft className="w-4 h-4" />
           Back to Vault
         </button>
-        <div className="bg-surface border border-border rounded-2xl p-8 text-center">
-          <h2 className="text-xl font-bold text-text-1 mb-2">Recipe Editing Restricted</h2>
+        <div className="bg-surface border-[1.5px] border-text-1 rounded-[8px] p-8 text-center">
+          <h2 className="font-display text-2xl font-extrabold uppercase text-text-1 mb-2">Recipe Editing Restricted</h2>
           <p className="text-sm text-text-2 leading-relaxed">
             Your account does not currently have permission to add or edit recipes. Ask an administrator to grant you a Chef, Manager, or Admin role in the Admin Dashboard.
           </p>
@@ -2304,22 +2288,22 @@ const RecipeForm = () => {
   }
 
   return (
-    <div className="max-w-4xl mx-auto px-4 py-12 w-full box-sizing-border-box">
+    <div className="max-w-4xl mx-auto px-4 py-8 w-full box-sizing-border-box">
       <button
         type="button"
         onClick={handleCancelBack}
-        className="inline-flex items-center gap-2 text-text-3 hover:text-text-1 mb-8 transition-colors font-mono text-xs uppercase tracking-widest cursor-pointer"
+        className="inline-flex items-center gap-2 min-h-[44px] text-text-2 hover:text-text-1 mb-6 transition-colors font-mono text-xs uppercase tracking-widest cursor-pointer"
       >
         <ArrowLeft className="w-4 h-4" />
         Cancel Entry
       </button>
 
-      <form onSubmit={handleSubmit} className="bg-surface border border-border rounded-2xl overflow-hidden shadow-2xl w-full box-sizing-border-box">
-        <div className="p-8 border-b border-border bg-elevated/50">
-          <h2 className="text-3xl font-extrabold tracking-tight text-text-1 font-display uppercase mb-2">
+      <form onSubmit={handleSubmit} className="bg-surface border-[1.5px] border-text-1 rounded-[8px] overflow-hidden w-full box-sizing-border-box">
+        <div className="p-6 md:p-8 border-b border-border bg-elevated/40">
+          <h2 className="text-3xl font-extrabold tracking-tight text-text-1 font-display uppercase mb-1">
             {id ? "Edit Recipe" : "Recipe Intake"}
           </h2>
-          <p className="text-text-3 font-mono text-xs uppercase tracking-widest">
+          <p className="text-text-2 font-mono text-xs uppercase tracking-widest">
             {id ? "Update Operational Standard" : "Controlled Operational Standard Entry"}
           </p>
         </div>
@@ -2361,7 +2345,7 @@ const RecipeForm = () => {
                   value={formData.name}
                   onChange={e => setFormData(prev => ({ ...prev, name: e.target.value }))}
                   placeholder="e.g., Signature Smash Burger"
-                  className="w-full bg-base border border-border rounded-lg px-4 py-3 text-text-1 font-body focus:border-green transition-colors outline-none"
+                  className="w-full min-h-[44px] bg-base border-[1.5px] border-border rounded-[6px] px-4 py-2.5 text-text-1 font-body focus:border-text-1 transition-colors outline-none"
                 />
               </div>
               <div className="grid grid-cols-2 gap-4">
@@ -2372,7 +2356,7 @@ const RecipeForm = () => {
                     type="number" 
                     value={formData.base_yield_quantity}
                     onChange={e => setFormData(prev => ({ ...prev, base_yield_quantity: Number(e.target.value) }))}
-                    className="w-full bg-base border border-border rounded-lg px-4 py-3 text-text-1 font-mono focus:border-green transition-colors outline-none"
+                    className="w-full min-h-[44px] bg-base border-[1.5px] border-border rounded-[6px] px-4 py-2.5 text-text-1 font-mono focus:border-text-1 transition-colors outline-none"
                   />
                 </div>
                 <div className="space-y-2">
@@ -2383,7 +2367,7 @@ const RecipeForm = () => {
                     value={formData.base_yield_unit}
                     onChange={e => setFormData(prev => ({ ...prev, base_yield_unit: e.target.value }))}
                     placeholder="order"
-                    className="w-full bg-base border border-border rounded-lg px-4 py-3 text-text-1 font-mono focus:border-green transition-colors outline-none"
+                    className="w-full min-h-[44px] bg-base border-[1.5px] border-border rounded-[6px] px-4 py-2.5 text-text-1 font-mono focus:border-text-1 transition-colors outline-none"
                   />
                 </div>
               </div>
@@ -2448,16 +2432,16 @@ const RecipeForm = () => {
                 value={formData.description}
                 onChange={e => setFormData(prev => ({ ...prev, description: e.target.value }))}
                 placeholder="Where did this recipe come from? Any special history or creator notes?"
-                className="w-full bg-base border border-border rounded-lg px-4 py-3 text-sm text-text-2 font-body focus:border-green outline-none resize-none"
+                className="w-full bg-base border-[1.5px] border-border rounded-[6px] px-4 py-3 text-sm text-text-1 font-body focus:border-text-1 outline-none resize-none"
               />
             </div>
             <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
               <div className="space-y-2">
-                <label className="text-[9px] font-mono text-text-3 uppercase tracking-widest">Station Assignment</label>
+                <label className="text-[9px] font-mono text-text-2 uppercase tracking-widest">Station Assignment</label>
                 <select 
                   value={formData.station_assignment}
                   onChange={e => setFormData(prev => ({ ...prev, station_assignment: e.target.value }))}
-                  className="w-full bg-base border border-border rounded-lg px-4 py-3 text-text-1 font-mono focus:border-green transition-colors outline-none appearance-none"
+                  className="w-full min-h-[44px] bg-base border-[1.5px] border-border rounded-[6px] px-4 py-2.5 text-text-1 font-mono focus:border-text-1 transition-colors outline-none appearance-none"
                 >
                   <option value="Grill">Grill</option>
                   <option value="Fryer">Fryer</option>
@@ -2467,17 +2451,17 @@ const RecipeForm = () => {
                 </select>
               </div>
               <div className="space-y-2">
-                <label className="text-[9px] font-mono text-text-3 uppercase tracking-widest">Min Internal Temp (°F)</label>
+                <label className="text-[9px] font-mono text-text-2 uppercase tracking-widest">Min Internal Temp (°F)</label>
                 <input 
                   required
                   type="number" 
                   value={formData.food_safety_metadata.min_temp}
                   onChange={e => setFormData(prev => ({ ...prev, food_safety_metadata: { ...prev.food_safety_metadata, min_temp: Number(e.target.value) } }))}
-                  className="w-full bg-base border border-border rounded-lg px-4 py-3 text-amber font-mono focus:border-amber transition-colors outline-none"
+                  className="w-full min-h-[44px] bg-base border-[1.5px] border-border rounded-[6px] px-4 py-2.5 text-amber font-mono focus:border-amber transition-colors outline-none"
                 />
               </div>
               <div className="space-y-2">
-                <label className="text-[9px] font-mono text-text-3 uppercase tracking-widest">Hold Time</label>
+                <label className="text-[9px] font-mono text-text-2 uppercase tracking-widest">Hold Time</label>
                 <div className="grid grid-cols-2 gap-2">
                   <div className="relative">
                     <input 
@@ -2486,9 +2470,9 @@ const RecipeForm = () => {
                       min="0"
                       value={formData.food_safety_metadata.hold_time}
                       onChange={e => setFormData(prev => ({ ...prev, food_safety_metadata: { ...prev.food_safety_metadata, hold_time: Number(e.target.value) } }))}
-                      className="w-full bg-base border border-border rounded-lg pl-4 pr-8 py-3 text-text-2 font-mono focus:border-green transition-colors outline-none"
+                      className="w-full min-h-[44px] bg-base border-[1.5px] border-border rounded-[6px] pl-4 pr-8 py-2.5 text-text-1 font-mono focus:border-text-1 transition-colors outline-none"
                     />
-                    <span className="absolute right-3 top-1/2 -translate-y-1/2 text-[10px] font-mono text-text-3 pointer-events-none">H</span>
+                    <span className="absolute right-3 top-1/2 -translate-y-1/2 text-[10px] font-mono text-text-2 pointer-events-none">H</span>
                   </div>
                   <div className="relative">
                     <input 
@@ -2498,9 +2482,9 @@ const RecipeForm = () => {
                       max="59"
                       value={formData.food_safety_metadata.hold_time_minutes}
                       onChange={e => setFormData(prev => ({ ...prev, food_safety_metadata: { ...prev.food_safety_metadata, hold_time_minutes: Number(e.target.value) } }))}
-                      className="w-full bg-base border border-border rounded-lg pl-4 pr-8 py-3 text-text-2 font-mono focus:border-green transition-colors outline-none"
+                      className="w-full min-h-[44px] bg-base border-[1.5px] border-border rounded-[6px] pl-4 pr-8 py-2.5 text-text-1 font-mono focus:border-text-1 transition-colors outline-none"
                     />
-                    <span className="absolute right-3 top-1/2 -translate-y-1/2 text-[10px] font-mono text-text-3 pointer-events-none">M</span>
+                    <span className="absolute right-3 top-1/2 -translate-y-1/2 text-[10px] font-mono text-text-2 pointer-events-none">M</span>
                   </div>
                 </div>
               </div>
@@ -2510,17 +2494,17 @@ const RecipeForm = () => {
           {/* Ingredients */}
           <section className="space-y-6">
             <div className="flex justify-between items-end border-b border-border pb-2">
-              <h4 className="text-[10px] font-mono text-text-3 uppercase tracking-[0.2em]">02. Ingredient Registry</h4>
+              <h4 className="text-[10px] font-mono text-text-2 uppercase tracking-[0.2em]">02. Ingredient Registry</h4>
             </div>
             <div className="space-y-3">
               {formData.ingredients.map((ing, idx) => (
-                <div key={ing.id} className="flex items-center justify-between bg-base border border-border rounded-xl p-4 group">
+                <div key={ing.id} className="flex items-center justify-between bg-base border-[1.5px] border-border rounded-[8px] p-4 group">
                   <div>
                     <div className="flex items-center gap-2">
-                      <span className="font-body text-[15px] text-text-1">{ing.name}</span>
-                      {ing.type === 'batch_recipe' && <span className="text-[9px] font-mono text-amber border border-amber/20 bg-amber/5 px-1.5 py-0.5 rounded">BATCH</span>}
+                      <span className="font-body text-[15px] font-medium text-text-1">{ing.name}</span>
+                      {ing.type === 'batch_recipe' && <span className="text-[9px] font-mono text-amber border border-amber/30 bg-amber/10 px-1.5 py-0.5 rounded-[4px]">BATCH</span>}
                     </div>
-                    <div className="text-text-3 font-mono text-[11px] mt-0.5">
+                    <div className="text-text-2 font-mono text-[11px] mt-0.5">
                       {ing.quantity}{ing.unit}
                       {ing.batchFraction !== undefined && (
                         <span className="ml-2 text-amber">· {(ing.batchFraction * 100).toFixed(1)}% of batch</span>
@@ -2530,7 +2514,8 @@ const RecipeForm = () => {
                   <button
                     type="button"
                     onClick={() => removeIngredient(ing.id)}
-                    className="p-2 text-text-3 hover:text-red-400 opacity-0 group-hover:opacity-100 transition-all"
+                    aria-label={`Remove ${ing.name}`}
+                    className="min-w-[44px] min-h-[44px] flex items-center justify-center text-text-2 hover:text-red rounded-[6px] transition-colors cursor-pointer"
                   >
                     <Trash2 className="w-4 h-4" />
                   </button>
@@ -2538,7 +2523,7 @@ const RecipeForm = () => {
               ))}
             </div>
 
-            <div className="bg-elevated/50 border border-dashed border-border rounded-2xl p-6 space-y-4">
+            <div className="bg-elevated/40 border-[1.5px] border-dashed border-border rounded-[8px] p-6 space-y-4">
               <div className="space-y-4">
                 <div className="space-y-2">
                   <label className="form-field-label">ADD INGREDIENT</label>
@@ -2552,18 +2537,18 @@ const RecipeForm = () => {
                         setShowDropdown(true);
                       }}
                       onFocus={() => setShowDropdown(true)}
-                      className="w-full bg-base border border-border rounded-lg px-4 py-3 text-text-1 focus:outline-none focus:border-green-dim transition-colors font-body text-[15px]"
+                      className="w-full min-h-[44px] bg-base border-[1.5px] border-border rounded-[6px] px-4 py-2.5 text-text-1 focus:outline-none focus:border-text-1 transition-colors font-body text-[15px]"
                       placeholder="Search or type ingredient..."
                     />
                     {newIngName && showDropdown && !selectedBatchRecipe && (
-                      <div className="absolute z-50 left-0 right-0 mt-1 bg-surface border border-border rounded-xl shadow-2xl max-h-[300px] overflow-y-auto p-2">
+                      <div className="absolute z-50 left-0 right-0 mt-1 bg-surface border-[1.5px] border-text-1 rounded-[8px] shadow-2xl max-h-[300px] overflow-y-auto p-2">
                         <div className="ingredient-picker-section">RAW INGREDIENTS</div>
                         <button
                           type="button"
                           onClick={() => {
                             setShowDropdown(false);
                           }}
-                          className="w-full text-left p-3 hover:bg-elevated rounded-lg font-body text-[14px] text-text-1"
+                          className="w-full min-h-[44px] text-left p-3 hover:bg-elevated rounded-[6px] font-body text-[14px] text-text-1"
                         >
                           Add "{newIngName}" as raw ingredient
                         </button>
@@ -2583,14 +2568,14 @@ const RecipeForm = () => {
                                     setNewIngUnit(r.batchYieldUnit || 'g');
                                     setShowDropdown(false);
                                   }}
-                                  className="w-full text-left p-3 hover:bg-elevated rounded-lg border-l-2 border-transparent hover:border-amber transition-all group"
+                                  className="w-full min-h-[44px] text-left p-3 hover:bg-elevated rounded-[6px] border-l-2 border-transparent hover:border-amber transition-all group"
                                 >
                                   <div className="flex justify-between items-center">
                                     <div className="flex items-center gap-2">
                                       <span className="text-amber">⚙</span>
                                       <span className="font-body text-[14px] text-text-1">{r.name}</span>
                                     </div>
-                                    <span className="text-[10px] font-mono text-text-3">{r.batchYield}{r.batchYieldUnit} batch</span>
+                                    <span className="text-[10px] font-mono text-text-2">{r.batchYield}{r.batchYieldUnit} batch</span>
                                   </div>
                                 </button>
                               ))}
@@ -2608,7 +2593,7 @@ const RecipeForm = () => {
                       type="number"
                       value={newIngQty}
                       onChange={(e) => setNewIngQty(Number(e.target.value))}
-                      className="w-full bg-base border border-border rounded-lg px-4 py-3 text-text-1 focus:outline-none focus:border-green-dim transition-colors font-mono text-[16px] font-bold"
+                      className="w-full min-h-[44px] bg-base border-[1.5px] border-border rounded-[6px] px-4 py-2.5 text-text-1 focus:outline-none focus:border-text-1 transition-colors font-mono text-[16px] font-bold"
                     />
                   </div>
                   <div className="space-y-2">
@@ -2617,7 +2602,7 @@ const RecipeForm = () => {
                       type="text"
                       value={newIngUnit}
                       onChange={(e) => setNewIngUnit(e.target.value)}
-                      className="w-full bg-base border border-border rounded-lg px-4 py-3 text-text-1 focus:outline-none focus:border-green-dim transition-colors font-mono text-[12px]"
+                      className="w-full min-h-[44px] bg-base border-[1.5px] border-border rounded-[6px] px-4 py-2.5 text-text-1 focus:outline-none focus:border-text-1 transition-colors font-mono text-[12px]"
                       placeholder="g"
                     />
                   </div>
@@ -2633,7 +2618,7 @@ const RecipeForm = () => {
                   type="button"
                   onClick={addIngredient}
                   disabled={!newIngName || newIngQty <= 0}
-                  className="w-full bg-text-1 text-base py-3 rounded-xl font-mono text-[11px] font-bold uppercase tracking-widest hover:bg-green hover:text-white transition-all disabled:opacity-50 disabled:hover:bg-text-1 disabled:hover:text-base"
+                  className="w-full min-h-[44px] bg-[var(--kitchen-ink)] text-white py-2.5 rounded-[6px] font-display text-base font-extrabold uppercase tracking-[0.06em] hover:bg-[var(--kitchen-accent)] hover:text-[var(--kitchen-ink)] transition-colors disabled:opacity-45 cursor-pointer"
                 >
                   Confirm Ingredient
                 </button>
@@ -2643,21 +2628,21 @@ const RecipeForm = () => {
 
           {/* Steps */}
           <section className="space-y-6">
-            <div className="flex justify-between items-end border-b border-border pb-2">
-              <h4 className="text-[10px] font-mono text-text-3 uppercase tracking-[0.2em]">03. Preparation Protocol</h4>
+            <div className="flex justify-between items-center border-b border-border pb-2">
+              <h4 className="text-[10px] font-mono text-text-2 uppercase tracking-[0.2em]">03. Preparation Protocol</h4>
               <button 
                 type="button"
                 onClick={addStep}
-                className="flex items-center gap-1 text-[9px] font-mono text-green hover:text-green/80 uppercase tracking-widest transition-colors"
+                className="inline-flex items-center gap-1.5 min-h-[44px] px-2 font-display text-sm font-bold text-green hover:opacity-80 uppercase tracking-[0.06em] transition-opacity cursor-pointer"
               >
-                <Plus className="w-3 h-3" />
+                <Plus className="w-4 h-4" />
                 Add Step
               </button>
             </div>
             <div className="space-y-4">
               {formData.steps.map((step, idx) => (
-                <div key={idx} className="flex gap-4 items-start animate-in fade-in slide-in-from-left-2 duration-200">
-                  <span className="font-mono text-[10px] text-text-3 w-[18px] mt-3">0{idx + 1}</span>
+                <div key={idx} className="flex gap-3 items-start animate-in fade-in slide-in-from-left-2 duration-200">
+                  <span className="font-mono text-[11px] font-semibold text-text-2 w-[22px] mt-3">0{idx + 1}</span>
                   <textarea 
                     required
                     rows={2}
@@ -2668,13 +2653,14 @@ const RecipeForm = () => {
                       setFormData(prev => ({ ...prev, steps: newSteps }));
                     }}
                     placeholder="Describe step instructions..."
-                    className="flex-1 bg-base border border-border rounded-lg px-4 py-2 text-sm text-text-1 font-body focus:border-green outline-none resize-none"
+                    className="flex-1 bg-base border-[1.5px] border-border rounded-[6px] px-4 py-2.5 text-sm text-text-1 font-body focus:border-text-1 outline-none resize-none"
                   />
                   {formData.steps.length > 1 && (
                     <button 
                       type="button"
                       onClick={() => removeStep(idx)}
-                      className="p-2 text-text-3 hover:text-red-500 transition-colors mt-1"
+                      aria-label={`Remove step ${idx + 1}`}
+                      className="min-w-[44px] min-h-[44px] flex items-center justify-center text-text-2 hover:text-red rounded-[6px] transition-colors cursor-pointer"
                     >
                       <Trash2 className="w-4 h-4" />
                     </button>
@@ -2686,7 +2672,7 @@ const RecipeForm = () => {
 
           {/* Allergen Flags */}
           <section className="space-y-4">
-            <h4 className="text-[10px] font-mono text-text-3 uppercase tracking-[0.2em] border-b border-border pb-2">04. Allergen Flags</h4>
+            <h4 className="text-[10px] font-mono text-text-2 uppercase tracking-[0.2em] border-b border-border pb-2">04. Allergen Flags</h4>
             <div className="flex flex-wrap gap-2">
               {Object.keys(ALLERGEN_COLORS).map(allergen => (
                 <button
@@ -2701,10 +2687,10 @@ const RecipeForm = () => {
                     }
                   }}
                   className={cn(
-                    "flex items-center gap-2 px-3 py-1.5 rounded-lg border font-mono text-[10px] uppercase tracking-widest transition-all",
+                    "flex items-center gap-2 min-h-[44px] px-3.5 py-2 rounded-[6px] border-[1.5px] font-mono text-[11px] font-semibold uppercase tracking-widest transition-all cursor-pointer",
                     formData.allergens?.includes(allergen) 
-                      ? "bg-elevated border-text-3 text-text-1" 
-                      : "bg-surface border-border text-text-3 hover:border-border-hi"
+                      ? "bg-text-1 border-text-1 text-base" 
+                      : "bg-surface border-border text-text-2 hover:border-text-1"
                   )}
                 >
                   <div className={cn("w-2 h-2 rounded-full", ALLERGEN_COLORS[allergen])} />
@@ -2716,15 +2702,16 @@ const RecipeForm = () => {
 
           {/* Categorization Tags */}
           <section className="space-y-4">
-            <h4 className="text-[10px] font-mono text-text-3 uppercase tracking-[0.2em] border-b border-border pb-2">05. Categorization Tags</h4>
+            <h4 className="text-[10px] font-mono text-text-2 uppercase tracking-[0.2em] border-b border-border pb-2">05. Categorization Tags</h4>
             <div className="flex flex-wrap gap-2 mb-4">
               {formData.tags.map(tag => (
-                <span key={tag} className="flex items-center gap-1.5 px-3 py-1.5 bg-green/10 border border-green/20 rounded-lg text-green font-mono text-[10px] uppercase tracking-widest">
+                <span key={tag} className="inline-flex items-center gap-1.5 min-h-[36px] px-3 py-1 bg-green-bg border border-green-dim rounded-[6px] text-green font-mono text-[11px] font-semibold uppercase tracking-widest">
                   {tag}
                   <button 
                     type="button"
                     onClick={() => setFormData(prev => ({ ...prev, tags: prev.tags.filter(t => t !== tag) }))}
-                    className="hover:text-red-500 transition-colors"
+                    aria-label={`Remove tag ${tag}`}
+                    className="min-w-[28px] min-h-[28px] flex items-center justify-center hover:text-red transition-colors cursor-pointer"
                   >
                     ×
                   </button>
@@ -2746,7 +2733,7 @@ const RecipeForm = () => {
                   }
                 }}
                 placeholder="Add a tag (e.g. Main Course, Vegan)..."
-                className="flex-1 bg-base border border-border rounded-lg px-4 py-3 text-sm text-text-1 font-body focus:border-green outline-none"
+                className="flex-1 min-h-[44px] bg-base border-[1.5px] border-border rounded-[6px] px-4 py-2.5 text-sm text-text-1 font-body focus:border-text-1 outline-none"
               />
               <button 
                 type="button"
@@ -2756,7 +2743,7 @@ const RecipeForm = () => {
                     setNewTag("");
                   }
                 }}
-                className="px-4 bg-elevated border border-border rounded-lg text-text-2 hover:text-text-1 transition-colors font-mono text-[10px] uppercase tracking-widest"
+                className="min-h-[44px] px-5 bg-surface border-[1.5px] border-text-1 rounded-[6px] text-text-1 hover:bg-elevated transition-colors font-display text-base font-bold uppercase tracking-[0.06em] cursor-pointer"
               >
                 Add
               </button>
@@ -2765,22 +2752,22 @@ const RecipeForm = () => {
 
           {/* Private Notes */}
           <section className="space-y-4">
-            <h4 className="text-[10px] font-mono text-amber uppercase tracking-[0.2em] border-b border-amber/20 pb-2">06. Managerial Notes (Private)</h4>
+            <h4 className="text-[10px] font-mono text-amber uppercase tracking-[0.2em] border-b border-amber/30 pb-2">06. Managerial Notes (Private)</h4>
             <textarea 
               rows={3}
               value={formData.private_notes}
               onChange={e => setFormData(prev => ({ ...prev, private_notes: e.target.value }))}
               placeholder="Internal cost notes, secret tips, or franchise-only commentary..."
-              className="w-full bg-amber/5 border border-amber/20 rounded-lg px-4 py-3 text-sm text-text-2 font-body focus:border-amber outline-none resize-none"
+              className="w-full bg-amber/5 border-[1.5px] border-amber/30 rounded-[6px] px-4 py-3 text-sm text-text-1 font-body focus:border-amber outline-none resize-none"
             />
           </section>
         </div>
 
-        <div className="p-8 border-t border-border bg-elevated/50 flex justify-end">
+        <div className="p-6 md:p-8 border-t border-border bg-elevated/40 flex justify-end">
           <button 
             type="submit"
             disabled={loading}
-            className="flex items-center gap-2 bg-green hover:bg-green/80 text-white px-8 py-3 rounded-xl font-mono text-sm uppercase tracking-widest transition-all shadow-lg shadow-green/10 disabled:opacity-50"
+            className="flex items-center justify-center gap-2 min-h-[48px] bg-[var(--kitchen-accent)] hover:opacity-92 text-[var(--kitchen-ink)] px-7 py-2.5 rounded-[6px] font-display text-lg font-extrabold uppercase tracking-[0.06em] transition-opacity disabled:opacity-50 cursor-pointer"
           >
             {loading ? <Loader2 className="w-4 h-4 animate-spin" /> : <CheckCircle2 className="w-4 h-4" />}
             <span>{id ? "Save Changes" : "Publish to Vault"}</span>
@@ -2866,12 +2853,12 @@ const RecipeDetail = () => {
         <button
           type="button"
           onClick={handleBack}
-          className="back-nav inline-flex items-center gap-2 text-text-3 hover:text-text-1 mb-6 transition-colors cursor-pointer"
+          className="back-nav inline-flex items-center gap-2 min-h-[44px] text-text-2 hover:text-text-1 mb-6 transition-colors cursor-pointer"
         >
           <ArrowLeft className="w-4 h-4" />
           Back to Vault
         </button>
-        <div className="bg-surface border border-border rounded-2xl p-8 text-center text-text-2">
+        <div className="bg-surface border-[1.5px] border-text-1 rounded-[8px] p-8 text-center text-text-2">
           Recipe not found.
         </div>
       </div>
@@ -2885,19 +2872,19 @@ const RecipeDetail = () => {
   const stationColor = STATION_COLORS[recipe.station_assignment.toUpperCase()] || STATION_COLORS.OTHER;
 
   return (
-    <div className="max-w-4xl mx-auto px-4 py-12 w-full box-sizing-border-box">
+    <div className="max-w-4xl mx-auto px-4 py-8 w-full box-sizing-border-box">
       <button
         type="button"
         onClick={handleBack}
-        className="back-nav inline-flex items-center gap-2 text-text-3 hover:text-text-1 mb-8 transition-colors cursor-pointer"
+        className="back-nav inline-flex items-center gap-2 min-h-[44px] text-text-2 hover:text-text-1 mb-6 transition-colors cursor-pointer"
       >
         <ArrowLeft className="w-4 h-4" />
         Back
       </button>
 
       <div 
-        className={cn("bg-surface border border-border rounded-2xl overflow-hidden w-full box-sizing-border-box", isBatch && "shadow-amber/5")}
-        style={{ borderColor: isBatch ? 'var(--color-amber)' : 'var(--color-border)' }}
+        className={cn("bg-surface border-[1.5px] rounded-[8px] overflow-hidden w-full box-sizing-border-box", isBatch && "shadow-amber/5")}
+        style={{ borderColor: isBatch ? 'var(--color-amber)' : 'var(--color-text-1)' }}
       >
         <div 
           className={cn("detail-header", isBatch && "bg-amber/5")}
@@ -3127,12 +3114,12 @@ const RecipeDetail = () => {
         </div>
 
         {recipe.private_notes && canSeePrivateNotes && (
-          <div className="p-8 border-t border-border bg-amber/5">
-            <div className="flex items-start gap-3 p-4 rounded-lg bg-[rgba(245,158,11,0.06)] border border-[rgba(245,158,11,0.2)]">
+          <div className="p-6 md:p-8 border-t border-border bg-amber/5">
+            <div className="flex items-start gap-3 p-4 rounded-[6px] bg-[rgba(163,95,0,0.08)] border-[1.5px] border-[var(--warning)]">
               <Info className="w-5 h-5 text-amber shrink-0 mt-0.5" />
               <div>
                 <h5 className="note-label text-amber mb-1">Managerial Note — Private</h5>
-                <p className="note-text text-text-2">{recipe.private_notes}</p>
+                <p className="note-text text-text-1">{recipe.private_notes}</p>
               </div>
             </div>
           </div>
@@ -3220,9 +3207,9 @@ const AISearch = () => {
 
   return (
     <div className="max-w-4xl mx-auto px-4 py-6 flex flex-col h-[calc(100dvh-164px)]">
-      <div className="flex items-center gap-4 mb-6">
-        <div className="w-[44px] h-[44px] bg-green-bg border border-green-dim rounded-xl flex items-center justify-center">
-          <span className="text-[20px] text-green">✦</span>
+      <div className="flex items-center gap-3.5 mb-6">
+        <div className="w-[44px] h-[44px] bg-[var(--kitchen-accent)] text-[var(--kitchen-ink)] rounded-[6px] flex items-center justify-center shrink-0">
+          <Sparkles className="w-5 h-5" />
         </div>
         <div>
           <h2 className="vault-assistant-title">AI Recipe Assistant</h2>
@@ -3233,19 +3220,19 @@ const AISearch = () => {
       <div className="flex-1 overflow-y-auto space-y-6 mb-4 pr-2 scrollbar-thin scrollbar-thumb-border">
         {messages.length === 0 && (
           <div className="h-full flex flex-col items-start justify-center max-w-md mx-auto w-full">
-            <span className="ai-suggestion-label text-text-3 mb-4">Suggested Queries</span>
-            <div className="space-y-3 w-full">
+            <span className="ai-suggestion-label text-text-2 mb-3">Suggested Queries</span>
+            <div className="space-y-2.5 w-full">
               {suggestedQueries.map((q, i) => (
                 <button 
                   key={i}
                   onClick={() => handleSearch(q.text)}
-                  className="flex items-center justify-between w-full bg-surface border border-border rounded-xl p-[12px_14px] min-h-[44px] hover:bg-elevated hover:border-border-hi transition-all text-left"
+                  className="flex items-center justify-between w-full bg-surface border-[1.5px] border-text-1 rounded-[6px] p-[10px_14px] min-h-[44px] hover:bg-elevated transition-colors text-left cursor-pointer"
                 >
                   <div className="flex items-center gap-3">
                     <span className="text-base">{q.emoji}</span>
-                    <span className="ai-chip-text text-text-2">{q.text}</span>
+                    <span className="ai-chip-text font-semibold text-text-1">{q.text}</span>
                   </div>
-                  <span className="ai-chip-arrow text-text-3">›</span>
+                  <ArrowRight className="w-4 h-4 text-text-1 shrink-0" />
                 </button>
               ))}
             </div>
@@ -3262,26 +3249,26 @@ const AISearch = () => {
             )}
           >
             <div className={cn(
-              "px-4 py-3 rounded-2xl text-sm leading-relaxed",
+              "px-4 py-3 rounded-[8px] text-sm leading-relaxed",
               msg.role === "user" 
-                ? "bg-green text-white rounded-tr-none" 
-                : "bg-surface border border-border text-text-2 rounded-tl-none"
+                ? "bg-[var(--kitchen-ink)] text-white rounded-tr-none" 
+                : "bg-surface border-[1.5px] border-text-1 text-text-1 rounded-tl-none"
             )}>
-              <div className="markdown-body prose prose-invert prose-sm max-w-none">
+              <div className="markdown-body text-sm max-w-none">
                 <ReactMarkdown>
                   {msg.content}
                 </ReactMarkdown>
               </div>
             </div>
-            <span className="text-[8px] font-mono text-text-3 uppercase tracking-widest mt-1">
+            <span className="text-[9px] font-mono font-semibold text-text-2 uppercase tracking-widest mt-1">
               {msg.role === "user" ? "Operator" : "Vault AI"}
             </span>
           </motion.div>
         ))}
         {loading && (
-          <div className="flex items-center gap-2 text-text-3 font-mono text-[10px] uppercase tracking-widest">
-            <Loader2 className="w-3 h-3 animate-spin" />
-            <span>Retrieving Embeddings...</span>
+          <div className="flex items-center gap-2 text-text-2 font-mono text-[10px] uppercase tracking-widest">
+            <Loader2 className="w-3.5 h-3.5 animate-spin" />
+            <span>Retrieving Recipe Specs...</span>
           </div>
         )}
       </div>
@@ -3293,15 +3280,15 @@ const AISearch = () => {
           value={queryText}
           onChange={(e) => setQueryText(e.target.value)}
           placeholder="e.g., 'How do I prep the Smash Burger?'"
-          className="vault-assistant-input w-full bg-surface border border-border rounded-xl pl-5 pr-14 py-3.5 text-text-1 placeholder:text-text-3 focus:outline-none focus:ring-2 focus:ring-green/20 focus:border-green/50 transition-all"
+          className="vault-assistant-input"
         />
         <button 
           type="submit"
           disabled={loading}
           aria-label="Send question"
-          className="absolute right-2 top-1/2 -translate-y-1/2 w-11 h-11 bg-green hover:bg-green/80 disabled:opacity-50 disabled:hover:bg-green text-white rounded-lg flex items-center justify-center transition-colors"
+          className="absolute right-1.5 top-1/2 -translate-y-1/2 w-11 h-11 bg-[var(--kitchen-accent)] hover:opacity-92 disabled:opacity-50 text-[var(--kitchen-ink)] rounded-[4px] flex items-center justify-center transition-opacity cursor-pointer"
         >
-          <Send className="w-5 h-5" />
+          <ArrowRight className="w-5 h-5" />
         </button>
       </form>
     </div>
@@ -3349,12 +3336,12 @@ const Login = () => {
 
   return (
     <div className="min-h-[calc(100vh-64px)] flex items-center justify-center px-4">
-      <div className="max-w-md w-full bg-surface border border-border rounded-2xl p-8 text-center shadow-2xl">
-        <div className="w-16 h-16 bg-green-bg border border-green-dim rounded-2xl flex items-center justify-center mx-auto mb-6">
-          <ChefHat className="w-10 h-10 text-green" />
+      <div className="max-w-md w-full bg-surface border-[1.5px] border-text-1 rounded-[8px] p-8 text-center">
+        <div className="w-16 h-16 bg-[var(--kitchen-ink)] text-[var(--kitchen-accent)] rounded-[8px] flex items-center justify-center mx-auto mb-6">
+          <ChefHat className="w-10 h-10" />
         </div>
-        <h2 className="text-2xl font-extrabold tracking-tight text-text-1 font-display uppercase mb-2">Vault Access</h2>
-        <p className="text-text-3 font-mono text-xs uppercase tracking-widest mb-8">Authorized Personnel Only</p>
+        <h2 className="text-3xl font-extrabold tracking-tight text-text-1 font-display uppercase mb-2">Vault Access</h2>
+        <p className="text-text-2 font-mono text-xs uppercase tracking-widest mb-8">Authorized Personnel Only</p>
         
         <button 
           onClick={handleLogin}
@@ -3365,13 +3352,13 @@ const Login = () => {
         </button>
 
         {error && (
-          <div className="mt-4 p-4 bg-red/10 border border-red/20 rounded-xl text-red text-xs font-mono text-left break-words">
+          <div className="mt-4 p-4 bg-red/10 border-[1.5px] border-red/40 rounded-[6px] text-red text-xs font-mono text-left break-words">
             {error}
           </div>
         )}
         
-        <div className="mt-8 pt-8 border-t border-border">
-          <p className="text-[10px] font-mono text-text-3 uppercase tracking-widest leading-relaxed">
+        <div className="mt-8 pt-6 border-t border-border">
+          <p className="text-[10px] font-mono text-text-2 uppercase tracking-widest leading-relaxed">
             Access to the Recipe Vault is restricted to franchise operators and verified kitchen staff.
           </p>
         </div>
@@ -3399,19 +3386,19 @@ const AuthorizationGuard = ({ children }: { children: React.ReactNode }) => {
   if (userProfile?.role !== 'admin' && userProfile?.status !== 'approved') {
     return (
       <div className="min-h-screen flex items-center justify-center p-6 bg-base">
-        <div className="max-w-md w-full bg-surface border border-border rounded-2xl p-8 text-center shadow-lg">
-          <div className="w-16 h-16 bg-amber/10 border border-amber/20 rounded-2xl flex items-center justify-center mx-auto mb-6">
+        <div className="max-w-md w-full bg-surface border-[1.5px] border-text-1 rounded-[8px] p-8 text-center">
+          <div className="w-16 h-16 bg-[rgba(163,95,0,0.12)] border-[1.5px] border-amber rounded-[8px] flex items-center justify-center mx-auto mb-6">
             <Clock className="w-10 h-10 text-amber" />
           </div>
-          <h2 className="text-xl font-bold text-text-1 mb-4 uppercase tracking-tight">Pending Approval</h2>
-          <p className="text-text-3 text-sm leading-relaxed">
+          <h2 className="font-display text-3xl font-extrabold text-text-1 mb-3 uppercase tracking-tight">Pending Approval</h2>
+          <p className="text-text-2 text-sm leading-relaxed">
             Your account is currently awaiting verification from an administrator. 
             Access to the Recipe Vault is restricted to authorized personnel.
           </p>
           <div className="mt-8 pt-6 border-t border-border">
             <button 
               onClick={() => signOut(auth)}
-              className="text-[10px] font-mono text-text-3 hover:text-text-1 uppercase tracking-widest transition-colors"
+              className="min-h-[44px] px-4 font-mono text-xs font-semibold text-text-2 hover:text-text-1 uppercase tracking-widest transition-colors cursor-pointer"
             >
               Sign out and try another account
             </button>
@@ -3697,8 +3684,8 @@ const VoiceLookupScreen = () => {
       <div className="highlight-panel mb-4">
         <div className="flex items-center justify-between gap-3 mb-3">
           <div>
-            <h2 className="text-lg font-extrabold text-[var(--color-text-1)] tracking-tight">Voice Input</h2>
-            <p className="text-xs text-[var(--color-text-2)]">Speak a recipe question, station, or ingredient</p>
+            <h2 className="font-display text-[26px] font-extrabold uppercase tracking-[0.02em] leading-none text-[var(--color-text-1)]">Voice Input</h2>
+            <p className="text-sm text-[var(--color-text-2)] mt-1">Speak a recipe question, station, or ingredient</p>
           </div>
           <button
             type="button"
@@ -3708,7 +3695,7 @@ const VoiceLookupScreen = () => {
               if (historyIdx > 0) navigate(-1);
               else navigate(ROUTES.HOME, { replace: true });
             }}
-            className="w-11 h-11 rounded-full flex items-center justify-center border border-[var(--color-border)] bg-[var(--canvas)] text-[var(--color-text-1)] cursor-pointer"
+            className="min-w-[44px] min-h-[44px] w-11 h-11 rounded-[6px] flex items-center justify-center border-[1.5px] border-[var(--color-text-1)] bg-[var(--color-surface)] text-[var(--color-text-1)] cursor-pointer"
             aria-label="Close voice lookup"
           >
             <X className="w-5 h-5" />
@@ -3723,14 +3710,14 @@ const VoiceLookupScreen = () => {
           }}
           className="flex items-center gap-2 mb-3"
         >
-          <div className="flex-1 flex items-center bg-[var(--canvas)] border border-[var(--color-border)] rounded-full pl-4 pr-2 min-h-[48px]">
+          <div className="flex-1 flex items-center bg-white border-2 border-[var(--kitchen-ink)] rounded-[6px] pl-3.5 pr-1 min-h-[48px]">
             <input
               ref={inputRef}
               type="text"
               value={voiceQuery}
               onChange={(e) => setVoiceQuery(e.target.value)}
               placeholder={isListening ? "Listening… speak now" : "Ask a recipe question or name"}
-              className="flex-1 min-w-0 bg-transparent border-none outline-none text-sm text-[var(--color-text-1)] placeholder:text-[var(--color-text-2)]"
+              className="flex-1 min-w-0 bg-transparent border-none outline-none text-base text-[var(--kitchen-ink)] placeholder:text-[var(--kitchen-muted)]"
               aria-label="Voice transcript"
             />
             {voiceQuery.length > 0 && (
@@ -3741,7 +3728,7 @@ const VoiceLookupScreen = () => {
                   setAiAnswer(null);
                   setAiError(null);
                 }}
-                className="w-10 h-10 rounded-full flex items-center justify-center text-[var(--color-text-2)] hover:text-[var(--color-text-1)] cursor-pointer"
+                className="min-w-[44px] min-h-[44px] w-11 h-11 rounded-[4px] flex items-center justify-center text-[var(--kitchen-muted)] hover:text-[var(--kitchen-ink)] cursor-pointer"
                 aria-label="Clear voice text"
               >
                 <X className="w-4 h-4" />
@@ -3764,32 +3751,32 @@ const VoiceLookupScreen = () => {
             aria-label={aiLoading ? "Asking Vault AI" : "Ask AI"}
             title={aiLoading ? "Asking Vault AI" : "Ask AI"}
           >
-            {aiLoading ? <Loader2 className="w-4 h-4 animate-spin" /> : <Send className="w-4 h-4" />}
+            {aiLoading ? <Loader2 className="w-4 h-4 animate-spin" /> : <ArrowRight className="w-5 h-5" />}
           </button>
         </form>
 
         {isListening && (
-          <div className="mb-3 flex items-center gap-2 px-3 py-2 rounded-xl bg-[var(--canvas)] border border-[#ef4444]/40 text-xs font-medium text-[var(--color-text-1)]">
-            <span className="w-2 h-2 rounded-full bg-[#ef4444] animate-pulse shrink-0" />
+          <div className="mb-3 flex items-center gap-2 px-3 py-2.5 rounded-[6px] bg-[var(--kitchen-ink)] text-xs font-semibold text-white">
+            <span className="w-2 h-2 rounded-full bg-[var(--danger)] animate-pulse shrink-0" />
             <span>Listening… ask your recipe question, then pause for an answer.</span>
           </div>
         )}
 
         {voiceError && !isListening && (
-          <div className="mb-3 px-3 py-2 rounded-xl bg-[#FFF0CF] dark:bg-[#2b2419] border border-[#EBC57A] text-xs text-[#18181b] dark:text-[#faf8f3]">
+          <div className="mb-3 px-3 py-2.5 rounded-[6px] bg-[var(--color-base)] border-[1.5px] border-[var(--warning)] text-xs font-medium text-[var(--color-text-1)]">
             {voiceError}
           </div>
         )}
 
         {aiLoading && (
-          <div className="mb-4 flex items-center gap-2.5 px-3.5 py-3 rounded-2xl bg-[var(--canvas)] border border-[var(--color-border)] text-xs font-semibold text-[var(--color-text-1)]">
+          <div className="mb-4 flex items-center gap-2.5 px-3.5 py-3 rounded-[6px] bg-[var(--color-base)] border-[1.5px] border-[var(--color-text-1)] text-xs font-semibold text-[var(--color-text-1)]">
             <Loader2 className="w-4 h-4 animate-spin text-[var(--teal)] shrink-0" />
             <span>Checking recipe vault…</span>
           </div>
         )}
 
         {aiError && !aiLoading && (
-          <div className="mb-4 px-3 py-2 rounded-xl bg-[#FFF0CF] dark:bg-[#2b2419] border border-[#EBC57A] text-xs text-[#18181b] dark:text-[#faf8f3]">
+          <div className="mb-4 px-3 py-2.5 rounded-[6px] bg-[var(--color-base)] border-[1.5px] border-[var(--danger)] text-xs font-medium text-[var(--color-text-1)]">
             {aiError}
           </div>
         )}
@@ -3804,7 +3791,7 @@ const VoiceLookupScreen = () => {
               <button
                 type="button"
                 onClick={() => setAiAnswer(null)}
-                className="text-[10px] font-semibold text-[var(--color-text-2)] hover:text-[var(--color-text-1)] uppercase tracking-wider"
+                className="min-h-[44px] px-2 text-[11px] font-mono font-semibold text-[var(--color-text-2)] hover:text-[var(--color-text-1)] uppercase tracking-wider cursor-pointer"
               >
                 Clear
               </button>
@@ -3905,11 +3892,11 @@ const BriefingScreen = () => {
       <div className="highlight-panel">
         <div className="flex items-center justify-between gap-3 mb-4">
           <div>
-            <h2 className="text-lg font-extrabold text-[var(--color-text-1)] tracking-tight">Station Briefing</h2>
-            <p className="text-xs text-[var(--color-text-2)]">Choose a station to start its shift briefing deck</p>
+            <h2 className="font-display text-[26px] font-extrabold uppercase tracking-[0.02em] leading-none text-[var(--color-text-1)]">Station Briefing</h2>
+            <p className="text-sm text-[var(--color-text-2)] mt-1">Choose a station to start its shift briefing deck</p>
           </div>
-          <span className="w-10 h-10 rounded-full bg-[var(--canvas)] border border-[var(--color-border)] flex items-center justify-center text-[var(--color-text-1)]">
-            <Zap className="w-4 h-4" />
+          <span className="w-11 h-11 rounded-[6px] bg-[var(--kitchen-accent)] text-[var(--kitchen-ink)] flex items-center justify-center shrink-0">
+            <Zap className="w-5 h-5" />
           </span>
         </div>
 
@@ -4148,15 +4135,15 @@ export default function App() {
   if (!isFirebaseConfigured) {
     return (
       <div className="min-h-screen flex items-center justify-center p-6 bg-base">
-        <div className="max-w-md w-full bg-surface border border-red/30 rounded-2xl p-8 text-center shadow-2xl">
-          <div className="w-16 h-16 bg-red/10 border border-red/20 rounded-2xl flex items-center justify-center mx-auto mb-6">
+        <div className="max-w-md w-full bg-surface border-[1.5px] border-red rounded-[8px] p-8 text-center">
+          <div className="w-16 h-16 bg-red/10 border-[1.5px] border-red/30 rounded-[8px] flex items-center justify-center mx-auto mb-6">
             <Info className="w-10 h-10 text-red" />
           </div>
-          <h2 className="text-2xl font-extrabold tracking-tight text-text-1 font-display uppercase mb-2">Configuration Required</h2>
-          <p className="text-text-3 font-mono text-xs uppercase tracking-widest mb-8">Firebase setup incomplete</p>
+          <h2 className="text-3xl font-extrabold tracking-tight text-text-1 font-display uppercase mb-2">Configuration Required</h2>
+          <p className="text-text-2 font-mono text-xs uppercase tracking-widest mb-8">Firebase setup incomplete</p>
           <div className="text-sm text-text-2 mb-8 leading-relaxed">
             The application is missing critical Firebase credentials. Please configure the following in the <strong>Secrets Panel</strong> (Settings menu):
-            <ul className="mt-4 text-left space-y-1 font-mono text-[10px] bg-base/50 p-4 rounded-lg border border-border">
+            <ul className="mt-4 text-left space-y-1 font-mono text-[10px] bg-base p-4 rounded-[6px] border border-border">
               <li>VITE_FIREBASE_API_KEY</li>
               <li>VITE_FIREBASE_PROJECT_ID</li>
               <li>VITE_FIREBASE_AUTH_DOMAIN</li>

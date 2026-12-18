@@ -22,9 +22,9 @@ const ROLE_OPTIONS: { key: RoleKey; label: string; capability: string; canEditRe
 ];
 
 const STATUS_CONFIG = {
-  pending:  { label: 'PENDING',  color: 'var(--amber)', bg: 'rgba(245,158,11,0.08)',  border: 'rgba(245,158,11,0.2)'  },
-  approved: { label: 'APPROVED', color: 'var(--green)', bg: 'var(--green-bg)',         border: 'var(--green-dim)'       },
-  rejected: { label: 'REJECTED', color: 'var(--red)',   bg: 'rgba(239,68,68,0.08)',   border: 'rgba(239,68,68,0.2)'   },
+  pending:  { label: 'PENDING',  color: 'var(--warning)', bg: 'rgba(163, 95, 0, 0.10)',  border: 'rgba(163, 95, 0, 0.35)'  },
+  approved: { label: 'APPROVED', color: 'var(--teal)',    bg: 'var(--teal-bg)',          border: 'var(--teal-border)'       },
+  rejected: { label: 'REJECTED', color: 'var(--danger)',  bg: 'rgba(200, 50, 63, 0.10)', border: 'rgba(200, 50, 63, 0.35)'  },
 };
 
 const ROLE_LABELS: Record<string, string> = {
@@ -156,7 +156,7 @@ export const AdminDashboard = () => {
 
   if (loading) return (
     <div style={{ display: 'flex', justifyContent: 'center', padding: '80px 0' }}>
-      <Loader2 style={{ width: 24, height: 24, color: 'var(--green)', animation: 'spin 1s linear infinite' }} />
+      <Loader2 style={{ width: 24, height: 24, color: 'var(--teal)', animation: 'spin 1s linear infinite' }} />
     </div>
   );
 
@@ -164,32 +164,34 @@ export const AdminDashboard = () => {
     <div style={{ padding: '0 16px 32px', maxWidth: '820px', margin: '0 auto' }}>
 
       {/* Header */}
-      <div style={{ marginBottom: '20px' }}>
-        <h1 style={{
+      <div style={{ marginBottom: '16px', paddingBottom: '14px', borderBottom: '1.5px solid var(--text-1)' }}>
+        <div style={{
           fontFamily: 'var(--mono)',
           fontSize: '11px',
-          fontWeight: '700',
-          letterSpacing: '0.12em',
+          fontWeight: '600',
+          letterSpacing: '0.08em',
           color: 'var(--text-2)',
           marginBottom: '4px',
         }}>
           USER MANAGEMENT & RECIPE PERMISSIONS
-        </h1>
-        <div style={{
-          fontFamily: 'var(--body)',
-          fontSize: '24px',
-          fontWeight: '700',
-          color: 'var(--text-1)',
-          letterSpacing: '-0.01em',
-        }}>
-          {pendingCount > 0 ? `${pendingCount} pending approval` : 'All users managed'}
         </div>
+        <h1 style={{
+          fontFamily: 'var(--display)',
+          fontSize: '30px',
+          fontWeight: '800',
+          lineHeight: 1.05,
+          textTransform: 'uppercase',
+          color: 'var(--text-1)',
+          letterSpacing: '0.01em',
+        }}>
+          {pendingCount > 0 ? `${pendingCount} Pending Approval` : 'Team Access'}
+        </h1>
         <p style={{
           fontFamily: 'var(--body)',
-          fontSize: '13px',
+          fontSize: '14px',
           color: 'var(--text-2)',
           marginTop: '4px',
-          lineHeight: 1.45,
+          lineHeight: 1.4,
         }}>
           Grant Chef, Manager, or Admin roles to let team members add and edit recipes, or keep them on Staff for view-only access.
         </p>
@@ -209,30 +211,34 @@ export const AdminDashboard = () => {
             type="button"
             onClick={() => setActiveTab(tab)}
             style={{
-              minHeight: '40px',
-              padding: '7px 14px',
-              borderRadius: '20px',
-              border: `1px solid ${activeTab === tab ? 'var(--green)' : 'var(--border)'}`,
-              background: activeTab === tab ? 'var(--green-bg)' : 'var(--elevated)',
-              color: activeTab === tab ? 'var(--green)' : 'var(--text-2)',
+              minHeight: '44px',
+              height: '44px',
+              padding: '0 16px',
+              borderRadius: '6px',
+              border: '1.5px solid var(--text-1)',
+              background: activeTab === tab ? 'var(--text-1)' : 'transparent',
+              color: activeTab === tab ? 'var(--base)' : 'var(--text-1)',
               fontFamily: 'var(--mono)',
-              fontSize: '10px',
-              fontWeight: '700',
-              letterSpacing: '0.08em',
+              fontSize: '12px',
+              fontWeight: '600',
+              letterSpacing: '0.06em',
               cursor: 'pointer',
               whiteSpace: 'nowrap',
               flexShrink: 0,
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: '6px',
             }}
           >
-            {tab.toUpperCase()}
+            <span>{tab.toUpperCase()}</span>
             {tab === 'pending' && pendingCount > 0 && (
               <span style={{
-                marginLeft: '6px',
-                background: 'var(--amber)',
-                color: '#000',
-                borderRadius: '10px',
+                background: 'var(--kitchen-accent)',
+                color: 'var(--kitchen-ink)',
+                borderRadius: '4px',
                 padding: '1px 6px',
-                fontSize: '9px',
+                fontSize: '11px',
+                fontWeight: '700',
               }}>
                 {pendingCount}
               </span>
@@ -247,10 +253,10 @@ export const AdminDashboard = () => {
           style={{
             marginBottom: '16px',
             padding: '12px 14px',
-            borderRadius: '10px',
-            background: 'rgba(239,68,68,0.08)',
-            border: '1px solid rgba(239,68,68,0.25)',
-            color: 'var(--red)',
+            borderRadius: '6px',
+            background: 'rgba(200, 50, 63, 0.10)',
+            border: '1.5px solid rgba(200, 50, 63, 0.35)',
+            color: 'var(--danger)',
             fontFamily: 'var(--body)',
             fontSize: '13px',
             lineHeight: 1.45,
@@ -264,11 +270,13 @@ export const AdminDashboard = () => {
       {filteredUsers.length === 0 ? (
         <div style={{
           textAlign: 'center',
-          padding: '48px 0',
+          padding: '48px 16px',
+          border: '1px dashed var(--border)',
+          borderRadius: '8px',
           fontFamily: 'var(--mono)',
-          fontSize: '10px',
-          color: 'var(--text-3)',
-          letterSpacing: '0.1em',
+          fontSize: '12px',
+          color: 'var(--text-2)',
+          letterSpacing: '0.08em',
         }}>
           NO USERS IN THIS CATEGORY
         </div>
@@ -289,8 +297,8 @@ export const AdminDashboard = () => {
                 key={user.uid}
                 style={{
                   background: 'var(--surface)',
-                  border: '1px solid var(--border)',
-                  borderRadius: '16px',
+                  border: '1.5px solid var(--border)',
+                  borderRadius: '8px',
                   padding: '16px',
                   display: 'flex',
                   flexDirection: 'column',
@@ -302,8 +310,8 @@ export const AdminDashboard = () => {
                   <div style={{ minWidth: 0 }}>
                     <div style={{
                       fontFamily: 'var(--body)',
-                      fontSize: '15px',
-                      fontWeight: '700',
+                      fontSize: '16px',
+                      fontWeight: '600',
                       color: 'var(--text-1)',
                       marginBottom: '2px',
                       overflow: 'hidden',
@@ -314,8 +322,8 @@ export const AdminDashboard = () => {
                       {isPrimaryAdminAccount && (
                         <span style={{
                           marginLeft: '6px',
-                          fontSize: '11px',
-                          fontWeight: '600',
+                          fontSize: '12px',
+                          fontWeight: '500',
                           color: 'var(--text-2)',
                         }}>
                           (You)
@@ -324,8 +332,8 @@ export const AdminDashboard = () => {
                     </div>
                     <div style={{
                       fontFamily: 'var(--mono)',
-                      fontSize: '11px',
-                      color: 'var(--text-3)',
+                      fontSize: '12px',
+                      color: 'var(--text-2)',
                       overflow: 'hidden',
                       textOverflow: 'ellipsis',
                       whiteSpace: 'nowrap',
@@ -337,13 +345,13 @@ export const AdminDashboard = () => {
                   {/* Status badge */}
                   <div style={{
                     padding: '4px 9px',
-                    borderRadius: '9999px',
+                    borderRadius: '4px',
                     background: statusCfg.bg,
                     border: `1px solid ${statusCfg.border}`,
                     color: statusCfg.color,
                     fontFamily: 'var(--mono)',
                     fontSize: '10px',
-                    fontWeight: '700',
+                    fontWeight: '600',
                     letterSpacing: '0.08em',
                     whiteSpace: 'nowrap',
                     flexShrink: 0,
@@ -357,20 +365,20 @@ export const AdminDashboard = () => {
                   <div style={{
                     fontFamily: 'var(--mono)',
                     fontSize: '10px',
-                    color: 'var(--text-3)',
+                    color: 'var(--text-2)',
                     letterSpacing: '0.06em',
                   }}>
                     REQUESTED:
                   </div>
                   <div style={{
                     padding: '3px 8px',
-                    borderRadius: '6px',
+                    borderRadius: '4px',
                     background: 'var(--elevated)',
                     border: '1px solid var(--border)',
-                    color: 'var(--text-2)',
+                    color: 'var(--text-1)',
                     fontFamily: 'var(--mono)',
                     fontSize: '10px',
-                    fontWeight: '700',
+                    fontWeight: '600',
                     letterSpacing: '0.08em',
                   }}>
                     {ROLE_LABELS[user.requestedRole] || user.requestedRole?.toUpperCase() || 'STAFF'}
@@ -381,14 +389,14 @@ export const AdminDashboard = () => {
                       display: 'inline-flex',
                       alignItems: 'center',
                       gap: '5px',
-                      padding: '3px 9px',
-                      borderRadius: '9999px',
-                      background: hasRecipeWriteAccess ? 'var(--green-bg)' : 'var(--elevated)',
-                      border: `1px solid ${hasRecipeWriteAccess ? 'var(--green-dim)' : 'var(--border)'}`,
-                      color: hasRecipeWriteAccess ? 'var(--green)' : 'var(--text-2)',
+                      padding: '3px 8px',
+                      borderRadius: '4px',
+                      background: hasRecipeWriteAccess ? 'var(--teal-bg)' : 'var(--elevated)',
+                      border: `1px solid ${hasRecipeWriteAccess ? 'var(--teal-border)' : 'var(--border)'}`,
+                      color: hasRecipeWriteAccess ? 'var(--teal)' : 'var(--text-2)',
                       fontFamily: 'var(--mono)',
                       fontSize: '10px',
-                      fontWeight: '700',
+                      fontWeight: '600',
                       letterSpacing: '0.06em',
                     }}>
                       {hasRecipeWriteAccess
@@ -406,8 +414,8 @@ export const AdminDashboard = () => {
                       gap: '4px',
                       fontFamily: 'var(--mono)',
                       fontSize: '10px',
-                      fontWeight: '700',
-                      color: 'var(--green)',
+                      fontWeight: '600',
+                      color: 'var(--teal)',
                     }}>
                       <ShieldCheck style={{ width: 12, height: 12 }} />
                       SAVED
@@ -418,7 +426,7 @@ export const AdminDashboard = () => {
                 {/* Role & Recipe Permission Selector */}
                 <div style={{
                   padding: '10px',
-                  borderRadius: '12px',
+                  borderRadius: '6px',
                   background: 'var(--canvas)',
                   border: '1px solid var(--border)',
                   display: 'flex',
@@ -428,7 +436,7 @@ export const AdminDashboard = () => {
                   <div style={{
                     fontFamily: 'var(--mono)',
                     fontSize: '10px',
-                    fontWeight: '700',
+                    fontWeight: '600',
                     letterSpacing: '0.08em',
                     color: 'var(--text-2)',
                   }}>
@@ -463,19 +471,19 @@ export const AdminDashboard = () => {
                             }
                           }}
                           style={{
-                            minHeight: '44px',
+                            minHeight: '46px',
                             padding: '8px 10px',
-                            borderRadius: '10px',
-                            border: `1px solid ${
+                            borderRadius: '6px',
+                            border: `1.5px solid ${
                               isSelected
-                                ? (opt.canEditRecipes ? 'var(--green)' : 'var(--text-1)')
+                                ? (opt.canEditRecipes ? 'var(--teal)' : 'var(--text-1)')
                                 : 'var(--border)'
                             }`,
                             background: isSelected
-                              ? (opt.canEditRecipes ? 'var(--green-bg)' : 'var(--elevated)')
+                              ? (opt.canEditRecipes ? 'var(--teal-bg)' : 'var(--elevated)')
                               : 'var(--surface)',
                             color: isSelected
-                              ? (opt.canEditRecipes ? 'var(--green)' : 'var(--text-1)')
+                              ? (opt.canEditRecipes ? 'var(--teal)' : 'var(--text-1)')
                               : 'var(--text-2)',
                             cursor: isDisabled ? 'not-allowed' : 'pointer',
                             opacity: isDisabled && !isSelected ? 0.45 : 1,
@@ -494,7 +502,7 @@ export const AdminDashboard = () => {
                             gap: '6px',
                             fontFamily: 'var(--mono)',
                             fontSize: '11px',
-                            fontWeight: '700',
+                            fontWeight: '600',
                             letterSpacing: '0.06em',
                           }}>
                             {isUpdatingThis && (
@@ -504,7 +512,7 @@ export const AdminDashboard = () => {
                           </span>
                           <span style={{
                             fontFamily: 'var(--body)',
-                            fontSize: '11px',
+                            fontSize: '12px',
                             fontWeight: '500',
                             color: 'var(--text-2)',
                           }}>
@@ -526,15 +534,16 @@ export const AdminDashboard = () => {
                       style={{
                         flex: 1,
                         minHeight: '44px',
-                        padding: '10px',
-                        background: 'var(--green-bg)',
-                        border: '1px solid var(--green-dim)',
-                        borderRadius: '10px',
-                        color: 'var(--green)',
-                        fontFamily: 'var(--mono)',
-                        fontSize: '11px',
-                        fontWeight: '700',
+                        padding: '0 14px',
+                        background: 'var(--kitchen-accent)',
+                        border: 'none',
+                        borderRadius: '6px',
+                        color: 'var(--kitchen-ink)',
+                        fontFamily: 'var(--display)',
+                        fontSize: '17px',
+                        fontWeight: '800',
                         letterSpacing: '0.06em',
+                        textTransform: 'uppercase',
                         cursor: 'pointer',
                         display: 'flex',
                         alignItems: 'center',
@@ -544,8 +553,8 @@ export const AdminDashboard = () => {
                       }}
                     >
                       {actionLoading === user.uid + '-approve'
-                        ? <Loader2 style={{ width: 13, height: 13, animation: 'spin 1s linear infinite' }} />
-                        : <CheckCircle style={{ width: 13, height: 13 }} />
+                        ? <Loader2 style={{ width: 15, height: 15, animation: 'spin 1s linear infinite' }} />
+                        : <CheckCircle style={{ width: 15, height: 15 }} />
                       }
                       APPROVE AS {ROLE_LABELS[currentOrDraftRole]}
                     </button>
@@ -556,15 +565,16 @@ export const AdminDashboard = () => {
                         disabled={!!actionLoading}
                         style={{
                           minHeight: '44px',
-                          padding: '10px 16px',
-                          background: 'rgba(239,68,68,0.06)',
-                          border: '1px solid rgba(239,68,68,0.2)',
-                          borderRadius: '10px',
-                          color: 'var(--red)',
-                          fontFamily: 'var(--mono)',
-                          fontSize: '11px',
+                          padding: '0 16px',
+                          background: 'transparent',
+                          border: '1.5px solid var(--danger)',
+                          borderRadius: '6px',
+                          color: 'var(--danger)',
+                          fontFamily: 'var(--display)',
+                          fontSize: '16px',
                           fontWeight: '700',
                           letterSpacing: '0.06em',
+                          textTransform: 'uppercase',
                           cursor: 'pointer',
                           display: 'flex',
                           alignItems: 'center',
@@ -574,8 +584,8 @@ export const AdminDashboard = () => {
                         }}
                       >
                         {actionLoading === user.uid + '-reject'
-                          ? <Loader2 style={{ width: 13, height: 13, animation: 'spin 1s linear infinite' }} />
-                          : <XCircle style={{ width: 13, height: 13 }} />
+                          ? <Loader2 style={{ width: 15, height: 15, animation: 'spin 1s linear infinite' }} />
+                          : <XCircle style={{ width: 15, height: 15 }} />
                         }
                         REJECT
                       </button>
