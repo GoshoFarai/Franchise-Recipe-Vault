@@ -35,7 +35,12 @@ import {
   Eye,
   List,
   Shield,
-  Flame
+  Flame,
+  Camera,
+  Timer,
+  Play,
+  Pause,
+  RotateCcw
 } from "lucide-react";
 import { motion, AnimatePresence } from "motion/react";
 import { clsx, type ClassValue } from "clsx";
@@ -485,6 +490,7 @@ interface Recipe {
   steps: string[];
   tags: string[];
   allergens?: string[];
+  platingPhotoUrl?: string;
   private_notes?: string;
   authorUid: string;
   createdAt: Timestamp;
@@ -605,6 +611,230 @@ function formatRelativeAge(ms: number): string {
   if (hours < 24) return `${hours}h ago`;
   const days = Math.floor(hours / 24);
   return `${days}d ago`;
+}
+
+const OFFLINE_RECIPES_STORAGE_KEY = "rv-offline-recipes-v1";
+
+const VOICE_STOP_WORDS = new Set([
+  "a", "an", "and", "are", "about", "can", "cook", "do", "does", "for", "get",
+  "give", "hold", "how", "i", "in", "ingredient", "ingredients", "is", "it",
+  "long", "make", "me", "my", "of", "on", "or", "our", "prep", "recipe",
+  "recipes", "should", "step", "steps", "tell", "temp", "temperature", "the",
+  "this", "time", "times", "to", "what", "when", "where", "which", "who",
+  "why", "with", "you", "your", "allergen", "allergens"
+]);
+
+function saveOfflineRecipesCache(recipes: Recipe[]): void {
+  if (typeof window === "undefined" || !recipes.length) return;
+  try {
+    localStorage.setItem(OFFLINE_RECIPES_STORAGE_KEY, JSON.stringify(recipes));
+  } catch {
+    try {
+      const compact = recipes.map((r) =>
+        r.platingPhotoUrl?.startsWith("data:") ? { ...r, platingPhotoUrl: undefined } : r
+      );
+      localStorage.setItem(OFFLINE_RECIPES_STORAGE_KEY, JSON.stringify(compact));
+    } catch {
+      // Ignore storage quota errors
+    }
+  }
+}
+
+function loadOfflineRecipesCache(): Recipe[] {
+  if (typeof window === "undefined") return [];
+  try {
+    const raw = localStorage.getItem(OFFLINE_RECIPES_STORAGE_KEY);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) ? (parsed as Recipe[]) : [];
+  } catch {
+    return [];
+  }
+}
+
+function resizePlatingPhotoToDataUrl(file: File): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onerror = () => reject(new Error("Could not read image file."));
+    reader.onload = () => {
+      const img = new Image();
+      img.onerror = () => reject(new Error("Invalid image format."));
+      img.onload = () => {
+        const maxDim = 720;
+        let { width, height } = img;
+        if (width > maxDim || height > maxDim) {
+          if (width >= height) {
+            height = Math.round((height * maxDim) / width);
+            width = maxDim;
+          } else {
+            width = Math.round((width * maxDim) / height);
+            height = maxDim;
+          }
+        }
+        const canvas = document.createElement("canvas");
+        canvas.width = Math.max(1, width);
+        canvas.height = Math.max(1, height);
+        const ctx = canvas.getContext("2d");
+        if (!ctx) {
+          reject(new Error("Canvas not available."));
+          return;
+        }
+        ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+        resolve(canvas.toDataURL("image/jpeg", 0.72));
+      };
+      img.src = String(reader.result || "");
+    };
+    reader.readAsDataURL(file);
+  });
+}
+
+function extractStepTimerSeconds(stepText: string): { seconds: number; label: string } | null {
+  const match = stepText.match(
+    /(\d+(?:\.\d+)?)(?:\s*(?:-|–|to)\s*(\d+(?:\.\d+)?))?\s*(hours?|hrs?|hr|minutes?|mins?|min|seconds?|secs?|sec)\b/i
+  );
+  if (!match) return null;
+  const val = parseFloat(match[2] || match[1]);
+  if (!Number.isFinite(val) || val <= 0) return null;
+  const unit = match[3].toLowerCase();
+  let seconds = Math.round(val * 60);
+  if (unit.startsWith("s")) {
+    seconds = Math.round(val);
+  } else if (unit.startsWith("h")) {
+    seconds = Math.round(val * 3600);
+  }
+  if (seconds <= 0) return null;
+  const mins = Math.floor(seconds / 60);
+  const remSec = seconds % 60;
+  const label = mins > 0
+    ? remSec > 0 ? `${mins}m ${remSec}s` : `${mins}m`
+    : `${remSec}s`;
+  return { seconds, label };
+}
+
+function formatTimerClock(totalSeconds: number): string {
+  const clamped = Math.max(0, Math.floor(totalSeconds));
+  const hrs = Math.floor(clamped / 3600);
+  const mins = Math.floor((clamped % 3600) / 60);
+  const secs = clamped % 60;
+  if (hrs > 0) {
+    return `${hrs}:${String(mins).padStart(2, "0")}:${String(secs).padStart(2, "0")}`;
+  }
+  return `${String(mins).padStart(2, "0")}:${String(secs).padStart(2, "0")}`;
+}
+
+function playTimerChime(): void {
+  if (typeof window === "undefined") return;
+  try {
+    const AudioCtx = window.AudioContext || (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
+    if (!AudioCtx) return;
+    const ctx = new AudioCtx();
+    [0, 0.22, 0.44].forEach((offset, idx) => {
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = "sine";
+      osc.frequency.setValueAtTime(idx === 2 ? 1046 : 880, ctx.currentTime + offset);
+      gain.gain.setValueAtTime(0.14, ctx.currentTime + offset);
+      gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + offset + 0.18);
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start(ctx.currentTime + offset);
+      osc.stop(ctx.currentTime + offset + 0.19);
+    });
+  } catch {
+    // Audio playback blocked or unavailable
+  }
+}
+
+function answerSpecOffline(question: string, recipes: Recipe[]): { text: string; matchedCount: number } {
+  if (!recipes.length) {
+    return {
+      text: "No cached recipes are available offline yet. Open Recipe Vault once with Wi-Fi to store station specs on this device.",
+      matchedCount: 0,
+    };
+  }
+
+  const normalized = question.toLowerCase().trim();
+  const rawTokens = normalized.replace(/[^\w\s-]/g, " ").split(/\s+/).filter(Boolean);
+  const meaningful = rawTokens.filter((t) => !VOICE_STOP_WORDS.has(t));
+  const tokens = meaningful.length > 0 ? meaningful : rawTokens;
+
+  const asksAllergen = /\b(allergen|allergens|allergy|allergies|gluten|dairy|nut|nuts|soy|shellfish|egg|eggs|fish|free)\b/i.test(normalized);
+  const asksTemp = /\b(temp|temperature|degrees|internal|safe|cook)\b/i.test(normalized);
+  const asksHold = /\b(hold|holding|shelf|expire|long)\b/i.test(normalized);
+  const asksSteps = /\b(step|steps|prep|how|make|method|instructions)\b/i.test(normalized);
+  const asksIngredients = /\b(ingredient|ingredients|yield|batch|portion|storage)\b/i.test(normalized);
+
+  const scored = recipes
+    .map((recipe) => {
+      const nameLower = (recipe.name || "").toLowerCase();
+      const stationLower = (recipe.station_assignment || "").toLowerCase();
+      const tagsText = (recipe.tags || []).join(" ").toLowerCase();
+      const allergensText = (recipe.allergens || []).join(" ").toLowerCase();
+      const ingText = (recipe.ingredients || []).map((i) => i.name).join(" ").toLowerCase();
+      const stepsText = (recipe.steps || []).join(" ").toLowerCase();
+      const descText = (recipe.description || "").toLowerCase();
+
+      let score = 0;
+      if (normalized.includes(nameLower) && nameLower.length > 2) {
+        score += 24;
+      }
+      tokens.forEach((tok) => {
+        if (tok.length < 2) return;
+        if (nameLower.includes(tok)) score += 10;
+        if (stationLower.includes(tok)) score += 6;
+        if (tagsText.includes(tok)) score += 4;
+        if (allergensText.includes(tok)) score += 5;
+        if (ingText.includes(tok)) score += 4;
+        if (stepsText.includes(tok) || descText.includes(tok)) score += 2;
+      });
+      return { recipe, score };
+    })
+    .filter((entry) => entry.score > 0)
+    .sort((a, b) => b.score - a.score);
+
+  if (scored.length === 0) {
+    const stations = Array.from(new Set(recipes.map((r) => r.station_assignment))).slice(0, 6).join(", ");
+    return {
+      text: `No exact offline match for "${question.trim()}".\n\n- **Saved recipes:** ${recipes.length} across ${stations}\n- **Tip:** Search by recipe name, station (e.g. Grill, Fryer, Bar), allergen, or ingredient.`,
+      matchedCount: 0,
+    };
+  }
+
+  const top = scored.slice(0, 3).map((entry) => entry.recipe);
+  const blocks = top.map((r) => {
+    const holdHours = r.food_safety_metadata?.hold_time ?? 0;
+    const holdMins = r.food_safety_metadata?.hold_time_minutes ?? 0;
+    const holdStr = holdHours > 0 ? (holdMins > 0 ? `${holdHours}h ${holdMins}m` : `${holdHours}h`) : `${holdMins}m`;
+    const allergensStr = r.allergens && r.allergens.length > 0 ? r.allergens.join(", ") : "None listed";
+    const lines = [`**${r.name}** (${r.station_assignment})`];
+
+    if (asksTemp || asksHold || (!asksSteps && !asksIngredients && !asksAllergen)) {
+      lines.push(`- **Safety:** Min ${r.food_safety_metadata?.min_temp ?? "N/A"}°F · Hold ${holdStr}`);
+    }
+    if (asksAllergen || (!asksTemp && !asksHold)) {
+      lines.push(`- **Allergens:** ${allergensStr}`);
+    }
+    if (asksIngredients && r.ingredients?.length) {
+      const ingSummary = r.ingredients.slice(0, 6).map((i) => `${i.name} (${i.quantity} ${i.unit})`).join(", ");
+      lines.push(`- **Ingredients:** ${ingSummary}`);
+    }
+    if (asksSteps || (!asksTemp && !asksHold && !asksAllergen)) {
+      const stepList = (r.steps || []).slice(0, 3).map((s, idx) => `${idx + 1}. ${s}`).join("\n");
+      if (stepList) {
+        lines.push(`**Prep Steps:**\n${stepList}`);
+      }
+    }
+    if (r.type === "batch" && r.batchYield) {
+      lines.push(`- **Batch Yield:** ${r.batchYield} ${r.batchYieldUnit || ""} (${r.storage || "fridge"})`);
+    }
+    return lines.join("\n");
+  });
+
+  const extra = scored.length > 3 ? `\n\n_Showing top 3 of ${scored.length} saved matches._` : "";
+  return {
+    text: `${blocks.join("\n\n---\n\n")}${extra}`,
+    matchedCount: scored.length,
+  };
 }
 
 async function recordRecipeOpen(recipe: Recipe): Promise<void> {
@@ -980,6 +1210,7 @@ interface QuickAISearchProps {
 const QuickAISearch = ({ recipes = [], externalSearch = null, cardRef }: QuickAISearchProps) => {
   const [queryText, setQueryText] = useState("");
   const [result, setResult] = useState<string | null>(null);
+  const [answerSource, setAnswerSource] = useState<"ai" | "offline">("ai");
   const [loading, setLoading] = useState(false);
   const [isListening, setIsListening] = useState(false);
   const [voiceNotice, setVoiceNotice] = useState<string | null>(null);
@@ -1040,11 +1271,33 @@ const QuickAISearch = ({ recipes = [], externalSearch = null, cardRef }: QuickAI
     setResult(null);
     void recordSearchQuery(trimmed);
 
-    try {
-      const sourceRecipes = recipes.length > 0
-        ? recipes
-        : (await getDocs(collection(db, "recipes"))).docs.map(d => d.data() as Recipe);
+    let sourceRecipes = recipes;
+    if (sourceRecipes.length === 0) {
+      if (typeof navigator !== "undefined" && !navigator.onLine) {
+        sourceRecipes = loadOfflineRecipesCache();
+      } else {
+        try {
+          sourceRecipes = (await getDocs(collection(db, "recipes"))).docs.map(d => ({ id: d.id, ...d.data() }) as Recipe);
+          saveOfflineRecipesCache(sourceRecipes);
+        } catch {
+          sourceRecipes = loadOfflineRecipesCache();
+        }
+      }
+    }
 
+    const useOfflineFallback = () => {
+      const offline = answerSpecOffline(trimmed, sourceRecipes);
+      setAnswerSource("offline");
+      setResult(offline.text);
+    };
+
+    if (typeof navigator !== "undefined" && !navigator.onLine) {
+      useOfflineFallback();
+      setLoading(false);
+      return;
+    }
+
+    try {
       const contextStr = sourceRecipes.map((r) =>
         `Recipe: ${r.name}\nOrigin/Notes: ${r.description || "N/A"}\nStation: ${r.station_assignment}\nTags: ${r.tags?.join(", ") || "None"}\nAllergens: ${r.allergens?.join(", ") || "None"}\nBase Yield: ${r.base_yield_quantity} ${r.base_yield_unit}\nIngredients:\n${r.ingredients.map((i) => `- ${i.name}: ${i.quantity} ${i.unit}`).join("\n")}\nSteps:\n${r.steps.map((s, idx) => `${idx + 1}. ${s}`).join("\n")}\nFood Safety: Min Temp ${r.food_safety_metadata.min_temp}°F, Hold Time ${r.food_safety_metadata.hold_time}h ${r.food_safety_metadata.hold_time_minutes}m`
       ).join("\n\n---\n\n");
@@ -1060,13 +1313,14 @@ const QuickAISearch = ({ recipes = [], externalSearch = null, cardRef }: QuickAI
       });
       const data = await res.json().catch(() => null);
       if (!res.ok) {
-        setResult(data?.error || `Request failed with status ${res.status}`);
+        useOfflineFallback();
         return;
       }
+      setAnswerSource("ai");
       setResult(data?.text || "No response generated.");
     } catch (err) {
-      console.warn("[AI] Request error:", err);
-      setResult("Error processing request. Please check your connection.");
+      console.warn("[AI] Falling back to offline recipe lookup:", err);
+      useOfflineFallback();
     } finally {
       setLoading(false);
     }
@@ -1368,7 +1622,9 @@ const QuickAISearch = ({ recipes = [], externalSearch = null, cardRef }: QuickAI
                 <ReactMarkdown>{result}</ReactMarkdown>
               </div>
               <div className="ai-result-footer">
-                <span className="ai-result-tag">Generated by Vault AI</span>
+                <span className="ai-result-tag">
+                  {answerSource === "offline" ? "Offline Lookup · Saved Recipes" : "Generated by Vault AI"}
+                </span>
                 <button
                   type="button"
                   onClick={() => {
@@ -1424,6 +1680,14 @@ const GridCard = ({ recipe }: { recipe: Recipe }) => {
         style={{ backgroundColor: isBatch ? 'var(--color-amber)' : stationColor }}
       />
       <div className="grid-card-top">
+        {recipe.platingPhotoUrl && (
+          <img
+            src={recipe.platingPhotoUrl}
+            alt={`${recipe.name} plating`}
+            className="grid-card-thumb"
+            loading="lazy"
+          />
+        )}
         <div className="grid-card-tags">
           <span 
             className="grid-tag station uppercase"
@@ -1454,6 +1718,7 @@ const GridCard = ({ recipe }: { recipe: Recipe }) => {
 const QuickReferenceDeck = ({ recipes, onClose, stationName }: { recipes: Recipe[], onClose: () => void, stationName: string }) => {
   const [currentIndex, setCurrentIndex] = useState(0);
   const [direction, setDirection] = useState(0);
+  const [briefingChecks, setBriefingChecks] = useState<Record<string, boolean>>({});
   const trackedDeckOpensRef = useRef<Set<string>>(new Set());
 
   const slideVariants = {
@@ -1568,11 +1833,18 @@ const QuickReferenceDeck = ({ recipes, onClose, stationName }: { recipes: Recipe
               </div>
             </div>
 
-            <h3 className="font-display text-3xl font-extrabold uppercase tracking-[0.01em] text-text-1 mb-5 leading-tight">
+            <h3 className="font-display text-3xl font-extrabold uppercase tracking-[0.01em] text-text-1 mb-4 leading-tight">
               {currentRecipe.name}
             </h3>
 
-            <div className="space-y-6 flex-1 overflow-y-auto scrollbar-hide">
+            <div className="space-y-5 flex-1 overflow-y-auto scrollbar-hide">
+              {currentRecipe.platingPhotoUrl && (
+                <img
+                  src={currentRecipe.platingPhotoUrl}
+                  alt={`${currentRecipe.name} plating reference`}
+                  className="briefing-plating-banner"
+                />
+              )}
               <div className="space-y-2">
                 <p className="text-[10px] font-mono text-text-2 uppercase tracking-widest font-bold">Critical Specs</p>
                 <div className="grid grid-cols-2 gap-3">
@@ -1589,17 +1861,49 @@ const QuickReferenceDeck = ({ recipes, onClose, stationName }: { recipes: Recipe
                 </div>
               </div>
 
-              <div className="space-y-3">
-                <p className="text-[10px] font-mono text-text-2 uppercase tracking-widest font-bold">Method Highlights</p>
-                <div className="space-y-3">
-                  {currentRecipe.steps.slice(0, 3).map((step, i) => (
-                    <div key={i} className="flex gap-3">
-                      <span className="text-text-2 font-mono text-sm font-semibold">{i + 1}.</span>
-                      <p className="text-sm text-text-1 leading-relaxed">{step}</p>
-                    </div>
-                  ))}
+              <div className="space-y-2">
+                <p className="text-[10px] font-mono text-text-2 uppercase tracking-widest font-bold">Method Highlights (Tap to check)</p>
+                <div className="space-y-2">
+                  {currentRecipe.steps.slice(0, 3).map((step, i) => {
+                    const checkKey = `${currentRecipe.id}:${i}`;
+                    const isChecked = Boolean(briefingChecks[checkKey]);
+                    return (
+                      <button
+                        key={i}
+                        type="button"
+                        onClick={() =>
+                          setBriefingChecks((prev) => ({
+                            ...prev,
+                            [checkKey]: !prev[checkKey],
+                          }))
+                        }
+                        aria-pressed={isChecked}
+                        className={cn(
+                          "w-full min-h-[44px] flex items-start gap-2.5 p-2.5 rounded-[6px] border text-left transition-colors cursor-pointer",
+                          isChecked
+                            ? "bg-[var(--color-green-bg)] border-[var(--teal)]"
+                            : "bg-base border-border hover:border-text-1"
+                        )}
+                      >
+                        <span
+                          className={cn(
+                            "w-5 h-5 mt-0.5 rounded-[4px] border-[1.5px] flex items-center justify-center shrink-0",
+                            isChecked
+                              ? "bg-[var(--teal)] border-[var(--teal)] text-white"
+                              : "border-text-1 bg-surface text-transparent"
+                          )}
+                        >
+                          <Check className="w-3.5 h-3.5" />
+                        </span>
+                        <p className={cn("text-sm text-text-1 leading-snug", isChecked && "line-through opacity-65")}>
+                          <span className="font-mono font-semibold text-text-2 mr-1.5">{i + 1}.</span>
+                          {step}
+                        </p>
+                      </button>
+                    );
+                  })}
                   {currentRecipe.steps.length > 3 && (
-                    <p className="text-[10px] font-mono text-text-2 italic pl-7">+ {currentRecipe.steps.length - 3} more steps in full recipe</p>
+                    <p className="text-[10px] font-mono text-text-2 italic pl-1">+ {currentRecipe.steps.length - 3} more steps in full recipe</p>
                   )}
                 </div>
               </div>
@@ -1672,6 +1976,7 @@ const RecipeList = () => {
   const [showAllPopular, setShowAllPopular] = useState(false);
   const [loading, setLoading] = useState(true);
   const [selectedTag, setSelectedTag] = useState<string | null>(null);
+  const [excludedAllergens, setExcludedAllergens] = useState<string[]>([]);
   const [collapsedStations, setCollapsedStations] = useState<Record<string, boolean>>(() => {
     const saved = localStorage.getItem('rv-station-collapse');
     return saved ? JSON.parse(saved) : {};
@@ -1687,6 +1992,12 @@ const RecipeList = () => {
     setCollapsedStations(prev => ({ ...prev, [station]: !prev[station] }));
   };
 
+  const toggleExcludedAllergen = (allergen: string) => {
+    setExcludedAllergens(prev =>
+      prev.includes(allergen) ? prev.filter(a => a !== allergen) : [...prev, allergen]
+    );
+  };
+
   const allTags = useMemo(() => {
     const tags = new Set<string>();
     recipes.forEach(r => r.tags?.forEach(t => tags.add(t)));
@@ -1694,9 +2005,17 @@ const RecipeList = () => {
   }, [recipes]);
 
   const filteredRecipes = useMemo(() => {
-    if (!selectedTag) return recipes;
-    return recipes.filter(r => r.tags?.includes(selectedTag));
-  }, [recipes, selectedTag]);
+    return recipes.filter((r) => {
+      if (selectedTag && !r.tags?.includes(selectedTag)) return false;
+      if (excludedAllergens.length > 0) {
+        const recipeAllergens = (r.allergens || []).map((a) => a.toLowerCase());
+        if (excludedAllergens.some((ex) => recipeAllergens.includes(ex))) {
+          return false;
+        }
+      }
+      return true;
+    });
+  }, [recipes, selectedTag, excludedAllergens]);
 
   const groupedRecipes = useMemo(() => {
     const grouped = filteredRecipes.reduce((acc, recipe) => {
@@ -1709,8 +2028,9 @@ const RecipeList = () => {
   }, [filteredRecipes]);
 
   const stationsToRender = useMemo(() => {
+    const noFilters = !selectedTag && excludedAllergens.length === 0;
     const stations = STATION_ORDER.filter(s =>
-      (!selectedTag && CORE_STATIONS.includes(s)) || (groupedRecipes[s]?.length || 0) > 0
+      (noFilters && CORE_STATIONS.includes(s)) || (groupedRecipes[s]?.length || 0) > 0
     );
     Object.keys(groupedRecipes).forEach(s => {
       if (!STATION_ORDER.includes(s) && groupedRecipes[s].length > 0) {
@@ -1718,7 +2038,7 @@ const RecipeList = () => {
       }
     });
     return stations;
-  }, [groupedRecipes, selectedTag]);
+  }, [groupedRecipes, selectedTag, excludedAllergens]);
 
   const recentAddedRecipes = useMemo(() => {
     const cutoff = Date.now() - recentWindowDays * DAY_MS;
@@ -1789,6 +2109,12 @@ const RecipeList = () => {
     let cancelled = false;
     let unsubscribe: (() => void) | undefined;
 
+    const cached = loadOfflineRecipesCache();
+    if (cached.length > 0 && recipes.length === 0) {
+      setRecipes(cached);
+      setLoading(false);
+    }
+
     const timer = window.setTimeout(() => {
       if (cancelled) return;
       const q = collection(db, "recipes");
@@ -1801,6 +2127,7 @@ const RecipeList = () => {
           }) as Recipe)
           .sort((a, b) => getTimestampMs(b.createdAt) - getTimestampMs(a.createdAt));
         setRecipes(recipeData);
+        saveOfflineRecipesCache(recipeData);
         setLoading(false);
 
         // Seed if empty
@@ -1854,7 +2181,12 @@ const RecipeList = () => {
           });
         }
       }, (error) => {
-        handleFirestoreError(error, OperationType.LIST, "recipes");
+        const offlineFallback = loadOfflineRecipesCache();
+        if (offlineFallback.length > 0) {
+          setRecipes(offlineFallback);
+        } else {
+          handleFirestoreError(error, OperationType.LIST, "recipes");
+        }
         setLoading(false);
       });
     }, 0);
@@ -2014,6 +2346,41 @@ const RecipeList = () => {
           ))}
         </div>
 
+        {/* Live Line Allergen Exclusion Filter */}
+        <div className="allergen-filter-bar" aria-label="Exclude allergens">
+          <div className="allergen-filter-header">
+            <span className="allergen-filter-label">
+              Exclude Allergens {excludedAllergens.length > 0 ? `(${excludedAllergens.length} hidden)` : ""}
+            </span>
+            {excludedAllergens.length > 0 && (
+              <button
+                type="button"
+                onClick={() => setExcludedAllergens([])}
+                className="allergen-filter-clear"
+              >
+                Clear exclusions
+              </button>
+            )}
+          </div>
+          <div className="allergen-filter-row scrollbar-hide">
+            {Object.keys(ALLERGEN_COLORS).map((allergen) => {
+              const isExcluded = excludedAllergens.includes(allergen);
+              return (
+                <button
+                  key={allergen}
+                  type="button"
+                  onClick={() => toggleExcludedAllergen(allergen)}
+                  aria-pressed={isExcluded}
+                  className={cn("allergen-filter-chip", isExcluded && "excluded")}
+                >
+                  <span className={cn("w-2 h-2 rounded-full shrink-0", ALLERGEN_COLORS[allergen])} />
+                  <span className="allergen-filter-name">{isExcluded ? `No ${allergen}` : allergen}</span>
+                </button>
+              );
+            })}
+          </div>
+        </div>
+
         {/* Station Sections */}
         <div className="station-bands-stack">
           {stationsToRender.map(station => {
@@ -2118,6 +2485,9 @@ const RecipeForm = () => {
   const [loading, setLoading] = useState(false);
   const [fetching, setFetching] = useState(false);
   const [newTag, setNewTag] = useState("");
+  const [photoProcessing, setPhotoProcessing] = useState(false);
+  const [photoError, setPhotoError] = useState<string | null>(null);
+  const photoInputRef = useRef<HTMLInputElement | null>(null);
   const preselectedStation = (location.state as { station?: string } | null)?.station;
   const [formData, setFormData] = useState<Omit<Recipe, "id" | "createdAt" | "authorUid">>({
     name: "",
@@ -2130,6 +2500,7 @@ const RecipeForm = () => {
     steps: [""],
     tags: [],
     allergens: [],
+    platingPhotoUrl: "",
     private_notes: "",
     type: 'menu',
     batchYield: 1000,
@@ -2161,6 +2532,7 @@ const RecipeForm = () => {
               steps: data.steps,
               tags: data.tags || [],
               allergens: data.allergens || [],
+              platingPhotoUrl: data.platingPhotoUrl || "",
               private_notes: data.private_notes || "",
               type: data.type || 'menu',
               batchYield: data.batchYield || 1000,
@@ -2464,6 +2836,71 @@ const RecipeForm = () => {
                 placeholder="Where did this recipe come from? Any special history or creator notes?"
                 className="w-full bg-base border-[1.5px] border-border rounded-[6px] px-4 py-3 text-sm text-text-1 font-body focus:border-text-1 outline-none resize-none"
               />
+            </div>
+
+            <div className="space-y-3">
+              <label className="form-field-label">Plating Reference Photo (Optional)</label>
+              <div className="flex flex-wrap items-center gap-2">
+                <input
+                  ref={photoInputRef}
+                  type="file"
+                  accept="image/*"
+                  className="hidden"
+                  onChange={async (e) => {
+                    const file = e.target.files?.[0];
+                    if (!file) return;
+                    setPhotoError(null);
+                    setPhotoProcessing(true);
+                    try {
+                      const compressed = await resizePlatingPhotoToDataUrl(file);
+                      setFormData((prev) => ({ ...prev, platingPhotoUrl: compressed }));
+                    } catch (err) {
+                      setPhotoError(err instanceof Error ? err.message : "Could not process photo.");
+                    } finally {
+                      setPhotoProcessing(false);
+                      if (photoInputRef.current) photoInputRef.current.value = "";
+                    }
+                  }}
+                />
+                <button
+                  type="button"
+                  onClick={() => photoInputRef.current?.click()}
+                  disabled={photoProcessing}
+                  className="min-h-[44px] px-4 rounded-[6px] border-[1.5px] border-text-1 bg-surface text-text-1 hover:bg-elevated font-display text-base font-bold uppercase tracking-[0.06em] inline-flex items-center gap-2 cursor-pointer"
+                >
+                  {photoProcessing ? <Loader2 className="w-4 h-4 animate-spin" /> : <Camera className="w-4 h-4" />}
+                  <span>{photoProcessing ? "Compressing..." : "Upload / Take Photo"}</span>
+                </button>
+                <input
+                  type="url"
+                  value={formData.platingPhotoUrl?.startsWith("data:") ? "" : formData.platingPhotoUrl || ""}
+                  onChange={(e) => {
+                    setPhotoError(null);
+                    setFormData((prev) => ({ ...prev, platingPhotoUrl: e.target.value }));
+                  }}
+                  placeholder={formData.platingPhotoUrl?.startsWith("data:") ? "Uploaded photo ready (or paste URL to replace)" : "Or paste photo URL (https://...)"}
+                  className="flex-1 min-w-[200px] min-h-[44px] bg-base border-[1.5px] border-border rounded-[6px] px-4 py-2 text-sm text-text-1 font-body focus:border-text-1 outline-none"
+                />
+                {formData.platingPhotoUrl && (
+                  <button
+                    type="button"
+                    onClick={() => setFormData((prev) => ({ ...prev, platingPhotoUrl: "" }))}
+                    className="min-h-[44px] px-3 rounded-[6px] border-[1.5px] border-border text-red hover:border-red font-mono text-xs font-bold uppercase cursor-pointer"
+                  >
+                    Remove
+                  </button>
+                )}
+              </div>
+              {photoError && (
+                <p className="text-xs font-mono text-red">{photoError}</p>
+              )}
+              {formData.platingPhotoUrl && (
+                <img
+                  src={formData.platingPhotoUrl}
+                  alt="Plating preview"
+                  className="plating-photo-preview"
+                />
+              )}
             </div>
             <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
               <div className="space-y-2">
@@ -2812,6 +3249,14 @@ const RecipeForm = () => {
   );
 };
 
+interface LineTimer {
+  id: string;
+  label: string;
+  durationSec: number;
+  remainingSec: number;
+  running: boolean;
+}
+
 const RecipeDetail = () => {
   const { id } = useParams();
   const navigate = useNavigate();
@@ -2819,8 +3264,81 @@ const RecipeDetail = () => {
   const [yieldMultiplier, setYieldMultiplier] = useState(1);
   const [scalingMode, setScalingMode] = useState<"portion" | "batch">("portion");
   const [loading, setLoading] = useState(true);
+  const [checkedSteps, setCheckedSteps] = useState<Set<number>>(new Set());
+  const [timers, setTimers] = useState<LineTimer[]>([]);
+  const [customTimerMins, setCustomTimerMins] = useState("5");
   const trackedOpenIdRef = useRef<string | null>(null);
   const { user, isAdmin, can } = useAuth();
+
+  useEffect(() => {
+    if (!id) return;
+    try {
+      const saved = localStorage.getItem(`rv-checked-steps-${id}`);
+      const parsed = saved ? JSON.parse(saved) : [];
+      setCheckedSteps(new Set(Array.isArray(parsed) ? parsed.filter((n) => typeof n === "number") : []));
+    } catch {
+      setCheckedSteps(new Set());
+    }
+  }, [id]);
+
+  const toggleStepCheck = (idx: number) => {
+    setCheckedSteps((prev) => {
+      const next = new Set(prev);
+      if (next.has(idx)) next.delete(idx);
+      else next.add(idx);
+      if (id) {
+        try {
+          localStorage.setItem(`rv-checked-steps-${id}`, JSON.stringify(Array.from(next)));
+        } catch {
+          // ignore storage write errors
+        }
+      }
+      return next;
+    });
+  };
+
+  const resetCheckedSteps = () => {
+    setCheckedSteps(new Set());
+    if (id) {
+      try {
+        localStorage.removeItem(`rv-checked-steps-${id}`);
+      } catch {
+        // ignore storage errors
+      }
+    }
+  };
+
+  const startLineTimer = (label: string, durationSec: number) => {
+    if (durationSec <= 0) return;
+    const timerId = `${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
+    setTimers((prev) => [
+      ...prev,
+      { id: timerId, label, durationSec, remainingSec: durationSec, running: true },
+    ]);
+  };
+
+  const hasRunningTimers = timers.some((t) => t.running);
+  useEffect(() => {
+    if (!hasRunningTimers) return;
+    const interval = window.setInterval(() => {
+      let chimeTriggered = false;
+      setTimers((prev) =>
+        prev.map((t) => {
+          if (!t.running || t.remainingSec <= 0) return t;
+          const nextSec = t.remainingSec - 1;
+          if (nextSec <= 0) {
+            chimeTriggered = true;
+            return { ...t, remainingSec: 0, running: false };
+          }
+          return { ...t, remainingSec: nextSec };
+        })
+      );
+      if (chimeTriggered) {
+        playTimerChime();
+      }
+    }, 1000);
+    return () => window.clearInterval(interval);
+  }, [hasRunningTimers]);
 
   const handleDelete = async () => {
     if (!id || !window.confirm("Are you sure you want to delete this recipe?")) return;
@@ -2837,6 +3355,12 @@ const RecipeDetail = () => {
     let cancelled = false;
     let unsubscribe: (() => void) | undefined;
 
+    const cachedMatch = loadOfflineRecipesCache().find((r) => r.id === id);
+    if (cachedMatch) {
+      setRecipe(cachedMatch);
+      setLoading(false);
+    }
+
     const timer = window.setTimeout(() => {
       if (cancelled) return;
       const recipeRef = doc(db, "recipes", id);
@@ -2852,7 +3376,10 @@ const RecipeDetail = () => {
         }
         setLoading(false);
       }, (error) => {
-        handleFirestoreError(error, OperationType.GET, `recipes/${id}`);
+        if (!cachedMatch) {
+          handleFirestoreError(error, OperationType.GET, `recipes/${id}`);
+        }
+        setLoading(false);
       });
     }, 0);
 
@@ -3082,6 +3609,171 @@ const RecipeDetail = () => {
           </div>
         )}
 
+        {recipe.platingPhotoUrl && (
+          <div className="detail-plating-wrap">
+            <img
+              src={recipe.platingPhotoUrl}
+              alt={`${recipe.name} plating reference`}
+              className="detail-plating-banner"
+            />
+            <p className="mt-2 font-mono text-[10px] font-semibold uppercase tracking-[0.12em] text-text-2">
+              Plating Reference
+            </p>
+          </div>
+        )}
+
+        {/* Live Line Prep Timers */}
+        <section className="timer-panel" aria-label="Line prep timers">
+          <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
+            <div className="flex items-center gap-2">
+              <Timer className="w-4 h-4 text-[var(--kitchen-accent)]" />
+              <h4 className="font-display text-lg font-extrabold uppercase tracking-[0.04em] text-text-1">
+                Line Prep Timers
+              </h4>
+            </div>
+            {timers.length > 0 && (
+              <button
+                type="button"
+                onClick={() => setTimers([])}
+                className="min-h-[44px] px-2 font-mono text-[11px] font-bold uppercase tracking-wider text-text-2 hover:text-red cursor-pointer"
+              >
+                Clear All
+              </button>
+            )}
+          </div>
+
+          <div className="timer-preset-row">
+            {[1, 3, 5, 10].map((mins) => (
+              <button
+                key={mins}
+                type="button"
+                onClick={() => startLineTimer(`${mins}m Timer`, mins * 60)}
+                className="timer-preset-btn"
+              >
+                <Plus className="w-3.5 h-3.5" />
+                <span>{mins}m</span>
+              </button>
+            ))}
+            {((recipe.food_safety_metadata.hold_time || 0) * 3600 + (recipe.food_safety_metadata.hold_time_minutes || 0) * 60) > 0 && (
+              <button
+                type="button"
+                onClick={() => {
+                  const holdSecs =
+                    (recipe.food_safety_metadata.hold_time || 0) * 3600 +
+                    (recipe.food_safety_metadata.hold_time_minutes || 0) * 60;
+                  startLineTimer(
+                    `Hold (${formatHoldTime(recipe.food_safety_metadata.hold_time, recipe.food_safety_metadata.hold_time_minutes)})`,
+                    holdSecs
+                  );
+                }}
+                className="timer-preset-btn"
+              >
+                <Clock className="w-3.5 h-3.5" />
+                <span>Hold {formatHoldTime(recipe.food_safety_metadata.hold_time, recipe.food_safety_metadata.hold_time_minutes)}</span>
+              </button>
+            )}
+            <div className="inline-flex items-center gap-1.5">
+              <input
+                type="number"
+                min="1"
+                max="480"
+                value={customTimerMins}
+                onChange={(e) => setCustomTimerMins(e.target.value)}
+                aria-label="Custom timer minutes"
+                className="w-16 min-h-[44px] bg-surface border-[1.5px] border-text-1 rounded-[6px] px-2 text-center font-mono text-sm font-bold text-text-1 outline-none"
+              />
+              <button
+                type="button"
+                onClick={() => {
+                  const mins = Math.max(1, parseInt(customTimerMins, 10) || 1);
+                  startLineTimer(`${mins}m Custom`, mins * 60);
+                }}
+                className="timer-preset-btn accent"
+              >
+                <Play className="w-3.5 h-3.5" />
+                <span>Start</span>
+              </button>
+            </div>
+          </div>
+
+          {timers.length > 0 && (
+            <div className="timer-cards-grid">
+              {timers.map((t) => {
+                const isDone = t.remainingSec === 0;
+                return (
+                  <div key={t.id} className={cn("timer-card", isDone && "done")}>
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="font-mono text-[11px] font-bold uppercase tracking-wider text-text-2 truncate">
+                        {isDone ? `${t.label} — DONE` : t.label}
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => setTimers((prev) => prev.filter((item) => item.id !== t.id))}
+                        aria-label={`Dismiss ${t.label}`}
+                        className="min-w-[44px] min-h-[44px] -my-2 -mr-2 flex items-center justify-center text-text-2 hover:text-red cursor-pointer"
+                      >
+                        <X className="w-4 h-4" />
+                      </button>
+                    </div>
+                    <div className="timer-readout">{formatTimerClock(t.remainingSec)}</div>
+                    <div className="flex items-center gap-1.5">
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setTimers((prev) =>
+                            prev.map((item) =>
+                              item.id === t.id
+                                ? item.remainingSec === 0
+                                  ? { ...item, remainingSec: item.durationSec, running: true }
+                                  : { ...item, running: !item.running }
+                                : item
+                            )
+                          )
+                        }
+                        className="timer-ctrl-btn flex-1"
+                      >
+                        {t.running ? <Pause className="w-3.5 h-3.5" /> : <Play className="w-3.5 h-3.5" />}
+                        <span>{t.remainingSec === 0 ? "Restart" : t.running ? "Pause" : "Resume"}</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setTimers((prev) =>
+                            prev.map((item) =>
+                              item.id === t.id
+                                ? { ...item, remainingSec: item.remainingSec + 60 }
+                                : item
+                            )
+                          )
+                        }
+                        className="timer-ctrl-btn"
+                      >
+                        +1m
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setTimers((prev) =>
+                            prev.map((item) =>
+                              item.id === t.id
+                                ? { ...item, remainingSec: item.durationSec, running: false }
+                                : item
+                            )
+                          )
+                        }
+                        aria-label={`Reset ${t.label}`}
+                        className="timer-ctrl-btn"
+                      >
+                        <RotateCcw className="w-3.5 h-3.5" />
+                      </button>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+        </section>
+
         <div className="grid grid-cols-1 md:grid-cols-2">
           <div className="border-r border-border">
             <h4 className="section-label text-text-3 p-[14px_20px_10px]">Ingredient Registry</h4>
@@ -3133,14 +3825,57 @@ const RecipeDetail = () => {
           </div>
 
           <div className="bg-base/20">
-            <h4 className="section-label text-text-3 p-[14px_20px_10px]">Preparation Protocol</h4>
+            <div className="flex items-center justify-between p-[8px_20px_6px]">
+              <h4 className="section-label text-text-3">
+                Preparation Protocol · {checkedSteps.size}/{recipe.steps.length} done
+              </h4>
+              {checkedSteps.size > 0 && (
+                <button
+                  type="button"
+                  onClick={resetCheckedSteps}
+                  className="min-h-[44px] px-2 inline-flex items-center gap-1 font-mono text-[10px] font-bold uppercase tracking-wider text-text-2 hover:text-text-1 cursor-pointer"
+                >
+                  <RotateCcw className="w-3 h-3" />
+                  <span>Reset</span>
+                </button>
+              )}
+            </div>
             <div className="border-t border-border">
-              {recipe.steps.map((step, idx) => (
-                <div key={idx} className="flex items-start gap-[14px] p-[14px_20px] border-b border-border hover:bg-elevated transition-colors">
-                  <span className="step-num text-text-3 pt-[2px] w-[18px] shrink-0">{idx < 9 ? `0${idx + 1}` : idx + 1}</span>
-                  <p className="step-text text-text-1 flex-1">{step}</p>
-                </div>
-              ))}
+              {recipe.steps.map((step, idx) => {
+                const isChecked = checkedSteps.has(idx);
+                const detectedTimer = extractStepTimerSeconds(step);
+                return (
+                  <div key={idx} className={cn("step-check-row", isChecked && "checked")}>
+                    <button
+                      type="button"
+                      onClick={() => toggleStepCheck(idx)}
+                      aria-pressed={isChecked}
+                      aria-label={`Mark step ${idx + 1} ${isChecked ? "incomplete" : "complete"}`}
+                      className="step-check-btn"
+                    >
+                      <span className="step-check-box">
+                        <Check className="w-3.5 h-3.5" />
+                      </span>
+                    </button>
+                    <span className="step-num text-text-3 pt-[2px] w-[18px] shrink-0">
+                      {idx < 9 ? `0${idx + 1}` : idx + 1}
+                    </span>
+                    <div className="flex-1 min-w-0">
+                      <p className="step-text text-text-1">{step}</p>
+                      {detectedTimer && (
+                        <button
+                          type="button"
+                          onClick={() => startLineTimer(`Step ${idx + 1} (${detectedTimer.label})`, detectedTimer.seconds)}
+                          className="step-timer-chip"
+                        >
+                          <Timer className="w-3.5 h-3.5" />
+                          <span>Start {detectedTimer.label}</span>
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                );
+              })}
             </div>
           </div>
         </div>
@@ -3163,7 +3898,7 @@ const RecipeDetail = () => {
 
 const AISearch = () => {
   const [queryText, setQueryText] = useState("");
-  const [messages, setMessages] = useState<{ role: "user" | "ai"; content: string }[]>([]);
+  const [messages, setMessages] = useState<{ role: "user" | "ai"; content: string; source?: "ai" | "offline" }[]>([]);
   const [loading, setLoading] = useState(false);
   const { user } = useAuth();
   const location = useLocation();
@@ -3186,14 +3921,33 @@ const AISearch = () => {
     setLoading(true);
     void recordSearchQuery(userMsg);
 
-    try {
-      // 1. Fetch recipes from Firestore for context
-      const snapshot = await getDocs(collection(db, "recipes"));
-      const recipes = snapshot.docs.map(doc => doc.data());
+    let recipes: Recipe[] = [];
+    if (typeof navigator !== "undefined" && !navigator.onLine) {
+      recipes = loadOfflineRecipesCache();
+    } else {
+      try {
+        const snapshot = await getDocs(collection(db, "recipes"));
+        recipes = snapshot.docs.map(d => ({ id: d.id, ...d.data() }) as Recipe);
+        saveOfflineRecipesCache(recipes);
+      } catch {
+        recipes = loadOfflineRecipesCache();
+      }
+    }
 
-      // 2. Generate Grounded Response via Server API
-      const contextStr = recipes.map((r: any) => 
-        `Recipe: ${r.name}\nOrigin/Notes: ${r.description || "N/A"}\nStation: ${r.station_assignment}\nTags: ${r.tags?.join(", ") || "None"}\nBase Yield: ${r.base_yield_quantity} ${r.base_yield_unit}\nIngredients:\n${r.ingredients.map((i: any) => `- ${i.name}: ${i.quantity} ${i.unit}`).join("\n")}\nSteps:\n${r.steps.map((s: any, idx: number) => `${idx + 1}. ${s}`).join("\n")}\nFood Safety: Min Temp ${r.food_safety_metadata.min_temp}°F, Hold Time ${r.food_safety_metadata.hold_time}h ${r.food_safety_metadata.hold_time_minutes}m`
+    const pushOfflineReply = () => {
+      const offline = answerSpecOffline(userMsg, recipes);
+      setMessages(prev => [...prev, { role: "ai", content: offline.text, source: "offline" }]);
+    };
+
+    if (typeof navigator !== "undefined" && !navigator.onLine) {
+      pushOfflineReply();
+      setLoading(false);
+      return;
+    }
+
+    try {
+      const contextStr = recipes.map((r) =>
+        `Recipe: ${r.name}\nOrigin/Notes: ${r.description || "N/A"}\nStation: ${r.station_assignment}\nTags: ${r.tags?.join(", ") || "None"}\nAllergens: ${r.allergens?.join(", ") || "None"}\nBase Yield: ${r.base_yield_quantity} ${r.base_yield_unit}\nIngredients:\n${r.ingredients.map((i) => `- ${i.name}: ${i.quantity} ${i.unit}`).join("\n")}\nSteps:\n${r.steps.map((s, idx) => `${idx + 1}. ${s}`).join("\n")}\nFood Safety: Min Temp ${r.food_safety_metadata.min_temp}°F, Hold Time ${r.food_safety_metadata.hold_time}h ${r.food_safety_metadata.hold_time_minutes}m`
       ).join("\n\n---\n\n");
 
       const res = await fetch("/api/ai/ask", {
@@ -3207,25 +3961,13 @@ const AISearch = () => {
       });
       const data = await res.json().catch(() => null);
       if (!res.ok) {
-        setMessages(prev => [
-          ...prev,
-          {
-            role: "ai",
-            content: data?.error || `Request failed with status ${res.status}`,
-          },
-        ]);
+        pushOfflineReply();
         return;
       }
-      setMessages(prev => [...prev, { role: "ai", content: data?.text || "No response generated." }]);
+      setMessages(prev => [...prev, { role: "ai", content: data?.text || "No response generated.", source: "ai" }]);
     } catch (err) {
-      console.warn("[AI] Request error:", err);
-      setMessages(prev => [
-        ...prev,
-        {
-          role: "ai",
-          content: "Error processing request. Please check your connection.",
-        },
-      ]);
+      console.warn("[AI] Falling back to offline recipe lookup:", err);
+      pushOfflineReply();
     } finally {
       setLoading(false);
     }
@@ -3293,7 +4035,11 @@ const AISearch = () => {
               </div>
             </div>
             <span className="text-[9px] font-mono font-semibold text-text-2 uppercase tracking-widest mt-1">
-              {msg.role === "user" ? "Operator" : "Vault AI"}
+              {msg.role === "user"
+                ? "Operator"
+                : msg.source === "offline"
+                  ? "Offline Lookup · Saved Recipes"
+                  : "Vault AI"}
             </span>
           </motion.div>
         ))}
@@ -3451,15 +4197,6 @@ const AdminGuard = ({ children }: { children: React.ReactNode }) => {
   return <>{children}</>;
 };
 
-const VOICE_STOP_WORDS = new Set([
-  "a", "an", "and", "are", "about", "can", "cook", "do", "does", "for", "get",
-  "give", "hold", "how", "i", "in", "ingredient", "ingredients", "is", "it",
-  "long", "make", "me", "my", "of", "on", "or", "our", "prep", "recipe",
-  "recipes", "should", "step", "steps", "tell", "temp", "temperature", "the",
-  "this", "time", "times", "to", "what", "when", "where", "which", "who",
-  "why", "with", "you", "your", "allergen", "allergens"
-]);
-
 const VoiceLookupScreen = () => {
   const navigate = useNavigate();
   const location = useLocation();
@@ -3470,6 +4207,7 @@ const VoiceLookupScreen = () => {
   const [loading, setLoading] = useState(true);
   const [aiLoading, setAiLoading] = useState(false);
   const [aiAnswer, setAiAnswer] = useState<string | null>(null);
+  const [answerSource, setAnswerSource] = useState<"ai" | "offline">("ai");
   const [aiError, setAiError] = useState<string | null>(null);
   const recognitionRef = useRef<SpeechRecognitionInstance | null>(null);
   const inputRef = useRef<HTMLInputElement | null>(null);
@@ -3491,16 +4229,37 @@ const VoiceLookupScreen = () => {
     setAiAnswer(null);
     void recordSearchQuery(trimmed);
 
-    try {
-      let sourceRecipes = recipes;
-      if (sourceRecipes.length === 0) {
-        const snapshot = await getDocs(collection(db, "recipes"));
-        sourceRecipes = snapshot.docs
-          .map(d => ({ id: d.id, ...d.data({ serverTimestamps: "estimate" }) }) as Recipe)
-          .sort((a, b) => a.name.localeCompare(b.name));
-        setRecipes(sourceRecipes);
+    let sourceRecipes = recipes;
+    if (sourceRecipes.length === 0) {
+      if (typeof navigator !== "undefined" && !navigator.onLine) {
+        sourceRecipes = loadOfflineRecipesCache();
+      } else {
+        try {
+          const snapshot = await getDocs(collection(db, "recipes"));
+          sourceRecipes = snapshot.docs
+            .map(d => ({ id: d.id, ...d.data({ serverTimestamps: "estimate" }) }) as Recipe)
+            .sort((a, b) => a.name.localeCompare(b.name));
+          saveOfflineRecipesCache(sourceRecipes);
+        } catch {
+          sourceRecipes = loadOfflineRecipesCache();
+        }
       }
+      setRecipes(sourceRecipes);
+    }
 
+    const useOfflineFallback = () => {
+      const offline = answerSpecOffline(trimmed, sourceRecipes);
+      setAnswerSource("offline");
+      setAiAnswer(offline.text);
+    };
+
+    if (typeof navigator !== "undefined" && !navigator.onLine) {
+      useOfflineFallback();
+      setAiLoading(false);
+      return;
+    }
+
+    try {
       const contextStr = sourceRecipes.map((r) =>
         `Recipe: ${r.name}\nOrigin/Notes: ${r.description || "N/A"}\nStation: ${r.station_assignment}\nTags: ${r.tags?.join(", ") || "None"}\nAllergens: ${r.allergens?.join(", ") || "None"}\nBase Yield: ${r.base_yield_quantity} ${r.base_yield_unit}\nIngredients:\n${r.ingredients.map((i) => `- ${i.name}: ${i.quantity} ${i.unit}`).join("\n")}\nSteps:\n${r.steps.map((s, idx) => `${idx + 1}. ${s}`).join("\n")}\nFood Safety: Min Temp ${r.food_safety_metadata.min_temp}°F, Hold Time ${r.food_safety_metadata.hold_time}h ${r.food_safety_metadata.hold_time_minutes}m`
       ).join("\n\n---\n\n");
@@ -3516,13 +4275,14 @@ const VoiceLookupScreen = () => {
       });
       const data = await res.json().catch(() => null);
       if (!res.ok) {
-        setAiError(data?.error || `Request failed with status ${res.status}`);
+        useOfflineFallback();
         return;
       }
+      setAnswerSource("ai");
       setAiAnswer(data?.text || "No response generated.");
     } catch (err) {
-      console.warn("[VoiceLookup] AI request error:", err);
-      setAiError("Error connecting to the recipe assistant. Please check your connection.");
+      console.warn("[VoiceLookup] Falling back to offline recipe lookup:", err);
+      useOfflineFallback();
     } finally {
       setAiLoading(false);
     }
@@ -3633,6 +4393,11 @@ const VoiceLookupScreen = () => {
 
   useEffect(() => {
     let cancelled = false;
+    const cached = loadOfflineRecipesCache();
+    if (cached.length > 0) {
+      setRecipes([...cached].sort((a, b) => a.name.localeCompare(b.name)));
+      setLoading(false);
+    }
     const load = async () => {
       try {
         const snapshot = await getDocs(collection(db, "recipes"));
@@ -3641,8 +4406,9 @@ const VoiceLookupScreen = () => {
           .map(d => ({ id: d.id, ...d.data({ serverTimestamps: "estimate" }) }) as Recipe)
           .sort((a, b) => a.name.localeCompare(b.name));
         setRecipes(data);
+        saveOfflineRecipesCache(data);
       } catch (err) {
-        console.warn("[VoiceLookup] Failed to load recipes:", err);
+        console.warn("[VoiceLookup] Using cached recipes offline:", err);
       } finally {
         if (!cancelled) setLoading(false);
       }
@@ -3819,7 +4585,9 @@ const VoiceLookupScreen = () => {
               <ReactMarkdown>{aiAnswer}</ReactMarkdown>
             </div>
             <div className="ai-result-footer">
-              <span className="ai-result-tag">Generated by Vault AI</span>
+              <span className="ai-result-tag">
+                {answerSource === "offline" ? "Offline Lookup · Saved Recipes" : "Generated by Vault AI"}
+              </span>
               <button
                 type="button"
                 onClick={() => setAiAnswer(null)}
@@ -3882,20 +4650,29 @@ const BriefingScreen = () => {
 
   useEffect(() => {
     let cancelled = false;
+    const buildGroups = (list: Recipe[]) =>
+      list.reduce((acc, recipe) => {
+        const station = recipe.station_assignment?.toUpperCase() || "OTHER";
+        if (!acc[station]) acc[station] = [];
+        acc[station].push(recipe);
+        return acc;
+      }, {} as Record<string, Recipe[]>);
+
+    const cached = loadOfflineRecipesCache();
+    if (cached.length > 0) {
+      setStationGroups(buildGroups(cached));
+      setLoading(false);
+    }
+
     const loadStations = async () => {
       try {
         const snapshot = await getDocs(collection(db, "recipes"));
         if (cancelled) return;
         const recipeData = snapshot.docs.map(d => ({ id: d.id, ...d.data({ serverTimestamps: "estimate" }) })) as Recipe[];
-        const grouped = recipeData.reduce((acc, recipe) => {
-          const station = recipe.station_assignment?.toUpperCase() || "OTHER";
-          if (!acc[station]) acc[station] = [];
-          acc[station].push(recipe);
-          return acc;
-        }, {} as Record<string, Recipe[]>);
-        setStationGroups(grouped);
+        saveOfflineRecipesCache(recipeData);
+        setStationGroups(buildGroups(recipeData));
       } catch (err) {
-        if (!cancelled) {
+        if (!cancelled && cached.length === 0) {
           console.warn("[BriefingScreen] Failed to load stations:", err);
           setError("Unable to load stations right now.");
         }
@@ -3992,12 +4769,21 @@ const BriefingDeckScreen = () => {
 
   useEffect(() => {
     let cancelled = false;
+    const cached = loadOfflineRecipesCache()
+      .filter(r => (r.station_assignment?.toUpperCase() || "OTHER") === decodedStation)
+      .sort((a, b) => getTimestampMs(b.createdAt) - getTimestampMs(a.createdAt));
+    if (cached.length > 0) {
+      setRecipes(cached);
+      setLoading(false);
+    }
+
     const loadStationRecipes = async () => {
       try {
         const snapshot = await getDocs(collection(db, "recipes"));
         if (cancelled) return;
-        const matched = snapshot.docs
-          .map(d => ({ id: d.id, ...d.data({ serverTimestamps: "estimate" }) }) as Recipe)
+        const all = snapshot.docs.map(d => ({ id: d.id, ...d.data({ serverTimestamps: "estimate" }) }) as Recipe);
+        saveOfflineRecipesCache(all);
+        const matched = all
           .filter(r => (r.station_assignment?.toUpperCase() || "OTHER") === decodedStation)
           .sort((a, b) => getTimestampMs(b.createdAt) - getTimestampMs(a.createdAt));
         setRecipes(matched);
