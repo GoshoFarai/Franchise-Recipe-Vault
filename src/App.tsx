@@ -77,6 +77,8 @@ import {
   runTransaction
 } from "firebase/firestore";
 import { AdminDashboard } from "./components/AdminDashboard";
+import { ChartBatchImporter } from "./components/ChartBatchImporter";
+import { CUP_MEASURE_LEGEND, hasCupMeasureUnits } from "./data/pastaChartImport";
 
 // --- Utility ---
 function cn(...inputs: ClassValue[]) {
@@ -2599,6 +2601,8 @@ const RecipeForm = () => {
   };
 
   const [allRecipes, setAllRecipes] = useState<Recipe[]>([]);
+  const [allVaultRecipes, setAllVaultRecipes] = useState<Recipe[]>([]);
+  const [showChartImporter, setShowChartImporter] = useState(false);
   const [selectedBatchRecipe, setSelectedBatchRecipe] = useState<Recipe | null>(null);
   const [newIngName, setNewIngName] = useState("");
   const [newIngQty, setNewIngQty] = useState(0);
@@ -2606,12 +2610,17 @@ const RecipeForm = () => {
   const [showDropdown, setShowDropdown] = useState(false);
 
   useEffect(() => {
-    const fetchBatchRecipes = async () => {
-      const q = query(collection(db, 'recipes'), where('type', '==', 'batch'));
-      const snapshot = await getDocs(q);
-      setAllRecipes(snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Recipe)));
+    const fetchRecipesForForm = async () => {
+      try {
+        const snapshot = await getDocs(collection(db, 'recipes'));
+        const list = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Recipe));
+        setAllVaultRecipes(list);
+        setAllRecipes(list.filter(r => r.type === 'batch'));
+      } catch (err) {
+        console.error("Error loading recipes for form:", err);
+      }
     };
-    fetchBatchRecipes();
+    fetchRecipesForForm();
   }, []);
 
   const calcBatchFraction = (usedQty: number, usedUnit: string, bYield: number, bUnit: string) => {
@@ -2721,13 +2730,25 @@ const RecipeForm = () => {
       </button>
 
       <form onSubmit={handleSubmit} className="bg-surface border-[1.5px] border-text-1 rounded-[8px] overflow-hidden w-full box-sizing-border-box">
-        <div className="p-6 md:p-8 border-b border-border bg-elevated/40">
-          <h2 className="text-3xl font-extrabold tracking-tight text-text-1 font-display uppercase mb-1">
-            {id ? "Edit Recipe" : "Recipe Intake"}
-          </h2>
-          <p className="text-text-2 font-mono text-xs uppercase tracking-widest">
-            {id ? "Update Operational Standard" : "Controlled Operational Standard Entry"}
-          </p>
+        <div className="p-6 md:p-8 border-b border-border bg-elevated/40 flex flex-wrap items-start justify-between gap-4">
+          <div>
+            <h2 className="text-3xl font-extrabold tracking-tight text-text-1 font-display uppercase mb-1">
+              {id ? "Edit Recipe" : "Recipe Intake"}
+            </h2>
+            <p className="text-text-2 font-mono text-xs uppercase tracking-widest">
+              {id ? "Update Operational Standard" : "Controlled Operational Standard Entry"}
+            </p>
+          </div>
+          {!id && (
+            <button
+              type="button"
+              onClick={() => setShowChartImporter(true)}
+              className="min-h-[48px] px-4 rounded-[6px] border-[1.5px] border-text-1 bg-[var(--kitchen-accent)] text-[var(--kitchen-ink)] font-display text-base font-extrabold uppercase tracking-[0.06em] inline-flex items-center gap-2 hover:opacity-90 cursor-pointer shrink-0"
+            >
+              <Camera className="w-4 h-4" />
+              <span>Bulk Import / Scan Chart</span>
+            </button>
+          )}
         </div>
 
         {fetching ? (
@@ -3271,6 +3292,25 @@ const RecipeForm = () => {
           </>
         )}
       </form>
+      {user && (
+        <ChartBatchImporter
+          isOpen={showChartImporter}
+          onClose={() => setShowChartImporter(false)}
+          userUid={user.uid}
+          existingRecipes={allVaultRecipes}
+          allergenColors={ALLERGEN_COLORS}
+          onImportComplete={async () => {
+            try {
+              const snapshot = await getDocs(collection(db, "recipes"));
+              const list = snapshot.docs.map((d) => ({ id: d.id, ...d.data() } as Recipe));
+              setAllVaultRecipes(list);
+              setAllRecipes(list.filter((r) => r.type === "batch"));
+            } catch (err) {
+              console.error("Error refreshing recipes after import:", err);
+            }
+          }}
+        />
+      )}
     </div>
   );
 };
@@ -3803,6 +3843,16 @@ const RecipeDetail = () => {
         <div className="grid grid-cols-1 md:grid-cols-2">
           <div className="border-r border-border">
             <h4 className="section-label text-text-3 p-[14px_20px_10px]">Ingredient Registry</h4>
+            {hasCupMeasureUnits(recipe.ingredients) && (
+              <div className="mx-5 mb-3 px-3 py-2 rounded-[6px] border border-border bg-elevated/50 flex flex-wrap items-center gap-x-3 gap-y-1 font-mono text-[10px] font-bold uppercase tracking-wider text-text-2">
+                <span className="text-text-1">Cup Key:</span>
+                {CUP_MEASURE_LEGEND.map((item) => (
+                  <span key={item.code}>
+                    {item.code} = {item.label}
+                  </span>
+                ))}
+              </div>
+            )}
             <div className="border-t border-border">
               {recipe.ingredients.map(ing => {
                 const scaledQty = ing.quantity * yieldMultiplier;
