@@ -23,6 +23,7 @@ import {
   ImportRecipeDraft,
   linkIngredientsToBatchRecipes,
 } from "../data/pastaChartImport";
+import { DEL_FORNO_LIGHT_MEALS_MAY_2026 } from "../data/lightMealsChartImport";
 
 interface ChartBatchImporterProps {
   isOpen: boolean;
@@ -77,7 +78,7 @@ export const ChartBatchImporter: React.FC<ChartBatchImporterProps> = ({
   allergenColors,
   onImportComplete,
 }) => {
-  const [sourceMode, setSourceMode] = useState<"preset" | "scan">("preset");
+  const [sourceMode, setSourceMode] = useState<"pasta" | "light_meals" | "scan">("light_meals");
   const [defaultStation, setDefaultStation] = useState<string>("Sauté");
   const [drafts, setDrafts] = useState<ImportRecipeDraft[]>([]);
   const [expandedId, setExpandedId] = useState<string | null>(null);
@@ -163,12 +164,21 @@ export const ChartBatchImporter: React.FC<ChartBatchImporterProps> = ({
     });
 
   const handleLoadPastaPreset = () => {
-    setSourceMode("preset");
+    setSourceMode("pasta");
     setScanError(null);
     setImportError(null);
     setImportSuccess(null);
     setDrafts(hydrateDraftsWithBatchLinks(DEL_FORNO_PASTA_MAY_2026));
     setExpandedId(DEL_FORNO_PASTA_MAY_2026[0]?.draftId || null);
+  };
+
+  const handleLoadLightMealsPreset = () => {
+    setSourceMode("light_meals");
+    setScanError(null);
+    setImportError(null);
+    setImportSuccess(null);
+    setDrafts(hydrateDraftsWithBatchLinks(DEL_FORNO_LIGHT_MEALS_MAY_2026));
+    setExpandedId(DEL_FORNO_LIGHT_MEALS_MAY_2026[0]?.draftId || null);
   };
 
   const handleChartUpload = async (file: File) => {
@@ -416,12 +426,12 @@ export const ChartBatchImporter: React.FC<ChartBatchImporterProps> = ({
           )}
 
           {/* Mode Tabs */}
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
             <button
               type="button"
               onClick={handleLoadPastaPreset}
               className={`min-h-[56px] p-4 rounded-[8px] border-[1.5px] text-left transition-colors cursor-pointer flex items-center gap-3 ${
-                sourceMode === "preset" && drafts.length > 0
+                sourceMode === "pasta" && drafts.length > 0
                   ? "border-text-1 bg-elevated"
                   : "border-border bg-base hover:border-text-1"
               }`}
@@ -429,10 +439,30 @@ export const ChartBatchImporter: React.FC<ChartBatchImporterProps> = ({
               <FileSpreadsheet className="w-5 h-5 text-amber shrink-0" />
               <div className="min-w-0">
                 <div className="font-display text-lg font-extrabold uppercase text-text-1 leading-tight">
-                  Del Forno Pasta Chart (24)
+                  Pasta Chart (24)
                 </div>
                 <div className="font-mono text-[10px] uppercase tracking-wider text-text-2 mt-0.5">
-                  May 2026 · Station: Sauté · Pre-parsed & ready
+                  May 2026 · Station: Sauté
+                </div>
+              </div>
+            </button>
+
+            <button
+              type="button"
+              onClick={handleLoadLightMealsPreset}
+              className={`min-h-[56px] p-4 rounded-[8px] border-[1.5px] text-left transition-colors cursor-pointer flex items-center gap-3 ${
+                sourceMode === "light_meals" && drafts.length > 0
+                  ? "border-text-1 bg-elevated"
+                  : "border-border bg-base hover:border-text-1"
+              }`}
+            >
+              <FileSpreadsheet className="w-5 h-5 text-amber shrink-0" />
+              <div className="min-w-0">
+                <div className="font-display text-lg font-extrabold uppercase text-text-1 leading-tight">
+                  Light Meals & Sides (33)
+                </div>
+                <div className="font-mono text-[10px] uppercase tracking-wider text-text-2 mt-0.5">
+                  Burgers, Panuozzo, Kiddies & Sides
                 </div>
               </div>
             </button>
@@ -452,10 +482,10 @@ export const ChartBatchImporter: React.FC<ChartBatchImporterProps> = ({
               <Camera className="w-5 h-5 text-amber shrink-0" />
               <div className="min-w-0">
                 <div className="font-display text-lg font-extrabold uppercase text-text-1 leading-tight">
-                  Scan Wall Chart Photo (AI)
+                  Scan Chart Photo (AI)
                 </div>
                 <div className="font-mono text-[10px] uppercase tracking-wider text-text-2 mt-0.5">
-                  For future Pizza, Grill, Bar & prep charts
+                  Future Pizza, Grill & Bar charts
                 </div>
               </div>
             </button>
@@ -818,19 +848,31 @@ export const ChartBatchImporter: React.FC<ChartBatchImporterProps> = ({
             </div>
           )}
 
-          {drafts.length === 0 && sourceMode === "preset" && (
-            <div className="p-8 text-center rounded-[8px] border border-border bg-base/40">
-              <p className="font-body text-sm text-text-2 mb-4">
-                Load the pre-parsed <strong>Del Forno Wall Assembly May 2026 — Pasta</strong> batch (24 recipes, Sauté
-                station, cup units labeled, batch sauces flagged, allergens & tags auto-filled).
+          {drafts.length === 0 && sourceMode !== "scan" && (
+            <div className="p-8 text-center rounded-[8px] border border-border bg-base/40 space-y-4">
+              <p className="font-body text-sm text-text-2">
+                {sourceMode === "light_meals" ? (
+                  <>
+                    Load the pre-parsed <strong>Del Forno Wall Assembly May 2026 — Light Meals, Kiddies & Sides</strong>{" "}
+                    batch (33 recipes assigned across Grill, Sauté, Fryer, Pizza & Prep with cup units labeled, batch
+                    sauces flagged, and allergens & tags auto-filled).
+                  </>
+                ) : (
+                  <>
+                    Load the pre-parsed <strong>Del Forno Wall Assembly May 2026 — Pasta</strong> batch (24 recipes,
+                    Sauté station, cup units labeled, batch sauces flagged, allergens & tags auto-filled).
+                  </>
+                )}
               </p>
               <button
                 type="button"
-                onClick={handleLoadPastaPreset}
+                onClick={sourceMode === "light_meals" ? handleLoadLightMealsPreset : handleLoadPastaPreset}
                 className="min-h-[48px] px-6 rounded-[6px] border-[1.5px] border-text-1 bg-text-1 text-[var(--color-base)] font-display text-base font-bold uppercase tracking-[0.06em] inline-flex items-center gap-2 cursor-pointer"
               >
                 <FileSpreadsheet className="w-4 h-4" />
-                <span>Load 24 Pasta Recipes</span>
+                <span>
+                  {sourceMode === "light_meals" ? "Load 33 Light Meals, Kiddies & Sides" : "Load 24 Pasta Recipes"}
+                </span>
               </button>
             </div>
           )}
