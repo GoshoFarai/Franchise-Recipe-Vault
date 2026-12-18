@@ -143,7 +143,7 @@ const OnboardingModal = ({ onComplete }: { onComplete: () => void }) => {
   const steps: OnboardingStep[] = [
     {
       title: "Kitchen Station Bands",
-      description: "Browse recipes organized by color-coded kitchen station bands (Grill, Sauté, Fryer, Prep), filter by category chips, and tap + New Recipe anytime right above your stations.",
+      description: "Browse recipes organized by color-coded kitchen station bands (Grill, Sauté, Fryer, Prep, Pizza, Bar), filter by category chips, and tap + New Recipe anytime right above your stations.",
       icon: <ChefHat className="w-9 h-9" />
     },
     {
@@ -1404,6 +1404,8 @@ const STATION_COLORS: Record<string, string> = {
   SAUTÉ: "var(--station-saute)",
   FRYER: "var(--station-fryer)",
   PREP: "var(--station-prep)",
+  PIZZA: "var(--station-pizza)",
+  BAR: "var(--station-bar)",
   OTHER: "var(--station-other)"
 };
 
@@ -1659,7 +1661,8 @@ const QuickReferenceDeck = ({ recipes, onClose, stationName }: { recipes: Recipe
   );
 };
 
-const STATION_ORDER = ['GRILL', 'SAUTÉ', 'FRYER', 'PREP', 'OTHER'];
+const CORE_STATIONS = ['GRILL', 'SAUTÉ', 'FRYER', 'PREP', 'PIZZA', 'BAR'];
+const STATION_ORDER = [...CORE_STATIONS, 'OTHER'];
 
 const RecipeList = () => {
   const navigate = useNavigate();
@@ -1706,14 +1709,16 @@ const RecipeList = () => {
   }, [filteredRecipes]);
 
   const stationsToRender = useMemo(() => {
-    const stations = STATION_ORDER.filter(s => groupedRecipes[s]?.length > 0);
+    const stations = STATION_ORDER.filter(s =>
+      (!selectedTag && CORE_STATIONS.includes(s)) || (groupedRecipes[s]?.length || 0) > 0
+    );
     Object.keys(groupedRecipes).forEach(s => {
       if (!STATION_ORDER.includes(s) && groupedRecipes[s].length > 0) {
         stations.push(s);
       }
     });
     return stations;
-  }, [groupedRecipes]);
+  }, [groupedRecipes, selectedTag]);
 
   const recentAddedRecipes = useMemo(() => {
     const cutoff = Date.now() - recentWindowDays * DAY_MS;
@@ -2012,7 +2017,7 @@ const RecipeList = () => {
         {/* Station Sections */}
         <div className="station-bands-stack">
           {stationsToRender.map(station => {
-            const stationRecipes = groupedRecipes[station];
+            const stationRecipes = groupedRecipes[station] || [];
             const isCollapsed = collapsedStations[station];
             const stationColor = STATION_COLORS[station] || STATION_COLORS.OTHER;
             const stationLabel = station.charAt(0).toUpperCase() + station.slice(1).toLowerCase();
@@ -2040,37 +2045,60 @@ const RecipeList = () => {
                         <div className="station-band-name truncate">
                           {stationLabel}
                         </div>
-                        <div className="station-band-sub">
-                          recipe{stationRecipes.length !== 1 ? 's' : ''}
+                        <div className="station-band-sub truncate">
+                          {station === 'BAR'
+                            ? `recipe${stationRecipes.length !== 1 ? 's' : ''} · Drinks, coffees & desserts`
+                            : `recipe${stationRecipes.length !== 1 ? 's' : ''}`}
                         </div>
                       </div>
                     </div>
                     <ChevronDown className="station-header-chevron w-[18px] h-[18px] shrink-0" aria-hidden="true" />
                   </button>
 
-                  <button 
-                    type="button"
-                    onClick={() => navigate(`${ROUTES.BRIEFING}/${encodeURIComponent(station)}`)}
-                    className="btn-briefing"
-                  >
-                    <Zap className="w-4 h-4 shrink-0" aria-hidden="true" />
-                    <span>BRIEFING</span>
-                  </button>
+                  {stationRecipes.length > 0 && (
+                    <button 
+                      type="button"
+                      onClick={() => navigate(`${ROUTES.BRIEFING}/${encodeURIComponent(station)}`)}
+                      className="btn-briefing"
+                    >
+                      <Zap className="w-4 h-4 shrink-0" aria-hidden="true" />
+                      <span>BRIEFING</span>
+                    </button>
+                  )}
                 </div>
                 
                 {!isCollapsed && (
-                  <div className="station-grid">
-                    {stationRecipes.map(recipe => (
-                      <GridCard key={recipe.id} recipe={recipe} />
-                    ))}
-                  </div>
+                  stationRecipes.length > 0 ? (
+                    <div className="station-grid">
+                      {stationRecipes.map(recipe => (
+                        <GridCard key={recipe.id} recipe={recipe} />
+                      ))}
+                    </div>
+                  ) : (
+                    <div className="p-4 border border-t-0 border-[var(--color-border)] rounded-b-[8px] flex items-center justify-between gap-3">
+                      <span className="text-sm text-[var(--color-text-2)]">
+                        {station === 'BAR'
+                          ? "No drinks, coffees, or desserts in Bar yet."
+                          : `No recipes assigned to ${stationLabel} yet.`}
+                      </span>
+                      {canEditRecipes && (
+                        <Link
+                          to={ROUTES.ADD}
+                          state={{ station: stationLabel }}
+                          className="min-h-[44px] px-3.5 rounded-[6px] border-[1.5px] border-[var(--color-text-1)] inline-flex items-center font-display text-sm font-extrabold uppercase tracking-[0.06em] text-[var(--color-text-1)] hover:bg-[var(--color-elevated)] shrink-0"
+                        >
+                          + Add {stationLabel}
+                        </Link>
+                      )}
+                    </div>
+                  )
                 )}
               </div>
             );
           })}
 
-          {filteredRecipes.length === 0 && (
-            <div className="py-20 text-center border border-dashed border-border rounded-[20px]">
+          {stationsToRender.length === 0 && (
+            <div className="py-20 text-center border border-dashed border-border rounded-[8px]">
               <ChefHat className="w-12 h-12 text-text-3 mx-auto mb-4 opacity-20" />
               <p className="text-text-3 font-mono text-xs uppercase tracking-widest">No recipes found in the vault.</p>
             </div>
@@ -2084,17 +2112,19 @@ const RecipeList = () => {
 const RecipeForm = () => {
   const { id } = useParams();
   const navigate = useNavigate();
+  const location = useLocation();
   const { user, isAdmin, can } = useAuth();
   const canEditRecipes = isAdmin || can("editRecipes");
   const [loading, setLoading] = useState(false);
   const [fetching, setFetching] = useState(false);
   const [newTag, setNewTag] = useState("");
+  const preselectedStation = (location.state as { station?: string } | null)?.station;
   const [formData, setFormData] = useState<Omit<Recipe, "id" | "createdAt" | "authorUid">>({
     name: "",
     description: "",
     base_yield_quantity: 1,
     base_yield_unit: "order",
-    station_assignment: "Grill",
+    station_assignment: preselectedStation || "Grill",
     food_safety_metadata: { min_temp: 165, hold_time: 4, hold_time_minutes: 0 },
     ingredients: [],
     steps: [""],
@@ -2444,9 +2474,11 @@ const RecipeForm = () => {
                   className="w-full min-h-[44px] bg-base border-[1.5px] border-border rounded-[6px] px-4 py-2.5 text-text-1 font-mono focus:border-text-1 transition-colors outline-none appearance-none"
                 >
                   <option value="Grill">Grill</option>
+                  <option value="Sauté">Sauté</option>
                   <option value="Fryer">Fryer</option>
                   <option value="Prep">Prep</option>
-                  <option value="Sauté">Sauté</option>
+                  <option value="Pizza">Pizza</option>
+                  <option value="Bar">Bar (Drinks, Coffees & Desserts)</option>
                   <option value="Cold Line">Cold Line</option>
                 </select>
               </div>
