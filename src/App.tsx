@@ -81,6 +81,7 @@ import { AdminDashboard } from "./components/AdminDashboard";
 import { ChartBatchImporter } from "./components/ChartBatchImporter";
 import { ShowAndTellTour } from "./components/ShowAndTellTour";
 import { AboutLegalScreen } from "./components/AboutLegalScreen";
+import { TermsAcceptanceBanner } from "./components/TermsAcceptanceBanner";
 import { LEGAL_COPY } from "./constants/legal";
 import { CUP_MEASURE_LEGEND, hasCupMeasureUnits } from "./data/pastaChartImport";
 
@@ -2120,7 +2121,7 @@ const RecipeList = () => {
     const saved = localStorage.getItem('rv-station-collapse');
     return saved ? JSON.parse(saved) : {};
   });
-  const { user, isAdmin, can } = useAuth();
+  const { user, userProfile, isAdmin, can } = useAuth();
   const canEditRecipes = isAdmin || can("editRecipes");
 
   useEffect(() => {
@@ -2275,8 +2276,18 @@ const RecipeList = () => {
 
   if (loading) return <div className="flex justify-center py-20"><Loader2 className="w-8 h-8 animate-spin text-green" /></div>;
 
+  const isApprovedUser = userProfile?.role === 'admin' || userProfile?.status === 'approved';
+
   return (
     <div className="page-container kitchen-home-container max-w-7xl mx-auto px-4 pb-12 w-full box-sizing-border-box overflow-x-hidden">
+      {user && isApprovedUser && (
+        <TermsAcceptanceBanner
+          userId={user.uid}
+          isApproved={isApprovedUser}
+          aboutPath={ROUTES.ABOUT}
+        />
+      )}
+
       {/* Check a spec */}
       <QuickAISearch recipes={recipes} />
 

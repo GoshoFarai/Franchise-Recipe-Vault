@@ -2,6 +2,7 @@ export const OWNER_NAME = "Farai Gosho";
 export const YEAR = 2026;
 export const FRANCHISE_NAME = "Del Forno";
 export const CONTACT_EMAIL = "goshofarai@yahoo.com";
+export const TERMS_VERSION = 1;
 
 export const LEGAL_COPY = {
   menuLabel: "About and legal",

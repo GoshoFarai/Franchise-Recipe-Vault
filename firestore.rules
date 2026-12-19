@@ -161,5 +161,17 @@ service cloud.firestore {
                       request.resource.data.recipeId == resource.data.recipeId &&
                       request.resource.data.openCount == resource.data.openCount + 1;
     }
+
+    match /user_terms_acceptance/{acceptanceId} {
+      allow get: if isAuthenticated() && (resource == null || resource.data.user_id == request.auth.uid);
+      allow list: if isAuthenticated() && resource.data.user_id == request.auth.uid;
+      allow create: if isAuthenticated() &&
+                      request.resource.data.keys().hasAll(['user_id', 'terms_version', 'accepted_at']) &&
+                      request.resource.data.keys().hasOnly(['user_id', 'terms_version', 'accepted_at']) &&
+                      request.resource.data.user_id == request.auth.uid &&
+                      request.resource.data.terms_version is int &&
+                      request.resource.data.accepted_at is timestamp &&
+                      acceptanceId == request.auth.uid + '_' + string(request.resource.data.terms_version);
+    }
   }
 }
