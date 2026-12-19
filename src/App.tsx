@@ -1801,6 +1801,7 @@ const STATION_COLORS: Record<string, string> = {
   SAUTÉ: "var(--station-saute)",
   FRYER: "var(--station-fryer)",
   PREP: "var(--station-prep)",
+  SALAD: "var(--station-salad)",
   PIZZA: "var(--station-pizza)",
   BAR: "var(--station-bar)",
   OTHER: "var(--station-other)"
@@ -2106,7 +2107,7 @@ const QuickReferenceDeck = ({ recipes, onClose, stationName }: { recipes: Recipe
   );
 };
 
-const CORE_STATIONS = ['GRILL', 'SAUTÉ', 'FRYER', 'PREP', 'PIZZA', 'BAR'];
+const CORE_STATIONS = ['GRILL', 'SAUTÉ', 'FRYER', 'PREP', 'SALAD', 'PIZZA', 'BAR'];
 const STATION_ORDER = [...CORE_STATIONS, 'OTHER'];
 
 const RecipeList = () => {
@@ -2919,6 +2920,7 @@ const RecipeForm = () => {
                   <option value="Sauté">Sauté</option>
                   <option value="Fryer">Fryer</option>
                   <option value="Prep">Prep</option>
+                  <option value="Salad">Salad</option>
                   <option value="Pizza">Pizza</option>
                   <option value="Bar">Bar (Drinks, Coffees & Desserts)</option>
                   <option value="Cold Line">Cold Line</option>
