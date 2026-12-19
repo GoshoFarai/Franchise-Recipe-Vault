@@ -17,6 +17,7 @@ import {
   Edit3,
   CheckCircle2,
   ArrowRight,
+  ArrowUp,
   LogOut,
   LogIn,
   User as UserIcon,
@@ -848,7 +849,10 @@ const Header = () => {
     };
   }, []);
 
-  const handleLogout = () => signOut(auth);
+  const handleLogout = () => {
+    sessionGreetingIndexByUid.clear();
+    return signOut(auth);
+  };
 
   if (!user) return null;
 
@@ -1132,7 +1136,81 @@ interface QuickAISearchProps {
   cardRef?: React.RefObject<HTMLDivElement | null>;
 }
 
+const GREETING_TEMPLATES_NAMED: Array<(name: string) => string> = [
+  (name) => `Hi ${name}, what do you want to know today?`,
+  (name) => `Hey ${name}, which recipe are we checking?`,
+  (name) => `Welcome back, ${name}. Need a spec or hold time?`,
+  (name) => `What's on the line today, ${name}?`,
+  (name) => `Hi ${name}, ready to look up a recipe?`,
+  (name) => `Hey ${name}, what can I pull up for you?`,
+  (name) => `Good to see you, ${name}. What are we prepping?`,
+  (name) => `Ask away, ${name} — steps, temps, or allergens?`,
+  (name) => `Hi ${name}, need a quick kitchen check?`,
+  (name) => `Hey ${name}, which dish do you need specs for?`,
+  (name) => `Welcome in, ${name}. What do you need to double-check?`,
+  (name) => `Hi ${name}, got a recipe question for this shift?`,
+];
+
+const GREETING_TEMPLATES_ANON: string[] = [
+  "What do you want to know today?",
+  "Which recipe are we checking?",
+  "Need a spec or hold time?",
+  "Ready to look up a recipe?",
+  "Ask away — steps, temps, or allergens?",
+  "Need a quick kitchen check?",
+  "Which dish do you need specs for?",
+  "Got a recipe question for this shift?",
+];
+
+const sessionGreetingIndexByUid = new Map<string, number>();
+
+function getFirstName(displayName?: string | null, email?: string | null): string {
+  const fromDisplay = (displayName || "").trim();
+  if (fromDisplay) {
+    const first = fromDisplay.split(/\s+/)[0];
+    return first ? first.charAt(0).toUpperCase() + first.slice(1) : "";
+  }
+  const fromEmail = (email || "").split("@")[0]?.trim() || "";
+  if (fromEmail) {
+    const first = fromEmail.split(/[\s._-]+/)[0];
+    return first ? first.charAt(0).toUpperCase() + first.slice(1) : "";
+  }
+  return "";
+}
+
+function pickSessionGreetingIndex(storageKey: string, count: number): number {
+  const cached = sessionGreetingIndexByUid.get(storageKey);
+  if (typeof cached === "number" && cached >= 0 && cached < count) {
+    return cached;
+  }
+  let lastIndex = -1;
+  try {
+    const raw = window.localStorage.getItem(`recipe-vault-greeting-idx:${storageKey}`);
+    const parsed = raw !== null ? Number.parseInt(raw, 10) : -1;
+    if (Number.isInteger(parsed) && parsed >= 0 && parsed < count) {
+      lastIndex = parsed;
+    }
+  } catch {
+    // ignore storage errors
+  }
+
+  let nextIndex = Math.floor(Math.random() * count);
+  if (count > 1 && nextIndex === lastIndex) {
+    const offset = 1 + Math.floor(Math.random() * (count - 1));
+    nextIndex = (lastIndex + offset) % count;
+  }
+
+  sessionGreetingIndexByUid.set(storageKey, nextIndex);
+  try {
+    window.localStorage.setItem(`recipe-vault-greeting-idx:${storageKey}`, String(nextIndex));
+  } catch {
+    // ignore storage errors
+  }
+  return nextIndex;
+}
+
 const QuickAISearch = ({ recipes = [], externalSearch = null, cardRef }: QuickAISearchProps) => {
+  const { user } = useAuth();
   const [queryText, setQueryText] = useState("");
   const [result, setResult] = useState<string | null>(null);
   const [answerSource, setAnswerSource] = useState<"ai" | "offline">("ai");
@@ -1143,6 +1221,21 @@ const QuickAISearch = ({ recipes = [], externalSearch = null, cardRef }: QuickAI
   const recognitionRef = useRef<SpeechRecognitionInstance | null>(null);
   const voicePrefixRef = useRef<string>("");
   const lastExternalIdRef = useRef<number | null>(null);
+
+  const firstName = useMemo(
+    () => getFirstName(user?.displayName, user?.email),
+    [user?.displayName, user?.email]
+  );
+
+  const greetingText = useMemo(() => {
+    const key = user?.uid || "anon";
+    if (firstName) {
+      const idx = pickSessionGreetingIndex(key, GREETING_TEMPLATES_NAMED.length);
+      return GREETING_TEMPLATES_NAMED[idx](firstName);
+    }
+    const idx = pickSessionGreetingIndex(`${key}-anon`, GREETING_TEMPLATES_ANON.length);
+    return GREETING_TEMPLATES_ANON[idx];
+  }, [user?.uid, firstName]);
 
   const quickPrompts = [
     { label: "Alfredo prep steps", icon: <List className="w-4 h-4 text-[var(--amber-gold)] shrink-0" /> },
@@ -1384,7 +1477,7 @@ const QuickAISearch = ({ recipes = [], externalSearch = null, cardRef }: QuickAI
           <div className="ai-search-header-left">
             <div className="min-w-0">
               <h2 className="ask-vault-title">
-                Check a spec
+                {greetingText}
               </h2>
               <p className="ask-vault-sub">
                 Steps, temps, allergens. Straight from your recipes.
@@ -1460,7 +1553,7 @@ const QuickAISearch = ({ recipes = [], externalSearch = null, cardRef }: QuickAI
                 {loading ? (
                   <Loader2 className="w-5 h-5 animate-spin" />
                 ) : (
-                  <ArrowRight className="w-5 h-5" />
+                  <ArrowUp className="w-5 h-5" />
                 )}
               </button>
             </div>
@@ -1536,8 +1629,28 @@ const QuickAISearch = ({ recipes = [], externalSearch = null, cardRef }: QuickAI
         </div>
 
         <AnimatePresence>
+          {loading && !result && (
+            <motion.div
+              key="thinking"
+              initial={{ opacity: 0, y: 4 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -4 }}
+              className="ai-thinking-card"
+              role="status"
+              aria-live="polite"
+            >
+              <Sparkles className="w-4 h-4 ai-result-sparkle" aria-hidden="true" />
+              <span>Checking your recipes…</span>
+              <span className="ai-thinking-dots" aria-hidden="true">
+                <span />
+                <span />
+                <span />
+              </span>
+            </motion.div>
+          )}
           {result && (
             <motion.div
+              key="result"
               initial={{ opacity: 0, height: 0 }}
               animate={{ opacity: 1, height: "auto" }}
               exit={{ opacity: 0, height: 0 }}
@@ -1548,7 +1661,8 @@ const QuickAISearch = ({ recipes = [], externalSearch = null, cardRef }: QuickAI
               </div>
               <div className="ai-result-footer">
                 <span className="ai-result-tag">
-                  {answerSource === "offline" ? "Offline Lookup · Saved Recipes" : "Generated by Vault AI"}
+                  <Sparkles className="w-3.5 h-3.5 ai-result-sparkle" aria-hidden="true" />
+                  <span>{answerSource === "offline" ? "Offline Lookup · Saved Recipes" : "Vault AI"}</span>
                 </span>
                 <button
                   type="button"
@@ -1557,7 +1671,7 @@ const QuickAISearch = ({ recipes = [], externalSearch = null, cardRef }: QuickAI
                     setQueryText("");
                     resetTextareaHeight();
                   }}
-                  className="text-[10px] font-semibold text-[var(--color-text-2)] hover:text-[var(--color-text-1)] uppercase tracking-wider"
+                  className="ai-result-clear-btn"
                 >
                   Clear
                 </button>
@@ -1896,12 +2010,6 @@ const STATION_ORDER = [...CORE_STATIONS, 'OTHER'];
 const RecipeList = () => {
   const navigate = useNavigate();
   const [recipes, setRecipes] = useState<Recipe[]>([]);
-  const [recentWindowDays, setRecentWindowDays] = useState<7 | 10>(7);
-  const [popularOpens, setPopularOpens] = useState<RecipeOpenStat[]>([]);
-  const [showAllRecent, setShowAllRecent] = useState(false);
-  const [recentCollapsed, setRecentCollapsed] = useState(false);
-  const [showAllPopular, setShowAllPopular] = useState(false);
-  const [popularCollapsed, setPopularCollapsed] = useState(false);
   const [loading, setLoading] = useState(true);
   const [selectedTag, setSelectedTag] = useState<string | null>(null);
   const [excludedAllergens, setExcludedAllergens] = useState<string[]>([]);
@@ -1967,70 +2075,6 @@ const RecipeList = () => {
     });
     return stations;
   }, [groupedRecipes, selectedTag, excludedAllergens]);
-
-  const recentAddedRecipes = useMemo(() => {
-    const cutoff = Date.now() - recentWindowDays * DAY_MS;
-    return recipes
-      .map((recipe) => {
-        const createdMs = getTimestampMs(recipe.createdAt);
-        const updatedMs = getTimestampMs(recipe.updatedAt);
-        const isNewlyCreated = createdMs >= cutoff;
-        const isRecentlyEdited = !isNewlyCreated && updatedMs >= cutoff;
-        return {
-          recipe,
-          activityMs: isNewlyCreated ? createdMs : updatedMs,
-          kind: isNewlyCreated ? ("new" as const) : isRecentlyEdited ? ("edited" as const) : null,
-        };
-      })
-      .filter((entry): entry is { recipe: Recipe; activityMs: number; kind: "new" | "edited" } => entry.kind !== null)
-      .sort((a, b) => b.activityMs - a.activityMs)
-      .slice(0, 12);
-  }, [recipes, recentWindowDays]);
-
-  useEffect(() => {
-    if (!user) return;
-    let cancelled = false;
-    let unsubscribe: (() => void) | undefined;
-
-    const timer = window.setTimeout(() => {
-      if (cancelled) return;
-      const opensQuery = query(
-        collection(db, "recipe_opens"),
-        orderBy("openCount", "desc"),
-        limit(10)
-      );
-      unsubscribe = onSnapshot(
-        opensQuery,
-        (snapshot) => {
-          if (cancelled) return;
-          const stats = snapshot.docs.map((d) => ({
-            id: d.id,
-            ...(d.data({ serverTimestamps: "estimate" }) as Omit<RecipeOpenStat, "id">),
-          }));
-          setPopularOpens(stats);
-        },
-        (err) => {
-          console.warn("[RecipeOpens] Listener error:", err);
-        }
-      );
-    }, 0);
-
-    return () => {
-      cancelled = true;
-      window.clearTimeout(timer);
-      unsubscribe?.();
-    };
-  }, [user]);
-
-  const popularOpenedRecipes = useMemo(() => {
-    const recipeMap = new Map(recipes.map((r) => [r.id, r]));
-    return popularOpens
-      .map((stat) => ({
-        stat,
-        recipe: recipeMap.get(stat.recipeId || stat.id),
-      }))
-      .filter((entry): entry is { stat: RecipeOpenStat; recipe: Recipe } => Boolean(entry.recipe));
-  }, [popularOpens, recipes]);
 
   useEffect(() => {
     if (!user) return;
@@ -2132,166 +2176,6 @@ const RecipeList = () => {
     <div className="page-container kitchen-home-container max-w-7xl mx-auto px-4 pb-12 w-full box-sizing-border-box overflow-x-hidden">
       {/* Check a spec */}
       <QuickAISearch recipes={recipes} />
-
-      {/* New this week (7d / 10d) + Most opened */}
-      <section aria-label="New this week and most opened recipes" className="home-highlights-stack">
-        <div className="kitchen-highlight-section top-ink">
-          <div className="kitchen-highlight-header">
-            <button
-              type="button"
-              onClick={() => setRecentCollapsed((prev) => !prev)}
-              aria-expanded={!recentCollapsed}
-              className="kitchen-highlight-toggle"
-            >
-              <ChevronDown
-                className={cn(
-                  "w-4 h-4 text-[var(--color-text-2)] transition-transform shrink-0",
-                  recentCollapsed && "-rotate-90"
-                )}
-                aria-hidden="true"
-              />
-              <h2 className="kitchen-highlight-title">New this week</h2>
-              <span className="kitchen-highlight-toggle-count">({recentAddedRecipes.length})</span>
-            </button>
-            <div className="kitchen-segmented-control" role="tablist" aria-label="Recently added timeframe">
-              {([7, 10] as const).map((days) => (
-                <button
-                  key={days}
-                  type="button"
-                  role="tab"
-                  aria-selected={recentWindowDays === days}
-                  onClick={() => setRecentWindowDays(days)}
-                  className={cn(
-                    "recent-window-btn",
-                    recentWindowDays === days && "active"
-                  )}
-                >
-                  {days}d
-                </button>
-              ))}
-            </div>
-          </div>
-
-          {!recentCollapsed && (
-            recentAddedRecipes.length > 0 ? (
-              <>
-                <div className="kitchen-highlight-grid">
-                  {(showAllRecent ? recentAddedRecipes : recentAddedRecipes.slice(0, 4)).map(({ recipe, activityMs, kind }) => {
-                    const stationColor = STATION_COLORS[recipe.station_assignment?.toUpperCase() || "OTHER"] || STATION_COLORS.OTHER;
-                    return (
-                      <Link
-                        key={recipe.id}
-                        to={`/recipe/${recipe.id}`}
-                        className="kitchen-highlight-card"
-                      >
-                        <div className="kitchen-highlight-card-meta">
-                          <div className="flex items-center gap-1.5 min-w-0">
-                            <span className="w-2.5 h-2.5 rounded-full shrink-0" style={{ backgroundColor: stationColor }} />
-                            <span className={cn("recent-badge shrink-0", kind === "new" ? "new" : "edited")}>
-                              {kind === "new" ? "New" : "Edited"}
-                            </span>
-                          </div>
-                          <span className="font-mono text-[10px] font-medium text-[var(--color-text-2)] whitespace-nowrap shrink-0">
-                            {formatRelativeAge(activityMs)}
-                          </span>
-                        </div>
-                        <span className="kitchen-highlight-card-name" title={recipe.name}>
-                          {recipe.name}
-                        </span>
-                      </Link>
-                    );
-                  })}
-                </div>
-                {recentAddedRecipes.length > 4 && (
-                  <button
-                    type="button"
-                    onClick={() => setShowAllRecent((prev) => !prev)}
-                    className="min-h-[44px] inline-flex items-center font-mono text-[12px] font-semibold uppercase tracking-[0.06em] text-[var(--color-text-2)] hover:text-[var(--color-text-1)] cursor-pointer mt-1"
-                  >
-                    {showAllRecent ? "Show less" : `Show all (${recentAddedRecipes.length})`}
-                  </button>
-                )}
-              </>
-            ) : (
-              <p className="kitchen-highlight-body">
-                Nothing added or changed in {recentWindowDays} days.
-              </p>
-            )
-          )}
-        </div>
-
-        <div className="kitchen-highlight-section top-hairline">
-          <div className="kitchen-highlight-header">
-            <button
-              type="button"
-              onClick={() => setPopularCollapsed((prev) => !prev)}
-              aria-expanded={!popularCollapsed}
-              className="kitchen-highlight-toggle"
-            >
-              <ChevronDown
-                className={cn(
-                  "w-4 h-4 text-[var(--color-text-2)] transition-transform shrink-0",
-                  popularCollapsed && "-rotate-90"
-                )}
-                aria-hidden="true"
-              />
-              <h2 className="kitchen-highlight-title">Most opened</h2>
-              <span className="kitchen-highlight-toggle-count">({popularOpenedRecipes.length})</span>
-            </button>
-            <span className="kitchen-highlight-meta">All users</span>
-          </div>
-
-          {!popularCollapsed && (
-            <>
-              <p className="kitchen-highlight-body">
-                Top recipes across every team member.
-              </p>
-
-              {popularOpenedRecipes.length > 0 && (
-                <>
-                  <div className="kitchen-highlight-grid">
-                    {(showAllPopular ? popularOpenedRecipes : popularOpenedRecipes.slice(0, 4)).map(({ stat, recipe }, idx) => {
-                      const stationColor = STATION_COLORS[recipe.station_assignment?.toUpperCase() || "OTHER"] || STATION_COLORS.OTHER;
-                      return (
-                        <Link
-                          key={recipe.id}
-                          to={`/recipe/${recipe.id}`}
-                          className="kitchen-highlight-card"
-                        >
-                          <div className="kitchen-highlight-card-meta">
-                            <div className="flex items-center gap-1.5 min-w-0">
-                              <span className="font-mono text-[11px] font-semibold text-[var(--color-text-2)] shrink-0">
-                                #{idx + 1}
-                              </span>
-                              <span className="w-2.5 h-2.5 rounded-full shrink-0" style={{ backgroundColor: stationColor }} />
-                            </div>
-                            <span className="inline-flex items-center gap-1 font-mono text-[10px] font-medium text-[var(--color-text-2)] whitespace-nowrap shrink-0">
-                              <Eye className="w-3 h-3" aria-hidden="true" />
-                              <span>{stat.openCount}</span>
-                            </span>
-                          </div>
-                          <span className="kitchen-highlight-card-name" title={recipe.name}>
-                            {recipe.name}
-                          </span>
-                        </Link>
-                      );
-                    })}
-                  </div>
-                  {popularOpenedRecipes.length > 4 && (
-                    <button
-                      type="button"
-                      onClick={() => setShowAllPopular((prev) => !prev)}
-                      className="min-h-[44px] inline-flex items-center font-mono text-[12px] font-semibold uppercase tracking-[0.06em] text-[var(--color-text-2)] hover:text-[var(--color-text-1)] cursor-pointer mt-1"
-                    >
-                      {showAllPopular ? "Show top 4" : `Show all (${popularOpenedRecipes.length})`}
-                    </button>
-                  )}
-                </>
-              )}
-            </>
-          )}
-        </div>
-      </section>
 
       {/* Recipes Section */}
       <section aria-label="Recipes" className="kitchen-recipes-section">
