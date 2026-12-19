@@ -258,6 +258,49 @@ interface AuthContextType {
 
 const AuthContext = createContext<AuthContextType>({ user: null, loading: true, isAdmin: false, userProfile: null, can: () => false });
 
+const OFFLINE_PROFILE_STORAGE_KEY = "rv-offline-profile-v1";
+
+function loadCachedProfile(uid: string): UserProfile | null {
+  try {
+    const raw = window.localStorage.getItem(OFFLINE_PROFILE_STORAGE_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as UserProfile;
+    if (parsed && parsed.uid === uid && parsed.email) {
+      return parsed;
+    }
+  } catch {
+    // ignore storage parse errors
+  }
+  return null;
+}
+
+function saveCachedProfile(profile: UserProfile): void {
+  try {
+    window.localStorage.setItem(OFFLINE_PROFILE_STORAGE_KEY, JSON.stringify(profile));
+  } catch {
+    // ignore storage quota errors
+  }
+}
+
+function clearCachedProfile(): void {
+  try {
+    window.localStorage.removeItem(OFFLINE_PROFILE_STORAGE_KEY);
+  } catch {
+    // ignore storage errors
+  }
+}
+
+function isOfflineFirestoreError(error: unknown): boolean {
+  if (!error || typeof error !== "object") return false;
+  const code = (error as { code?: string }).code;
+  const message = (error instanceof Error ? error.message : String(error)).toLowerCase();
+  return (
+    code === "unavailable" ||
+    message.includes("client is offline") ||
+    message.includes("could not reach cloud firestore")
+  );
+}
+
 const AuthProvider = ({ children }: { children: React.ReactNode }) => {
   const [user, setUser] = useState<User | null>(null);
   const [loading, setLoading] = useState(true);
@@ -271,6 +314,14 @@ const AuthProvider = ({ children }: { children: React.ReactNode }) => {
   };
 
   const handlePostLogin = async (firebaseUser: User) => {
+    if (typeof navigator !== "undefined" && !navigator.onLine) {
+      const cached = loadCachedProfile(firebaseUser.uid);
+      if (cached) {
+        setUserProfile(cached);
+      }
+      return;
+    }
+
     try {
       const userRef = doc(db, 'users', firebaseUser.uid);
       const userSnap = await getDoc(userRef);
@@ -278,6 +329,7 @@ const AuthProvider = ({ children }: { children: React.ReactNode }) => {
       if (userSnap.exists()) {
         const profile = userSnap.data() as UserProfile;
         setUserProfile(profile);
+        saveCachedProfile(profile);
         // We don't redirect here anymore, AuthorizationGuard will handle it
       } else {
         const newProfile: UserProfile = {
@@ -291,9 +343,18 @@ const AuthProvider = ({ children }: { children: React.ReactNode }) => {
         await setDoc(userRef, newProfile);
         console.log('[Auth] New user profile created in Firestore:', newProfile);
         setUserProfile(newProfile);
+        saveCachedProfile(newProfile);
       }
     } catch (error) {
-      console.error('[Auth] Error handling post-login (Firestore fetch failed):', error);
+      if (isOfflineFirestoreError(error)) {
+        const cached = loadCachedProfile(firebaseUser.uid);
+        if (cached) {
+          setUserProfile(cached);
+        }
+        console.warn('[Auth] Firestore temporarily offline during post-login; will sync when online.');
+      } else {
+        console.error('[Auth] Error handling post-login (Firestore fetch failed):', error);
+      }
       // We don't throw here to avoid blocking the loading state completion
     }
   };
@@ -310,48 +371,88 @@ const AuthProvider = ({ children }: { children: React.ReactNode }) => {
     });
 
     let profileUnsubscribe: (() => void) | null = null;
+    let activeUser: User | null = null;
+    let syncInFlight = false;
+    const adminEmail = "fatsogee8@gmail.com";
+
+    const syncAdminIfNeeded = async (firebaseUser: User) => {
+      if (firebaseUser.email !== adminEmail) return;
+      if (typeof navigator !== "undefined" && !navigator.onLine) return;
+      const userRef = doc(db, "users", firebaseUser.uid);
+      try {
+        await updateDoc(userRef, { role: "admin", status: "approved" });
+        const updatedSnap = await getDoc(userRef);
+        if (updatedSnap.exists()) {
+          const updatedProfile = updatedSnap.data() as UserProfile;
+          setUserProfile(updatedProfile);
+          saveCachedProfile(updatedProfile);
+        }
+      } catch (e) {
+        if (isOfflineFirestoreError(e)) {
+          console.warn("[Auth] Admin sync deferred until Firestore reconnects.");
+        } else {
+          console.warn("[Auth] Admin sync failed:", e);
+        }
+      }
+    };
+
+    const runProfileSync = async (firebaseUser: User) => {
+      if (syncInFlight) return;
+      syncInFlight = true;
+      try {
+        await handlePostLogin(firebaseUser);
+        await syncAdminIfNeeded(firebaseUser);
+      } finally {
+        syncInFlight = false;
+      }
+    };
+
+    const handleOnlineRetry = () => {
+      if (activeUser) {
+        void runProfileSync(activeUser);
+      }
+    };
+    window.addEventListener("online", handleOnlineRetry);
 
     const unsubscribe = onAuthStateChanged(auth, async (firebaseUser) => {
       if (profileUnsubscribe) {
         profileUnsubscribe();
         profileUnsubscribe = null;
       }
+      activeUser = firebaseUser;
       setLoading(true); // Ensure loading is true when state changes
       try {
         setUser(firebaseUser);
         if (firebaseUser) {
-          const adminEmail = "fatsogee8@gmail.com";
           setIsAdmin(firebaseUser.email === adminEmail);
-          
-          // Fetch or create profile
-          await handlePostLogin(firebaseUser);
-          
-          // Sync basic info if needed
-          if (firebaseUser.email === adminEmail) {
-            const userRef = doc(db, "users", firebaseUser.uid);
-            try {
-              await updateDoc(userRef, { role: "admin", status: "approved" });
-              // Refresh profile
-              const updatedSnap = await getDoc(userRef);
-              if (updatedSnap.exists()) {
-                setUserProfile(updatedSnap.data() as UserProfile);
-              }
-            } catch (e) {
-              console.warn("[Auth] Admin sync failed:", e);
-            }
+
+          // Seed from cached profile immediately so approved users aren't blocked during brief offline drops
+          const cached = loadCachedProfile(firebaseUser.uid);
+          if (cached) {
+            setUserProfile(cached);
+            setIsAdmin(firebaseUser.email === adminEmail || cached.role === "admin");
           }
 
+          // Attach live listener right away so Firestore reconnects hydrate automatically
           const profileRef = doc(db, "users", firebaseUser.uid);
           profileUnsubscribe = onSnapshot(profileRef, (snap) => {
+            const fromCache = snap.metadata.fromCache;
             if (snap.exists()) {
               const latestProfile = snap.data() as UserProfile;
               setUserProfile(latestProfile);
               setIsAdmin(firebaseUser.email === adminEmail || latestProfile.role === "admin");
+              saveCachedProfile(latestProfile);
+            } else if (!fromCache) {
+              void runProfileSync(firebaseUser);
             }
           }, (err) => {
             console.warn("[Auth] Profile listener warning:", err);
           });
+
+          // Fetch or create profile without blocking the live listener
+          await runProfileSync(firebaseUser);
         } else {
+          clearCachedProfile();
           setIsAdmin(false);
           setUserProfile(null);
         }
@@ -362,6 +463,7 @@ const AuthProvider = ({ children }: { children: React.ReactNode }) => {
       }
     });
     return () => {
+      window.removeEventListener("online", handleOnlineRetry);
       unsubscribe();
       if (profileUnsubscribe) profileUnsubscribe();
     };

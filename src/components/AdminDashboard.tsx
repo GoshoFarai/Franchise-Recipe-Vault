@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { collection, onSnapshot, doc, updateDoc } from 'firebase/firestore';
 import { auth, db } from '../firebase';
-import { Loader2, CheckCircle, XCircle, ShieldCheck, Edit3, Eye } from 'lucide-react';
+import { Loader2, CheckCircle, XCircle, ShieldCheck, Edit3, Eye, Trash2 } from 'lucide-react';
 
 interface User {
   uid: string;
@@ -53,6 +53,8 @@ export const AdminDashboard = () => {
   const [actionLoading, setActionLoading] = useState<string | null>(null);
   const [draftRoles, setDraftRoles] = useState<Record<string, RoleKey>>({});
   const [savedUid, setSavedUid] = useState<string | null>(null);
+  const [confirmRemoveUid, setConfirmRemoveUid] = useState<string | null>(null);
+  const [removedNotice, setRemovedNotice] = useState<string | null>(null);
 
   useEffect(() => {
     let cancelled = false;
@@ -142,6 +144,29 @@ export const AdminDashboard = () => {
     } catch (error) {
       console.warn('[AdminDashboard] Failed to reject user:', error);
       setErrorMsg('Failed to reject user. Check admin permissions and try again.');
+    } finally {
+      setActionLoading(null);
+    }
+  };
+
+  const removeUser = async (target: User) => {
+    setActionLoading(target.uid + '-remove');
+    setErrorMsg(null);
+    setRemovedNotice(null);
+    try {
+      await updateDoc(doc(db, 'users', target.uid), {
+        status: 'rejected',
+        role: null,
+      });
+      setConfirmRemoveUid(null);
+      const label = target.displayName || target.email || 'User';
+      setRemovedNotice(`${label} has been removed and no longer has access to Recipe Vault.`);
+      window.setTimeout(() => {
+        setRemovedNotice(prev => (prev && prev.startsWith(`${label} `) ? null : prev));
+      }, 5000);
+    } catch (error) {
+      console.warn('[AdminDashboard] Failed to remove user:', error);
+      setErrorMsg('Failed to remove user. Check admin permissions and try again.');
     } finally {
       setActionLoading(null);
     }
@@ -263,6 +288,49 @@ export const AdminDashboard = () => {
           }}
         >
           {errorMsg}
+        </div>
+      )}
+
+      {removedNotice && (
+        <div
+          role="status"
+          style={{
+            marginBottom: '16px',
+            padding: '12px 14px',
+            borderRadius: '6px',
+            background: 'var(--teal-bg)',
+            border: '1.5px solid var(--teal-border)',
+            color: 'var(--teal)',
+            fontFamily: 'var(--body)',
+            fontSize: '13px',
+            fontWeight: '600',
+            lineHeight: 1.45,
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            gap: '12px',
+          }}
+        >
+          <span>{removedNotice}</span>
+          <button
+            type="button"
+            onClick={() => setRemovedNotice(null)}
+            style={{
+              minHeight: '44px',
+              padding: '0 8px',
+              background: 'transparent',
+              border: 'none',
+              color: 'var(--teal)',
+              fontFamily: 'var(--mono)',
+              fontSize: '11px',
+              fontWeight: '600',
+              letterSpacing: '0.06em',
+              cursor: 'pointer',
+              flexShrink: 0,
+            }}
+          >
+            DISMISS
+          </button>
         </div>
       )}
 
@@ -523,6 +591,124 @@ export const AdminDashboard = () => {
                     })}
                   </div>
                 </div>
+
+                {/* Remove access for approved users (excluding current/primary admin) */}
+                {user.status === 'approved' && !isPrimaryAdminAccount && (
+                  confirmRemoveUid === user.uid ? (
+                    <div
+                      role="alertdialog"
+                      aria-label={`Confirm removing ${user.displayName || user.email}`}
+                      style={{
+                        padding: '12px',
+                        borderRadius: '6px',
+                        background: 'rgba(200, 50, 63, 0.08)',
+                        border: '1.5px solid rgba(200, 50, 63, 0.35)',
+                        display: 'flex',
+                        flexDirection: 'column',
+                        gap: '10px',
+                      }}
+                    >
+                      <div style={{
+                        fontFamily: 'var(--body)',
+                        fontSize: '13px',
+                        fontWeight: '500',
+                        color: 'var(--text-1)',
+                        lineHeight: 1.4,
+                      }}>
+                        Remove <strong>{user.displayName || user.email}</strong> from Recipe Vault? Their access will be revoked immediately and they will stay blocked if they try to sign in again.
+                      </div>
+                      <div style={{ display: 'flex', gap: '8px' }}>
+                        <button
+                          type="button"
+                          onClick={() => setConfirmRemoveUid(null)}
+                          disabled={!!actionLoading}
+                          style={{
+                            flex: 1,
+                            minHeight: '44px',
+                            padding: '0 14px',
+                            background: 'var(--surface)',
+                            border: '1.5px solid var(--border)',
+                            borderRadius: '6px',
+                            color: 'var(--text-1)',
+                            fontFamily: 'var(--display)',
+                            fontSize: '16px',
+                            fontWeight: '700',
+                            letterSpacing: '0.06em',
+                            textTransform: 'uppercase',
+                            cursor: 'pointer',
+                            opacity: actionLoading ? 0.5 : 1,
+                          }}
+                        >
+                          CANCEL
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => removeUser(user)}
+                          disabled={!!actionLoading}
+                          style={{
+                            flex: 1,
+                            minHeight: '44px',
+                            padding: '0 14px',
+                            background: 'var(--danger)',
+                            border: 'none',
+                            borderRadius: '6px',
+                            color: '#ffffff',
+                            fontFamily: 'var(--display)',
+                            fontSize: '16px',
+                            fontWeight: '700',
+                            letterSpacing: '0.06em',
+                            textTransform: 'uppercase',
+                            cursor: 'pointer',
+                            display: 'flex',
+                            alignItems: 'center',
+                            justifyContent: 'center',
+                            gap: '6px',
+                            opacity: actionLoading ? 0.5 : 1,
+                          }}
+                        >
+                          {actionLoading === user.uid + '-remove'
+                            ? <Loader2 style={{ width: 15, height: 15, animation: 'spin 1s linear infinite' }} />
+                            : <Trash2 style={{ width: 15, height: 15 }} />
+                          }
+                          CONFIRM REMOVE
+                        </button>
+                      </div>
+                    </div>
+                  ) : (
+                    <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setErrorMsg(null);
+                          setConfirmRemoveUid(user.uid);
+                        }}
+                        disabled={!!actionLoading}
+                        style={{
+                          minHeight: '44px',
+                          padding: '0 16px',
+                          background: 'transparent',
+                          border: '1.5px solid var(--danger)',
+                          borderRadius: '6px',
+                          color: 'var(--danger)',
+                          fontFamily: 'var(--display)',
+                          fontSize: '15px',
+                          fontWeight: '700',
+                          letterSpacing: '0.06em',
+                          textTransform: 'uppercase',
+                          cursor: 'pointer',
+                          display: 'inline-flex',
+                          alignItems: 'center',
+                          justifyContent: 'center',
+                          gap: '6px',
+                          opacity: actionLoading ? 0.5 : 1,
+                        }}
+                      >
+                        <Trash2 style={{ width: 15, height: 15 }} />
+                        REMOVE USER
+                      </button>
+                    </div>
+                  )
+                )}
 
                 {/* Approve / Reject Actions for Pending or Rejected */}
                 {user.status !== 'approved' && (
