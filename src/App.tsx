@@ -78,6 +78,9 @@ import {
 } from "firebase/firestore";
 import { AdminDashboard } from "./components/AdminDashboard";
 import { ChartBatchImporter } from "./components/ChartBatchImporter";
+import { ShowAndTellTour } from "./components/ShowAndTellTour";
+import { AboutLegalScreen } from "./components/AboutLegalScreen";
+import { LEGAL_COPY } from "./constants/legal";
 import { CUP_MEASURE_LEGEND, hasCupMeasureUnits } from "./data/pastaChartImport";
 
 // --- Utility ---
@@ -137,129 +140,49 @@ function handleFirestoreError(error: unknown, operationType: OperationType, path
   throw new Error(JSON.stringify(errInfo));
 }
 
-// --- Onboarding Component ---
-interface OnboardingStep {
-  title: string;
-  description: string;
-  icon: React.ReactNode;
-}
+// --- Show-and-Tell Tour Context ---
+const TourContext = createContext<{ replayToken: number; triggerReplay: () => void }>({
+  replayToken: 0,
+  triggerReplay: () => {},
+});
 
-const OnboardingModal = ({ onComplete }: { onComplete: () => void }) => {
-  const [currentStep, setCurrentStep] = useState(0);
-
-  const steps: OnboardingStep[] = [
-    {
-      title: "Kitchen Station Bands",
-      description: "Browse recipes organized by color-coded kitchen station bands (Grill, Sauté, Fryer, Prep, Pizza, Bar), filter by category chips, and tap + New Recipe anytime right above your stations.",
-      icon: <ChefHat className="w-9 h-9" />
-    },
-    {
-      title: "Check a Spec & Voice Input",
-      description: "Type, tap a suggested prompt, or use the mic button—either in Check a Spec on Home or the center Voice button—to query your live recipe database for steps, temps, allergens, and hold times.",
-      icon: <Sparkles className="w-9 h-9" />
-    },
-    {
-      title: "New This Week & Most Opened",
-      description: "Spot newly added or edited recipes over the last 7 or 10 days, and view Most Opened recipes ranked in real time across every team member in the vault.",
-      icon: <TrendingUp className="w-9 h-9" />
-    },
-    {
-      title: "Station Briefings & Scaling",
-      description: "Open a station Briefing for shift-ready swipeable prep cards with food-safety temps and hold times, and scale any dish by portions or batch weight in seconds.",
-      icon: <Zap className="w-9 h-9" />
-    },
-    {
-      title: "Offline-Ready & Team Access",
-      description: "Stay covered when kitchen Wi-Fi drops with saved recipes and an automatic offline header indicator, switch light or dark theme from your profile menu, and manage team roles.",
-      icon: <Smartphone className="w-9 h-9" />
-    }
-  ];
-
-  const nextStep = () => {
-    if (currentStep < steps.length - 1) {
-      setCurrentStep(currentStep + 1);
-    } else {
-      onComplete();
-    }
-  };
-
-  const prevStep = () => {
-    if (currentStep > 0) {
-      setCurrentStep(currentStep - 1);
-    }
-  };
+const TourHost = () => {
+  const { user, loading, isAdmin, userProfile, can } = useAuth();
+  const { replayToken } = useContext(TourContext);
+  const enabled = Boolean(
+    user && !loading && (userProfile?.role === "admin" || userProfile?.status === "approved")
+  );
+  const canCreateRecipes = isAdmin || can("editRecipes");
 
   return (
-    <div className="onboarding-overlay">
-      <motion.div 
-        initial={{ opacity: 0, scale: 0.9, y: 20 }}
-        animate={{ opacity: 1, scale: 1, y: 0 }}
-        className="onboarding-card"
-      >
-        <div className="onboarding-illustration">
-          <AnimatePresence mode="wait">
-            <motion.div
-              key={currentStep}
-              initial={{ opacity: 0, scale: 0.5, rotate: -10 }}
-              animate={{ opacity: 1, scale: 1, rotate: 0 }}
-              exit={{ opacity: 0, scale: 0.5, rotate: 10 }}
-              className="onboarding-icon-wrapper"
-            >
-              {steps[currentStep].icon}
-            </motion.div>
-          </AnimatePresence>
+    <ShowAndTellTour
+      enabled={enabled}
+      canCreateRecipes={canCreateRecipes}
+      replayToken={replayToken}
+    />
+  );
+};
 
-          <span className="onboarding-step-pill">
-            Step {currentStep + 1} of {steps.length}
-          </span>
-        </div>
+const ReplayTourMenuItem = ({ onAfterClick }: { onAfterClick: () => void }) => {
+  const { triggerReplay } = useContext(TourContext);
+  const navigate = useNavigate();
+  const location = useLocation();
 
-        <div className="onboarding-content">
-          <AnimatePresence mode="wait">
-            <motion.div
-              key={currentStep}
-              initial={{ opacity: 0, x: 20 }}
-              animate={{ opacity: 1, x: 0 }}
-              exit={{ opacity: 0, x: -20 }}
-            >
-              <h2 className="onboarding-title">{steps[currentStep].title}</h2>
-              <p className="onboarding-text">{steps[currentStep].description}</p>
-            </motion.div>
-          </AnimatePresence>
-
-          <div className="onboarding-footer">
-            <div className="onboarding-dots">
-              {steps.map((_, idx) => (
-                <div 
-                  key={idx} 
-                  className={cn("onboarding-dot", idx === currentStep && "active")} 
-                />
-              ))}
-            </div>
-
-            <div className="flex gap-2.5">
-              {currentStep > 0 && (
-                <button type="button" onClick={prevStep} className="onboarding-btn secondary">
-                  Back
-                </button>
-              )}
-              <button type="button" onClick={nextStep} className="onboarding-btn primary">
-                {currentStep === steps.length - 1 ? "Get Started" : "Next"}
-              </button>
-            </div>
-          </div>
-        </div>
-
-        <button 
-          type="button"
-          onClick={onComplete}
-          aria-label="Close onboarding"
-          className="onboarding-close-btn"
-        >
-          <X className="w-5 h-5" />
-        </button>
-      </motion.div>
-    </div>
+  return (
+    <button
+      type="button"
+      className="dropdown-item"
+      onClick={() => {
+        onAfterClick();
+        if (location.pathname !== ROUTES.HOME) {
+          navigate(ROUTES.HOME);
+        }
+        triggerReplay();
+      }}
+    >
+      <span className="dropdown-item-icon" aria-hidden="true">↺</span>
+      <span>Replay tour</span>
+    </button>
   );
 };
 
@@ -339,7 +262,6 @@ const AuthProvider = ({ children }: { children: React.ReactNode }) => {
   const [loading, setLoading] = useState(true);
   const [isAdmin, setIsAdmin] = useState(false);
   const [userProfile, setUserProfile] = useState<UserProfile | null>(null);
-  const [showOnboarding, setShowOnboarding] = useState(false);
 
   const can = (permission: string) => {
     if (!userProfile || !userProfile.role) return false;
@@ -376,11 +298,6 @@ const AuthProvider = ({ children }: { children: React.ReactNode }) => {
   };
 
   useEffect(() => {
-    const hasSeenOnboarding = localStorage.getItem("recipe-vault-onboarding-v2-seen");
-    if (!hasSeenOnboarding) {
-      setShowOnboarding(true);
-    }
-
     if (!isFirebaseConfigured) {
       setLoading(false);
       return;
@@ -449,14 +366,8 @@ const AuthProvider = ({ children }: { children: React.ReactNode }) => {
     };
   }, []);
 
-  const handleOnboardingComplete = () => {
-    setShowOnboarding(false);
-    localStorage.setItem("recipe-vault-onboarding-v2-seen", "true");
-  };
-
   return (
     <AuthContext.Provider value={{ user, loading, isAdmin, userProfile, can }}>
-      {showOnboarding && user && <OnboardingModal onComplete={handleOnboardingComplete} />}
       {children}
     </AuthContext.Provider>
   );
@@ -576,6 +487,7 @@ const ROUTES = {
   ADMIN: "/admin",
   SEARCH: "/search",
   LOGIN: "/login",
+  ABOUT: "/about",
 } as const;
 
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -1021,6 +933,17 @@ const Header = () => {
                     <span>Light Mode</span>
                     {theme === "light" && <Check className="ml-auto w-3.5 h-3.5 text-[#087A5F]" />}
                   </button>
+
+                  <ReplayTourMenuItem onAfterClick={() => setIsDropdownOpen(false)} />
+
+                  <Link
+                    to={ROUTES.ABOUT}
+                    onClick={() => setIsDropdownOpen(false)}
+                    className="dropdown-item"
+                  >
+                    <span className="dropdown-item-icon" aria-hidden="true">ℹ️</span>
+                    <span>{LEGAL_COPY.menuLabel}</span>
+                  </Link>
 
                   <div className="h-[1px] bg-neutral-200 dark:bg-neutral-700 my-1.5 mx-2" />
 
@@ -4271,6 +4194,9 @@ const Login = () => {
             Access to the Recipe Vault is restricted to franchise operators and verified kitchen staff.
           </p>
         </div>
+        <p className="mt-4 text-xs text-[var(--color-text-2)]">
+          {LEGAL_COPY.loginCopyright}
+        </p>
       </div>
     </div>
   );
@@ -5081,6 +5007,9 @@ const MainShell = ({ children }: { children: React.ReactNode }) => {
 };
 
 export default function App() {
+  const [replayToken, setReplayToken] = useState(0);
+  const triggerReplay = () => setReplayToken((prev) => prev + 1);
+
   if (!isFirebaseConfigured) {
     return (
       <div className="min-h-screen flex items-center justify-center p-6 bg-base">
@@ -5108,26 +5037,30 @@ export default function App() {
     <ThemeProvider>
       <div className="min-h-screen relative isolate bg-[var(--color-base)] text-[var(--color-text-1)] selection:bg-[#F5C242]/40 transition-colors duration-300">
         <AuthProvider>
-          <Router>
-            <ScrollToTop />
-            <Header />
-            <MainShell>
-              <Routes>
-                <Route path={ROUTES.LOGIN} element={<Login />} />
-                <Route path={ROUTES.HOME} element={<ProtectedRoute><AuthorizationGuard><RecipeList /></AuthorizationGuard></ProtectedRoute>} />
-                <Route path={ROUTES.VOICE} element={<ProtectedRoute><AuthorizationGuard><VoiceLookupScreen /></AuthorizationGuard></ProtectedRoute>} />
-                <Route path={ROUTES.BRIEFING} element={<ProtectedRoute><AuthorizationGuard><BriefingScreen /></AuthorizationGuard></ProtectedRoute>} />
-                <Route path={ROUTES.BRIEFING_STATION} element={<ProtectedRoute><AuthorizationGuard><BriefingDeckScreen /></AuthorizationGuard></ProtectedRoute>} />
-                <Route path={ROUTES.RECIPE} element={<ProtectedRoute><AuthorizationGuard><RecipeDetail /></AuthorizationGuard></ProtectedRoute>} />
-                <Route path={ROUTES.SEARCH} element={<ProtectedRoute><AuthorizationGuard><AISearch /></AuthorizationGuard></ProtectedRoute>} />
-                <Route path={ROUTES.ADD} element={<ProtectedRoute><AuthorizationGuard><RecipeForm /></AuthorizationGuard></ProtectedRoute>} />
-                <Route path={ROUTES.EDIT} element={<ProtectedRoute><AuthorizationGuard><RecipeForm /></AuthorizationGuard></ProtectedRoute>} />
-                <Route path={ROUTES.ADMIN} element={<ProtectedRoute><AuthorizationGuard><AdminGuard><AdminDashboard /></AdminGuard></AuthorizationGuard></ProtectedRoute>} />
-                <Route path="*" element={<Navigate to={ROUTES.HOME} replace />} />
-              </Routes>
-            </MainShell>
-            <BottomNav />
-          </Router>
+          <TourContext.Provider value={{ replayToken, triggerReplay }}>
+            <Router>
+              <ScrollToTop />
+              <Header />
+              <MainShell>
+                <Routes>
+                  <Route path={ROUTES.LOGIN} element={<Login />} />
+                  <Route path={ROUTES.HOME} element={<ProtectedRoute><AuthorizationGuard><RecipeList /></AuthorizationGuard></ProtectedRoute>} />
+                  <Route path={ROUTES.VOICE} element={<ProtectedRoute><AuthorizationGuard><VoiceLookupScreen /></AuthorizationGuard></ProtectedRoute>} />
+                  <Route path={ROUTES.BRIEFING} element={<ProtectedRoute><AuthorizationGuard><BriefingScreen /></AuthorizationGuard></ProtectedRoute>} />
+                  <Route path={ROUTES.BRIEFING_STATION} element={<ProtectedRoute><AuthorizationGuard><BriefingDeckScreen /></AuthorizationGuard></ProtectedRoute>} />
+                  <Route path={ROUTES.RECIPE} element={<ProtectedRoute><AuthorizationGuard><RecipeDetail /></AuthorizationGuard></ProtectedRoute>} />
+                  <Route path={ROUTES.SEARCH} element={<ProtectedRoute><AuthorizationGuard><AISearch /></AuthorizationGuard></ProtectedRoute>} />
+                  <Route path={ROUTES.ADD} element={<ProtectedRoute><AuthorizationGuard><RecipeForm /></AuthorizationGuard></ProtectedRoute>} />
+                  <Route path={ROUTES.EDIT} element={<ProtectedRoute><AuthorizationGuard><RecipeForm /></AuthorizationGuard></ProtectedRoute>} />
+                  <Route path={ROUTES.ADMIN} element={<ProtectedRoute><AuthorizationGuard><AdminGuard><AdminDashboard /></AdminGuard></AuthorizationGuard></ProtectedRoute>} />
+                  <Route path={ROUTES.ABOUT} element={<ProtectedRoute><AboutLegalScreen /></ProtectedRoute>} />
+                  <Route path="*" element={<Navigate to={ROUTES.HOME} replace />} />
+                </Routes>
+              </MainShell>
+              <BottomNav />
+              <TourHost />
+            </Router>
+          </TourContext.Provider>
         </AuthProvider>
       </div>
     </ThemeProvider>
