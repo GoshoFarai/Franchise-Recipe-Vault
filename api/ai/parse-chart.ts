@@ -22,6 +22,7 @@ const ALLOWED_STATIONS = new Set([
   "Sauté",
   "Fryer",
   "Prep",
+  "Salad",
   "Pizza",
   "Bar",
   "Cold Line",
@@ -222,7 +223,7 @@ RULES:
 - Mark shared sauces, pestos, garlic butter, lemon butter, creamy spinach, granvita, ragu, and dressings as "type": "batch_recipe".
 - Auto-assign accurate lowercase allergens using ONLY: gluten, dairy, nuts, soy, shellfish, eggs, fish.
 - Put variant notes (e.g. vegetarian substitute notes) inside "description", NOT as separate recipes.
-- Assign concise useful tags (e.g., Pizza, Pasta, Grill, Bar, Drink, Coffee, Dessert, Main Course, Starter, Vegetarian, Seafood, Spicy, Oven Baked).
+- Assign concise useful tags (e.g., Salad, Pizza, Pasta, Grill, Bar, Drink, Coffee, Dessert, Main Course, Starter, Vegetarian, Seafood, Spicy, Oven Baked).
 - Ensure "quantity" is always a positive number (use 0.5 for half, 1 for unmeasured "as needed" items).
     `.trim();
 

@@ -34,7 +34,7 @@ interface ChartBatchImporterProps {
   onImportComplete?: (count: number) => void;
 }
 
-const STATIONS = ["Sauté", "Pizza", "Grill", "Fryer", "Prep", "Bar", "Cold Line"] as const;
+const STATIONS = ["Sauté", "Pizza", "Grill", "Fryer", "Prep", "Salad", "Bar", "Cold Line"] as const;
 
 async function compressChartImageForAi(file: File): Promise<{ base64: string; mimeType: string; previewUrl: string }> {
   const dataUrl = await new Promise<string>((resolve, reject) => {
@@ -286,38 +286,63 @@ export const ChartBatchImporter: React.FC<ChartBatchImporterProps> = ({
     setImportProgress({ done: 0, total: selectedDrafts.length });
 
     let savedCount = 0;
+    let currentRecipeName = "";
     try {
       for (const draft of selectedDrafts) {
-        const cleanIngredients = draft.ingredients.map((ing) => {
-          const base: Record<string, unknown> = {
-            id: ing.id,
-            name: ing.name.trim(),
-            quantity: Number.isFinite(ing.quantity) && ing.quantity > 0 ? ing.quantity : 1,
-            unit: ing.unit.trim() || "unit",
-            type: ing.type,
-          };
-          if (ing.type === "batch_recipe" && typeof ing.batchFraction === "number" && Number.isFinite(ing.batchFraction)) {
-            base.batchFraction = ing.batchFraction;
-          }
-          return base;
-        });
+        const cleanName = draft.name.trim().slice(0, 200);
+        if (!cleanName) continue;
+        currentRecipeName = cleanName;
+
+        const cleanIngredients = draft.ingredients
+          .filter((ing) => typeof ing.name === "string" && ing.name.trim().length > 0)
+          .slice(0, 100)
+          .map((ing, iIdx) => {
+            const base: Record<string, unknown> = {
+              id: ing.id || `ing-${iIdx}`,
+              name: ing.name.trim().slice(0, 120),
+              quantity: Number.isFinite(ing.quantity) && ing.quantity > 0 ? ing.quantity : 1,
+              unit: (ing.unit || "").trim().slice(0, 50) || "unit",
+              type: ing.type === "batch_recipe" ? "batch_recipe" : "raw",
+            };
+            if (ing.type === "batch_recipe" && typeof ing.batchFraction === "number" && Number.isFinite(ing.batchFraction)) {
+              base.batchFraction = ing.batchFraction;
+            }
+            return base;
+          });
+
+        const cleanSteps = draft.steps
+          .map((s) => s.trim())
+          .filter(Boolean)
+          .slice(0, 50);
+
+        const cleanStation = (draft.station_assignment || defaultStation || "Prep").trim().slice(0, 50) || "Prep";
+        const cleanYieldUnit = (draft.base_yield_unit || "").trim().slice(0, 50) || "order";
+        const cleanYieldQty =
+          typeof draft.base_yield_quantity === "number" &&
+          Number.isFinite(draft.base_yield_quantity) &&
+          draft.base_yield_quantity > 0
+            ? draft.base_yield_quantity
+            : 1;
+        const cleanMinTemp = Number(draft.food_safety_metadata?.min_temp);
+        const cleanHoldTime = Number(draft.food_safety_metadata?.hold_time);
+        const cleanHoldMins = Number(draft.food_safety_metadata?.hold_time_minutes);
 
         await addDoc(collection(db, "recipes"), {
-          name: draft.name.trim().slice(0, 200),
-          description: draft.description.trim().slice(0, 2000),
-          base_yield_quantity: draft.base_yield_quantity > 0 ? draft.base_yield_quantity : 1,
-          base_yield_unit: draft.base_yield_unit.trim() || "order",
-          station_assignment: draft.station_assignment,
+          name: cleanName,
+          description: (draft.description || "").trim().slice(0, 2000),
+          base_yield_quantity: cleanYieldQty,
+          base_yield_unit: cleanYieldUnit,
+          station_assignment: cleanStation,
           food_safety_metadata: {
-            min_temp: Number(draft.food_safety_metadata.min_temp) || 165,
-            hold_time: Number(draft.food_safety_metadata.hold_time) || 4,
-            hold_time_minutes: Number(draft.food_safety_metadata.hold_time_minutes) || 0,
+            min_temp: Number.isFinite(cleanMinTemp) ? cleanMinTemp : 165,
+            hold_time: Number.isFinite(cleanHoldTime) ? cleanHoldTime : 4,
+            hold_time_minutes: Number.isFinite(cleanHoldMins) ? cleanHoldMins : 0,
           },
           ingredients: cleanIngredients,
-          steps: draft.steps.map((s) => s.trim()).filter(Boolean).slice(0, 50),
-          tags: draft.tags.map((t) => t.trim()).filter(Boolean).slice(0, 20),
-          allergens: draft.allergens.slice(0, 10),
-          type: draft.type,
+          steps: cleanSteps.length > 0 ? cleanSteps : ["Assemble and serve per chart spec."],
+          tags: draft.tags.map((t) => t.trim().slice(0, 40)).filter(Boolean).slice(0, 20),
+          allergens: draft.allergens.map((a) => a.trim().toLowerCase()).filter(Boolean).slice(0, 10),
+          type: draft.type === "batch" ? "batch" : "menu",
           authorUid: userUid,
           createdAt: serverTimestamp(),
         });
@@ -334,11 +359,13 @@ export const ChartBatchImporter: React.FC<ChartBatchImporterProps> = ({
       );
       onImportComplete?.(savedCount);
     } catch (err) {
+      const code = (err as { code?: string })?.code;
       const msg = err instanceof Error ? err.message : "Batch import failed.";
+      const prefix = currentRecipeName ? `"${currentRecipeName}" — ` : "";
       setImportError(
-        msg.toLowerCase().includes("permission")
-          ? `Saved ${savedCount}/${selectedDrafts.length} before permission error. Check that your Firestore rules are deployed and you are signed in as an authorized chef/admin.`
-          : `Saved ${savedCount}/${selectedDrafts.length}: ${msg}`
+        msg.toLowerCase().includes("permission") || code === "permission-denied"
+          ? `Saved ${savedCount}/${selectedDrafts.length}. Failed on ${prefix}Firestore rejected the write (permission-denied). Confirm your latest firestore.rules are published and you are signed in as an authorized chef/admin.`
+          : `Saved ${savedCount}/${selectedDrafts.length}. Failed on ${prefix}${code ? `[${code}] ` : ""}${msg}`
       );
     } finally {
       setImporting(false);
@@ -485,7 +512,7 @@ export const ChartBatchImporter: React.FC<ChartBatchImporterProps> = ({
                   Scan Chart Photo (AI)
                 </div>
                 <div className="font-mono text-[10px] uppercase tracking-wider text-text-2 mt-0.5">
-                  Future Pizza, Grill & Bar charts
+                  Future Salad, Pizza, Grill & Bar charts
                 </div>
               </div>
             </button>
