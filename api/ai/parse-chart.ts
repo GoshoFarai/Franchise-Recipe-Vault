@@ -124,8 +124,8 @@ function normalizeParsedRecipe(raw: any, index: number, defaultStation: string) 
     station_assignment: stationCandidate,
     food_safety_metadata: {
       min_temp: 165,
-      hold_time: 4,
-      hold_time_minutes: 0,
+      hold_time: 0,
+      hold_time_minutes: 15,
     },
     ingredients,
     steps: steps.length > 0 ? steps : ["Assemble and cook per chart spec."],

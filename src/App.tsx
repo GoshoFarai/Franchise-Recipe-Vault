@@ -565,6 +565,13 @@ interface FoodSafety {
   hold_time_minutes: number;
 }
 
+const formatHoldTime = (hours: number, minutes: number) => {
+  if (hours === 0 && minutes === 15) return "15-17m";
+  if (hours === 0) return `${minutes}m`;
+  if (minutes === 0) return `${hours}h`;
+  return `${hours}h ${minutes}m`;
+};
+
 interface Recipe {
   id: string;
   name: string;
@@ -892,7 +899,7 @@ function answerSpecOffline(question: string, recipes: Recipe[]): { text: string;
   const blocks = top.map((r) => {
     const holdHours = r.food_safety_metadata?.hold_time ?? 0;
     const holdMins = r.food_safety_metadata?.hold_time_minutes ?? 0;
-    const holdStr = holdHours > 0 ? (holdMins > 0 ? `${holdHours}h ${holdMins}m` : `${holdHours}h`) : `${holdMins}m`;
+    const holdStr = formatHoldTime(holdHours, holdMins);
     const allergensStr = r.allergens && r.allergens.length > 0 ? r.allergens.join(", ") : "None listed";
     const lines = [`**${r.name}** (${r.station_assignment})`];
 
@@ -1166,12 +1173,6 @@ const Header = () => {
 const RecipeCard = ({ recipe }: { recipe: Recipe }) => {
   const [showPreview, setShowPreview] = useState(false);
   const [isDismissed, setIsDismissed] = useState(false);
-
-  const formatHoldTime = (hours: number, minutes: number) => {
-    if (hours === 0) return `${minutes}m`;
-    if (minutes === 0) return `${hours}h`;
-    return `${hours}h ${minutes}m`;
-  };
 
   const isBatch = recipe.type === 'batch';
 
@@ -1503,7 +1504,7 @@ const QuickAISearch = ({ recipes = [], externalSearch = null, cardRef }: QuickAI
 
     try {
       const contextStr = sourceRecipes.map((r) =>
-        `Recipe: ${r.name}\nOrigin/Notes: ${r.description || "N/A"}\nStation: ${r.station_assignment}\nTags: ${r.tags?.join(", ") || "None"}\nAllergens: ${r.allergens?.join(", ") || "None"}\nBase Yield: ${r.base_yield_quantity} ${r.base_yield_unit}\nIngredients:\n${r.ingredients.map((i) => `- ${i.name}: ${i.quantity} ${i.unit}`).join("\n")}\nSteps:\n${r.steps.map((s, idx) => `${idx + 1}. ${s}`).join("\n")}\nFood Safety: Min Temp ${r.food_safety_metadata.min_temp}°F, Hold Time ${r.food_safety_metadata.hold_time}h ${r.food_safety_metadata.hold_time_minutes}m`
+        `Recipe: ${r.name}\nOrigin/Notes: ${r.description || "N/A"}\nStation: ${r.station_assignment}\nTags: ${r.tags?.join(", ") || "None"}\nAllergens: ${r.allergens?.join(", ") || "None"}\nBase Yield: ${r.base_yield_quantity} ${r.base_yield_unit}\nIngredients:\n${r.ingredients.map((i) => `- ${i.name}: ${i.quantity} ${i.unit}`).join("\n")}\nSteps:\n${r.steps.map((s, idx) => `${idx + 1}. ${s}`).join("\n")}\nFood Safety: Min Temp ${r.food_safety_metadata.min_temp}°F, Hold Time ${formatHoldTime(r.food_safety_metadata.hold_time, r.food_safety_metadata.hold_time_minutes)}`
       ).join("\n\n---\n\n");
 
       const res = await fetch("/api/ai/ask", {
@@ -2081,7 +2082,7 @@ const QuickReferenceDeck = ({ recipes, onClose, stationName }: { recipes: Recipe
                   <div className="bg-base p-3 rounded-[6px] border-[1.5px] border-border">
                     <p className="text-[9px] font-mono text-text-2 uppercase mb-1">Hold Time</p>
                     <p className="text-xl font-bold font-mono text-text-1">
-                      {currentRecipe.food_safety_metadata.hold_time}h {currentRecipe.food_safety_metadata.hold_time_minutes}m
+                      {formatHoldTime(currentRecipe.food_safety_metadata.hold_time, currentRecipe.food_safety_metadata.hold_time_minutes)}
                     </p>
                   </div>
                 </div>
@@ -2318,7 +2319,7 @@ const RecipeList = () => {
               base_yield_quantity: 1,
               base_yield_unit: "order",
               station_assignment: "Fryer",
-              food_safety_metadata: { min_temp: 140, hold_time: 4, hold_time_minutes: 0 },
+              food_safety_metadata: { min_temp: 140, hold_time: 0, hold_time_minutes: 15 },
               ingredients: [
                 { id: "i4", name: "Russet Fries", quantity: 200, unit: "g" },
                 { id: "i5", name: "Truffle Oil", quantity: 5, unit: "ml" },
@@ -2599,7 +2600,7 @@ const RecipeForm = () => {
     base_yield_quantity: 1,
     base_yield_unit: "order",
     station_assignment: preselectedStation || "Grill",
-    food_safety_metadata: { min_temp: 165, hold_time: 4, hold_time_minutes: 0 },
+    food_safety_metadata: { min_temp: 165, hold_time: 0, hold_time_minutes: 15 },
     ingredients: [],
     steps: [""],
     tags: [],
@@ -3558,12 +3559,6 @@ const RecipeDetail = () => {
     };
   }, [id]);
 
-  const formatHoldTime = (hours: number, minutes: number) => {
-    if (hours === 0) return `${minutes}m`;
-    if (minutes === 0) return `${hours}h`;
-    return `${hours}h ${minutes}m`;
-  };
-
   const handleBack = () => {
     const historyIdx = (window.history.state as { idx?: number } | null)?.idx ?? 0;
     if (historyIdx > 0) {
@@ -4125,7 +4120,7 @@ const AISearch = () => {
 
     try {
       const contextStr = recipes.map((r) =>
-        `Recipe: ${r.name}\nOrigin/Notes: ${r.description || "N/A"}\nStation: ${r.station_assignment}\nTags: ${r.tags?.join(", ") || "None"}\nAllergens: ${r.allergens?.join(", ") || "None"}\nBase Yield: ${r.base_yield_quantity} ${r.base_yield_unit}\nIngredients:\n${r.ingredients.map((i) => `- ${i.name}: ${i.quantity} ${i.unit}`).join("\n")}\nSteps:\n${r.steps.map((s, idx) => `${idx + 1}. ${s}`).join("\n")}\nFood Safety: Min Temp ${r.food_safety_metadata.min_temp}°F, Hold Time ${r.food_safety_metadata.hold_time}h ${r.food_safety_metadata.hold_time_minutes}m`
+        `Recipe: ${r.name}\nOrigin/Notes: ${r.description || "N/A"}\nStation: ${r.station_assignment}\nTags: ${r.tags?.join(", ") || "None"}\nAllergens: ${r.allergens?.join(", ") || "None"}\nBase Yield: ${r.base_yield_quantity} ${r.base_yield_unit}\nIngredients:\n${r.ingredients.map((i) => `- ${i.name}: ${i.quantity} ${i.unit}`).join("\n")}\nSteps:\n${r.steps.map((s, idx) => `${idx + 1}. ${s}`).join("\n")}\nFood Safety: Min Temp ${r.food_safety_metadata.min_temp}°F, Hold Time ${formatHoldTime(r.food_safety_metadata.hold_time, r.food_safety_metadata.hold_time_minutes)}`
       ).join("\n\n---\n\n");
 
       const res = await fetch("/api/ai/ask", {
@@ -4478,7 +4473,7 @@ const VoiceLookupScreen = () => {
 
     try {
       const contextStr = sourceRecipes.map((r) =>
-        `Recipe: ${r.name}\nOrigin/Notes: ${r.description || "N/A"}\nStation: ${r.station_assignment}\nTags: ${r.tags?.join(", ") || "None"}\nAllergens: ${r.allergens?.join(", ") || "None"}\nBase Yield: ${r.base_yield_quantity} ${r.base_yield_unit}\nIngredients:\n${r.ingredients.map((i) => `- ${i.name}: ${i.quantity} ${i.unit}`).join("\n")}\nSteps:\n${r.steps.map((s, idx) => `${idx + 1}. ${s}`).join("\n")}\nFood Safety: Min Temp ${r.food_safety_metadata.min_temp}°F, Hold Time ${r.food_safety_metadata.hold_time}h ${r.food_safety_metadata.hold_time_minutes}m`
+        `Recipe: ${r.name}\nOrigin/Notes: ${r.description || "N/A"}\nStation: ${r.station_assignment}\nTags: ${r.tags?.join(", ") || "None"}\nAllergens: ${r.allergens?.join(", ") || "None"}\nBase Yield: ${r.base_yield_quantity} ${r.base_yield_unit}\nIngredients:\n${r.ingredients.map((i) => `- ${i.name}: ${i.quantity} ${i.unit}`).join("\n")}\nSteps:\n${r.steps.map((s, idx) => `${idx + 1}. ${s}`).join("\n")}\nFood Safety: Min Temp ${r.food_safety_metadata.min_temp}°F, Hold Time ${formatHoldTime(r.food_safety_metadata.hold_time, r.food_safety_metadata.hold_time_minutes)}`
       ).join("\n\n---\n\n");
 
       const res = await fetch("/api/ai/ask", {

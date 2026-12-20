@@ -36,8 +36,8 @@ export const CUP_MEASURE_LEGEND = [
 
 export const DEFAULT_FOOD_SAFETY = {
   min_temp: 165,
-  hold_time: 4,
-  hold_time_minutes: 0,
+  hold_time: 0,
+  hold_time_minutes: 15,
 };
 
 export interface ExistingBatchRecipeLike {
