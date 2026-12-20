@@ -1,7 +1,8 @@
 import React, { useState, useEffect } from 'react';
 import { collection, onSnapshot, doc, updateDoc } from 'firebase/firestore';
 import { auth, db } from '../firebase';
-import { Loader2, CheckCircle, XCircle, ShieldCheck, Edit3, Eye, Trash2 } from 'lucide-react';
+import { TERMS_VERSION } from '../constants/legal';
+import { Loader2, CheckCircle, XCircle, ShieldCheck, Edit3, Eye, Trash2, FileCheck2, Clock } from 'lucide-react';
 
 interface User {
   uid: string;
@@ -55,6 +56,8 @@ export const AdminDashboard = () => {
   const [savedUid, setSavedUid] = useState<string | null>(null);
   const [confirmRemoveUid, setConfirmRemoveUid] = useState<string | null>(null);
   const [removedNotice, setRemovedNotice] = useState<string | null>(null);
+  const [termsByUid, setTermsByUid] = useState<Record<string, Date | null>>({});
+  const [termsUnavailable, setTermsUnavailable] = useState(false);
 
   useEffect(() => {
     let cancelled = false;
@@ -82,6 +85,41 @@ export const AdminDashboard = () => {
             : 'Unable to load users right now. Please try again.'
         );
         setLoading(false);
+      });
+    }, 0);
+
+    return () => {
+      cancelled = true;
+      window.clearTimeout(timerId);
+      if (unsubscribe) unsubscribe();
+    };
+  }, []);
+
+  useEffect(() => {
+    let cancelled = false;
+    let unsubscribe: (() => void) | null = null;
+    const termsRef = collection(db, 'user_terms_acceptance');
+
+    const timerId = window.setTimeout(() => {
+      if (cancelled) return;
+      unsubscribe = onSnapshot(termsRef, (snapshot) => {
+        if (cancelled) return;
+        const map: Record<string, Date | null> = {};
+        snapshot.docs.forEach((d) => {
+          const data = d.data() as { user_id?: string; terms_version?: number; accepted_at?: { toDate?: () => Date } };
+          if (data.terms_version === TERMS_VERSION && typeof data.user_id === 'string') {
+            map[data.user_id] = data.accepted_at?.toDate ? data.accepted_at.toDate() : null;
+          }
+        });
+        setTermsByUid(map);
+        setTermsUnavailable(false);
+      }, (error) => {
+        if (cancelled) return;
+        console.warn('[AdminDashboard] Failed to load terms acceptance:', error);
+        const code = (error as { code?: string })?.code;
+        if (code === 'permission-denied') {
+          setTermsUnavailable(true);
+        }
       });
     }, 0);
 
@@ -220,6 +258,40 @@ export const AdminDashboard = () => {
         }}>
           Grant Chef, Manager, or Admin roles to let team members add and edit recipes, or keep them on Staff for view-only access.
         </p>
+        {(() => {
+          const approvedUsers = users.filter((u) => u.status === 'approved');
+          const acceptedCount = approvedUsers.filter((u) => Object.prototype.hasOwnProperty.call(termsByUid, u.uid)).length;
+          return (
+            <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px', marginTop: '10px' }}>
+              <div style={{
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: '6px',
+                padding: '4px 10px',
+                borderRadius: '4px',
+                background: termsUnavailable ? 'rgba(163, 95, 0, 0.10)' : 'var(--elevated)',
+                border: `1px solid ${termsUnavailable ? 'rgba(163, 95, 0, 0.35)' : 'var(--border)'}`,
+                color: termsUnavailable ? 'var(--warning)' : 'var(--text-1)',
+                fontFamily: 'var(--mono)',
+                fontSize: '11px',
+                fontWeight: '600',
+                letterSpacing: '0.06em',
+              }}>
+                {termsUnavailable ? (
+                  <>
+                    <Clock style={{ width: 12, height: 12 }} />
+                    <span>PUBLISH FIRESTORE.RULES TO VIEW TERMS v{TERMS_VERSION} STATUS</span>
+                  </>
+                ) : (
+                  <>
+                    <FileCheck2 style={{ width: 12, height: 12, color: 'var(--teal)' }} />
+                    <span>TERMS v{TERMS_VERSION} ACCEPTED: {acceptedCount} / {approvedUsers.length} APPROVED</span>
+                  </>
+                )}
+              </div>
+            </div>
+          );
+        })()}
       </div>
 
       {/* Tabs */}
@@ -474,6 +546,38 @@ export const AdminDashboard = () => {
                       <span>{hasRecipeWriteAccess ? 'CAN ADD & EDIT RECIPES' : 'VIEW & AI ONLY'}</span>
                     </div>
                   )}
+
+                  {isApproved && !termsUnavailable && (() => {
+                    const hasAccepted = Object.prototype.hasOwnProperty.call(termsByUid, user.uid);
+                    const acceptedDate = termsByUid[user.uid];
+                    const dateLabel = acceptedDate
+                      ? ` · ${acceptedDate.toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}`
+                      : '';
+                    return (
+                      <div style={{
+                        display: 'inline-flex',
+                        alignItems: 'center',
+                        gap: '5px',
+                        padding: '3px 8px',
+                        borderRadius: '4px',
+                        background: hasAccepted ? 'var(--teal-bg)' : 'rgba(163, 95, 0, 0.10)',
+                        border: `1px solid ${hasAccepted ? 'var(--teal-border)' : 'rgba(163, 95, 0, 0.35)'}`,
+                        color: hasAccepted ? 'var(--teal)' : 'var(--warning)',
+                        fontFamily: 'var(--mono)',
+                        fontSize: '10px',
+                        fontWeight: '600',
+                        letterSpacing: '0.06em',
+                      }}>
+                        {hasAccepted
+                          ? <FileCheck2 style={{ width: 11, height: 11 }} />
+                          : <Clock style={{ width: 11, height: 11 }} />
+                        }
+                        <span>
+                          {hasAccepted ? `TERMS v${TERMS_VERSION} ACCEPTED${dateLabel}` : `TERMS v${TERMS_VERSION} PENDING`}
+                        </span>
+                      </div>
+                    );
+                  })()}
 
                   {savedUid === user.uid && (
                     <span style={{

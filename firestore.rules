@@ -163,8 +163,8 @@ service cloud.firestore {
     }
 
     match /user_terms_acceptance/{acceptanceId} {
-      allow get: if isAuthenticated() && (resource == null || resource.data.user_id == request.auth.uid);
-      allow list: if isAuthenticated() && resource.data.user_id == request.auth.uid;
+      allow get: if isAuthenticated() && (resource == null || resource.data.user_id == request.auth.uid || isAdmin());
+      allow list: if isAuthenticated() && (resource.data.user_id == request.auth.uid || isAdmin());
       allow create: if isAuthenticated() &&
                       request.resource.data.keys().hasAll(['user_id', 'terms_version', 'accepted_at']) &&
                       request.resource.data.keys().hasOnly(['user_id', 'terms_version', 'accepted_at']) &&

@@ -1,6 +1,6 @@
 import { initializeApp } from 'firebase/app';
 import { getAuth } from 'firebase/auth';
-import { getFirestore } from 'firebase/firestore';
+import { initializeFirestore } from 'firebase/firestore';
 
 enum OperationType {
   CREATE = 'create',
@@ -83,7 +83,12 @@ try {
   if (firebaseConfig.apiKey && firebaseConfig.projectId) {
     app = initializeApp(firebaseConfig);
     auth = getAuth(app);
-    db = getFirestore(app, firebaseConfig.firestoreDatabaseId);
+    const dbId = firebaseConfig.firestoreDatabaseId?.trim() || undefined;
+    db = initializeFirestore(
+      app,
+      { experimentalAutoDetectLongPolling: true },
+      dbId
+    );
     isFirebaseConfigured = true;
   } else {
     console.warn("[Firebase] Skipping initialization: Missing API Key or Project ID.");

@@ -186,6 +186,8 @@ export const ChartBatchImporter: React.FC<ChartBatchImporterProps> = ({
     setImportError(null);
     setImportSuccess(null);
     setScanning(true);
+    const controller = new AbortController();
+    const timeoutId = window.setTimeout(() => controller.abort(), 45000);
     try {
       const { base64, mimeType, previewUrl } = await compressChartImageForAi(file);
       setScanPreview(previewUrl);
@@ -198,11 +200,28 @@ export const ChartBatchImporter: React.FC<ChartBatchImporterProps> = ({
           mimeType,
           defaultStation,
         }),
+        signal: controller.signal,
       });
 
-      const payload = await res.json().catch(() => ({}));
+      const contentType = res.headers.get("content-type") || "";
+      const rawText = await res.text();
+      if (!contentType.includes("application/json")) {
+        throw new Error(
+          rawText.trim().startsWith("<!") || rawText.trim().startsWith("<html")
+            ? "Chart scanner API route returned a web page instead of JSON (check Vercel /api/ rewrite and deployment)."
+            : `Chart scanner returned unexpected status ${res.status}. Please try again.`
+        );
+      }
+
+      let payload: { error?: string; recipes?: ImportRecipeDraft[] } = {};
+      try {
+        payload = JSON.parse(rawText);
+      } catch {
+        throw new Error("Chart scanner returned invalid JSON. Please retry.");
+      }
+
       if (!res.ok) {
-        throw new Error(payload?.error || "Failed to read wall chart photo.");
+        throw new Error(payload?.error || `Failed to read wall chart photo (HTTP ${res.status}).`);
       }
 
       const parsed: ImportRecipeDraft[] = Array.isArray(payload?.recipes) ? payload.recipes : [];
@@ -214,8 +233,13 @@ export const ChartBatchImporter: React.FC<ChartBatchImporterProps> = ({
       setDrafts(hydrated);
       setExpandedId(hydrated[0]?.draftId || null);
     } catch (err) {
-      setScanError(err instanceof Error ? err.message : "Could not scan chart photo.");
+      if (err instanceof DOMException && err.name === "AbortError") {
+        setScanError("Scanning timed out after 45s. Try a smaller or cropped photo and retry.");
+      } else {
+        setScanError(err instanceof Error ? err.message : "Could not scan chart photo.");
+      }
     } finally {
+      window.clearTimeout(timeoutId);
       setScanning(false);
       if (fileInputRef.current) fileInputRef.current.value = "";
     }

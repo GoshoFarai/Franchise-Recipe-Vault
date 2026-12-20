@@ -141,6 +141,8 @@ export default async function handler(req: Request, res: Response) {
     return;
   }
 
+  res.setHeader("Content-Type", "application/json; charset=utf-8");
+
   if (req.method !== "POST") {
     res.status(405).json({ error: "Method not allowed. Use POST." });
     return;
@@ -275,6 +277,12 @@ RULES:
     if (msg.includes("API key not valid") || msg.includes("API_KEY_INVALID")) {
       res.status(500).json({
         error: "The server GEMINI_API_KEY is invalid. Please update GEMINI_API_KEY in the AI Studio Secrets panel.",
+      });
+      return;
+    }
+    if (error?.status === 429 || msg.includes("RESOURCE_EXHAUSTED") || msg.includes("quota")) {
+      res.status(429).json({
+        error: "AI quota limit reached right now. Please wait a moment and try scanning again.",
       });
       return;
     }

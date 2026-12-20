@@ -41,7 +41,8 @@ import {
   Timer,
   Play,
   Pause,
-  RotateCcw
+  RotateCcw,
+  ClipboardList
 } from "lucide-react";
 import { motion, AnimatePresence } from "motion/react";
 import { clsx, type ClassValue } from "clsx";
@@ -82,6 +83,7 @@ import { ChartBatchImporter } from "./components/ChartBatchImporter";
 import { ShowAndTellTour } from "./components/ShowAndTellTour";
 import { AboutLegalScreen } from "./components/AboutLegalScreen";
 import { TermsAcceptanceBanner } from "./components/TermsAcceptanceBanner";
+import { PrepListModal } from "./components/PrepListModal";
 import { LEGAL_COPY } from "./constants/legal";
 import { CUP_MEASURE_LEGEND, hasCupMeasureUnits } from "./data/pastaChartImport";
 
@@ -2121,6 +2123,7 @@ const RecipeList = () => {
     const saved = localStorage.getItem('rv-station-collapse');
     return saved ? JSON.parse(saved) : {};
   });
+  const [showPrepList, setShowPrepList] = useState(false);
   const { user, userProfile, isAdmin, can } = useAuth();
   const canEditRecipes = isAdmin || can("editRecipes");
 
@@ -2293,14 +2296,25 @@ const RecipeList = () => {
 
       {/* Recipes Section */}
       <section aria-label="Recipes" className="kitchen-recipes-section">
-        <div className="recipes-section-header">
+        <div className="recipes-section-header flex-wrap gap-2">
           <h2 className="recipes-section-title">RECIPES</h2>
-          {canEditRecipes && (
-            <Link to="/add" className="btn-new-recipe">
-              <Plus className="w-5 h-5 btn-new-recipe-icon" strokeWidth={2.5} aria-hidden="true" />
-              <span>New recipe</span>
-            </Link>
-          )}
+          <div className="flex items-center gap-2 shrink-0">
+            <button
+              type="button"
+              onClick={() => setShowPrepList(true)}
+              className="min-h-[44px] px-3.5 rounded-[6px] border-[1.5px] border-[var(--color-text-1)] bg-[var(--color-surface)] text-[var(--color-text-1)] font-display text-sm md:text-base font-extrabold uppercase tracking-[0.06em] inline-flex items-center gap-1.5 hover:bg-[var(--color-elevated)] cursor-pointer whitespace-nowrap"
+              aria-label="Open batch prep list"
+            >
+              <ClipboardList className="w-4 h-4 shrink-0" aria-hidden="true" />
+              <span>Prep list</span>
+            </button>
+            {canEditRecipes && (
+              <Link to="/add" className="btn-new-recipe">
+                <Plus className="w-5 h-5 btn-new-recipe-icon" strokeWidth={2.5} aria-hidden="true" />
+                <span>New recipe</span>
+              </Link>
+            )}
+          </div>
         </div>
 
         {/* Category Filters */}
@@ -2450,6 +2464,13 @@ const RecipeList = () => {
           )}
         </div>
       </section>
+
+      <PrepListModal
+        isOpen={showPrepList}
+        onClose={() => setShowPrepList(false)}
+        recipes={recipes}
+        stationColors={STATION_COLORS}
+      />
     </div>
   );
 };
