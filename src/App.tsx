@@ -3693,6 +3693,7 @@ const RecipeDetail = () => {
   const [loading, setLoading] = useState(true);
   const [checkedSteps, setCheckedSteps] = useState<Set<number>>(new Set());
   const [timers, setTimers] = useState<LineTimer[]>([]);
+  const [showTimers, setShowTimers] = useState(false);
   const [customTimerMins, setCustomTimerMins] = useState("5");
   const trackedOpenIdRef = useRef<string | null>(null);
   const { user, isAdmin, can } = useAuth();
@@ -3849,295 +3850,271 @@ const RecipeDetail = () => {
   const canEditRecipe = isAdmin || can("editRecipes");
   const canDeleteRecipe = isAdmin || can("deleteRecipes") || recipe.authorUid === user?.uid;
   const isBatch = recipe.type === 'batch';
-  const stationColor = STATION_COLORS[recipe.station_assignment.toUpperCase()] || STATION_COLORS.OTHER;
+  const stationKey = (recipe.station_assignment || "OTHER").trim().toUpperCase();
+  const stationColor = STATION_COLORS[stationKey] || STATION_COLORS.OTHER;
+  const stationTextColor = STATION_TEXT_COLORS[stationKey] || STATION_TEXT_COLORS.OTHER;
+  const holdTotalSecs =
+    (recipe.food_safety_metadata.hold_time || 0) * 3600 +
+    (recipe.food_safety_metadata.hold_time_minutes || 0) * 60;
+  const holdDisplay = formatHoldTime(
+    recipe.food_safety_metadata.hold_time,
+    recipe.food_safety_metadata.hold_time_minutes
+  );
+  const allergens = (recipe.allergens || []).filter((a) => a.trim());
+  const formatQty = (value: number) => {
+    if (!Number.isFinite(value)) return "0";
+    const rounded = Math.round(value * 100) / 100;
+    return Number.isInteger(rounded) ? String(rounded) : rounded.toFixed(1);
+  };
+  const targetYieldText = isBatch
+    ? `${formatQty((recipe.batchYield || 0) * yieldMultiplier)} ${recipe.batchYieldUnit || ""}`.trim()
+    : `${formatQty(recipe.base_yield_quantity * yieldMultiplier)} ${recipe.base_yield_unit}`.trim();
 
   return (
-    <div className="max-w-4xl mx-auto px-4 py-8 w-full box-sizing-border-box">
-      <button
-        type="button"
-        onClick={handleBack}
-        className="back-nav inline-flex items-center gap-2 min-h-[44px] text-text-2 hover:text-text-1 mb-6 transition-colors cursor-pointer"
-      >
-        <ArrowLeft className="w-4 h-4" />
-        Back
-      </button>
-
-      <div 
-        className={cn("bg-surface border-[1.5px] rounded-[8px] overflow-hidden w-full box-sizing-border-box", isBatch && "shadow-amber/5")}
-        style={{ borderColor: isBatch ? 'var(--color-amber)' : 'var(--color-text-1)' }}
-      >
-        <div 
-          className={cn("detail-header", isBatch && "bg-amber/5")}
-          style={{ borderLeft: `8px solid ${isBatch ? 'var(--color-amber)' : stationColor}` }}
+    <div className="max-w-3xl mx-auto px-4 pt-4 pb-12 w-full space-y-4">
+      {/* Top Bar */}
+      <div className="flex items-center justify-between gap-2">
+        <button
+          type="button"
+          onClick={handleBack}
+          className="inline-flex items-center gap-1.5 min-h-[44px] px-2 -ml-2 rounded-[8px] text-sm font-medium text-[var(--briefing-muted)] hover:text-text-1 transition-colors cursor-pointer"
         >
-          {/* Row 1 */}
-          <div className="detail-header-top">
-            <div className="flex items-center gap-3">
-              <span 
-                className="detail-station-tag"
-                style={{ color: stationColor, borderColor: stationColor, backgroundColor: `${stationColor}15` }}
-              >
-                {recipe.station_assignment} Station
-              </span>
-              {isBatch && (
-                <span className="batch-type-badge">
-                  <span>⚙</span> BATCH
-                </span>
-              )}
-              {recipe.allergens && recipe.allergens.length > 0 && (
-                <div className="flex gap-1.5 ml-2">
-                  {recipe.allergens.map(allergen => (
-                    <div 
-                      key={allergen} 
-                      className={cn("w-2 h-2 rounded-full", ALLERGEN_COLORS[allergen.toLowerCase()] || "bg-gray-400")}
-                      title={allergen}
-                    />
-                  ))}
-                </div>
-              )}
-            </div>
-            <div className="safety-block">
-              <p className="safety-label">Safety Standard</p>
-              <div className="safety-badges">
-                <div className="safety-badge temp">
-                  <Thermometer className="w-3.5 h-3.5" />
-                  <span>{recipe.food_safety_metadata.min_temp}°F</span>
-                </div>
-                <div className="safety-badge time">
-                  <Clock className="w-3.5 h-3.5" />
-                  <span>{formatHoldTime(recipe.food_safety_metadata.hold_time, recipe.food_safety_metadata.hold_time_minutes)}</span>
-                </div>
-              </div>
-            </div>
-          </div>
+          <ArrowLeft className="w-4 h-4 shrink-0" />
+          <span>Back</span>
+        </button>
 
-          {/* Row 2 */}
-          <h2 className="detail-title">{recipe.name}</h2>
-          {recipe.description && (
-            <p className="text-text-2 font-body text-sm italic mb-6 px-5 opacity-80 leading-relaxed">
-              "{recipe.description}"
-            </p>
-          )}
-
-          {/* Row 3 */}
-          <div className="detail-actions">
+        {(canEditRecipe || canDeleteRecipe) && (
+          <div className="flex items-center gap-2 shrink-0">
             {canEditRecipe && (
-              <Link to={`/edit/${recipe.id}`} className="action-btn edit">
-                <Edit3 className="w-3.5 h-3.5" />
-                EDIT RECIPE
+              <Link
+                to={`/edit/${recipe.id}`}
+                className="inline-flex items-center gap-1.5 min-h-[44px] px-3.5 rounded-[8px] bg-surface border border-[var(--briefing-border)] text-sm font-medium text-text-1 hover:bg-elevated transition-colors"
+              >
+                <Edit3 className="w-4 h-4 shrink-0" />
+                <span>Edit</span>
               </Link>
             )}
             {canDeleteRecipe && (
-              <button onClick={handleDelete} className="action-btn delete">
-                <Trash2 className="w-3.5 h-3.5" />
-                DELETE RECIPE
+              <button
+                type="button"
+                onClick={handleDelete}
+                aria-label="Delete recipe"
+                className="inline-flex items-center justify-center min-w-[44px] min-h-[44px] rounded-[8px] bg-surface border border-[var(--briefing-border)] text-red hover:bg-red/10 transition-colors cursor-pointer"
+              >
+                <Trash2 className="w-4 h-4" />
               </button>
             )}
           </div>
+        )}
+      </div>
 
-          {/* Row 4 */}
-          <div className="p-5 border-t border-border bg-elevated/20">
-            <div className="scaler-tabs">
-              <button 
-                onClick={() => {
-                  setScalingMode("portion");
-                  setYieldMultiplier(1);
-                }}
-                className={cn("scaler-tab", scalingMode === "portion" && "active")}
-              >
-                PORTION
-              </button>
-              <button 
-                onClick={() => setScalingMode("batch")}
-                className={cn("scaler-tab", scalingMode === "batch" && "active")}
-              >
-                BATCH
-              </button>
-            </div>
-
-            {scalingMode === "portion" ? (
-              <div className="portion-scaler-body flex items-center justify-between">
-                <div className="portion-left">
-                  <div className="flex items-center gap-2">
-                    <Scale className="w-4 h-4 text-text-2" />
-                    <span className="portion-label">PORTION SCALING</span>
-                  </div>
-                  <span className="portion-yield">Target yield: {isBatch ? `${((recipe.batchYield || 0) * yieldMultiplier).toFixed(1)} ${recipe.batchYieldUnit}` : `${(recipe.base_yield_quantity * yieldMultiplier).toFixed(1)} ${recipe.base_yield_unit}`}</span>
-                </div>
-                <div className="portion-controls">
-                  <button 
-                    onClick={() => setYieldMultiplier(Math.max(0.25, yieldMultiplier - 0.25))}
-                    className="scale-btn"
-                  >-</button>
-                  <div className="scale-val">x{yieldMultiplier.toFixed(2)}</div>
-                  <button 
-                    onClick={() => setYieldMultiplier(yieldMultiplier + 0.25)}
-                    className="scale-btn"
-                  >+</button>
-                </div>
-              </div>
-            ) : (
-              <div className="batch-scaler">
-                <div className="batch-input-row">
-                  <span className="batch-input-label uppercase">Batch Multiplier</span>
-                  <input 
-                    type="number"
-                    min="1"
-                    value={yieldMultiplier}
-                    onChange={(e) => setYieldMultiplier(parseFloat(e.target.value) || 1)}
-                    className="batch-input"
-                  />
-                  <div className="batch-yield-result">
-                    Target yield: <span>{isBatch ? `${((recipe.batchYield || 0) * yieldMultiplier).toFixed(1)} ${recipe.batchYieldUnit}` : `${(recipe.base_yield_quantity * yieldMultiplier).toFixed(1)} ${recipe.base_yield_unit}`}</span>
-                  </div>
-                </div>
-                <div className="batch-presets">
-                  <span className="batch-preset-label uppercase">Quick Presets</span>
-                  {[5, 10, 20, 50, 100].map(val => (
-                    <button 
-                      key={val}
-                      onClick={() => setYieldMultiplier(val)}
-                      className={cn("batch-preset", yieldMultiplier === val && "active")}
-                    >
-                      ×{val}
-                    </button>
-                  ))}
-                </div>
-              </div>
+      {/* Hero Summary Card */}
+      <section
+        className="bg-surface border border-[var(--briefing-border)] rounded-[14px] p-5 space-y-4 overflow-hidden"
+        style={{ borderLeft: `4px solid ${isBatch ? 'var(--color-amber)' : stationColor}` }}
+      >
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex flex-wrap items-center gap-2">
+            <span
+              className="text-[12px] font-mono font-semibold uppercase tracking-[0.06em]"
+              style={{ color: stationTextColor }}
+            >
+              {recipe.station_assignment}
+            </span>
+            {isBatch && (
+              <span className="text-[12px] font-mono font-semibold uppercase tracking-[0.06em] px-2 py-0.5 rounded-full bg-amber/10 text-[var(--briefing-temp-text)]">
+                Batch
+              </span>
             )}
           </div>
+          <button
+            type="button"
+            onClick={() => setShowTimers((prev) => !prev)}
+            aria-expanded={showTimers}
+            className={cn(
+              "inline-flex items-center gap-1.5 min-h-[40px] px-3 rounded-full border text-[13px] font-medium transition-colors cursor-pointer",
+              showTimers || timers.length > 0
+                ? "bg-[var(--briefing-vault-bg)] text-[var(--briefing-vault-text)] border-transparent"
+                : "bg-[var(--briefing-row-bg)] text-text-1 border-[var(--briefing-border)] hover:bg-elevated"
+            )}
+          >
+            <Timer className="w-4 h-4 shrink-0" />
+            <span>{timers.length > 0 ? `Timers (${timers.length})` : "Timers"}</span>
+          </button>
         </div>
 
-        {isBatch && (
-          <>
-            <div className="batch-yield-block">
-              <span className="batch-yield-block-label uppercase">Batch Yield</span>
-              <span className="batch-yield-block-value">{recipe.batchYield?.toLocaleString()} {recipe.batchYieldUnit}</span>
-            </div>
-            <div className="storage-display">
-              <span className="text-lg">
+        <div className="space-y-2">
+          <h1 className="font-display text-3xl sm:text-4xl font-extrabold uppercase tracking-[0.01em] text-text-1 leading-[1.08]">
+            {recipe.name}
+          </h1>
+          {recipe.description && (
+            <p className="text-[15px] text-[var(--briefing-muted)] leading-relaxed">
+              {recipe.description}
+            </p>
+          )}
+        </div>
+
+        {/* Key Facts Row */}
+        <div className="flex flex-wrap items-center gap-2 pt-1">
+          <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-[8px] bg-[var(--briefing-row-bg)] border border-[var(--briefing-row-border)] text-[13px] font-mono font-semibold text-[var(--briefing-temp-text)]">
+            <Thermometer className="w-4 h-4 shrink-0" aria-hidden="true" />
+            <span>Min {recipe.food_safety_metadata.min_temp}°F</span>
+          </span>
+          <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-[8px] bg-[var(--briefing-row-bg)] border border-[var(--briefing-row-border)] text-[13px] font-mono font-semibold text-text-1">
+            <Clock className="w-4 h-4 shrink-0 text-[var(--briefing-muted)]" aria-hidden="true" />
+            <span>Hold {holdDisplay}</span>
+          </span>
+          {isBatch && recipe.storage && (
+            <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-[8px] bg-[var(--briefing-row-bg)] border border-[var(--briefing-row-border)] text-[13px] font-medium text-text-1 capitalize">
+              <span aria-hidden="true">
                 {recipe.storage === 'fridge' ? '❄️' : recipe.storage === 'ambient' ? '🌡️' : '🧊'}
               </span>
-              <span className="uppercase font-bold tracking-widest">{recipe.storage} Storage</span>
-            </div>
-          </>
-        )}
+              <span>{recipe.storage}</span>
+            </span>
+          )}
+        </div>
 
-        {scalingMode === "batch" && yieldMultiplier > 1 && (
-          <div className="batch-banner">
-            <span className="batch-banner-label uppercase tracking-[0.15em]">Batch Mode Active</span>
-            <span className="batch-banner-value uppercase tracking-widest">×{yieldMultiplier} Service</span>
+        {allergens.length > 0 && (
+          <div className="flex flex-wrap items-center gap-1.5" aria-label="Allergens">
+            {allergens.map((allergen) => (
+              <span
+                key={allergen}
+                className="inline-flex items-center gap-1.5 text-[12px] font-mono font-medium px-2.5 py-1 rounded-full bg-[var(--briefing-chip-bg)] border border-[var(--briefing-chip-border)] text-[var(--briefing-chip-text)]"
+              >
+                <span
+                  aria-hidden="true"
+                  className={cn("w-2 h-2 rounded-full shrink-0", ALLERGEN_COLORS[allergen.toLowerCase()] || "bg-gray-400")}
+                />
+                {formatLabel(allergen)}
+              </span>
+            ))}
           </div>
         )}
 
         {recipe.platingPhotoUrl && (
-          <div className="detail-plating-wrap">
+          <div className="pt-1">
             <img
               src={recipe.platingPhotoUrl}
               alt={`${recipe.name} plating reference`}
-              className="detail-plating-banner"
+              className="w-full max-h-[260px] object-cover rounded-[10px] border border-[var(--briefing-border)]"
             />
-            <p className="mt-2 font-mono text-[10px] font-semibold uppercase tracking-[0.12em] text-text-2">
-              Plating Reference
-            </p>
           </div>
         )}
+      </section>
 
-        {/* Live Line Prep Timers */}
-        <section className="timer-panel" aria-label="Line prep timers">
-          <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
+      {/* Expandable Timers Drawer (auto-shown when timers are running) */}
+      {(showTimers || timers.length > 0) && (
+        <section
+          className="bg-surface border border-[var(--briefing-border)] rounded-[14px] p-5 space-y-4"
+          aria-label="Line prep timers"
+        >
+          <div className="flex items-center justify-between gap-2">
+            <h2 className="text-base font-semibold text-text-1">Timers</h2>
             <div className="flex items-center gap-2">
-              <Timer className="w-4 h-4 text-[var(--kitchen-accent)]" />
-              <h4 className="font-display text-lg font-extrabold uppercase tracking-[0.04em] text-text-1">
-                Line Prep Timers
-              </h4>
+              {timers.length > 0 && (
+                <button
+                  type="button"
+                  onClick={() => setTimers([])}
+                  className="min-h-[40px] px-2 text-xs font-medium text-red hover:underline cursor-pointer"
+                >
+                  Clear all
+                </button>
+              )}
+              {showTimers && (
+                <button
+                  type="button"
+                  onClick={() => setShowTimers(false)}
+                  aria-label="Hide timer presets"
+                  className="min-h-[40px] px-2 text-xs font-medium text-[var(--briefing-muted)] hover:text-text-1 cursor-pointer"
+                >
+                  Hide
+                </button>
+              )}
             </div>
-            {timers.length > 0 && (
-              <button
-                type="button"
-                onClick={() => setTimers([])}
-                className="min-h-[44px] px-2 font-mono text-[11px] font-bold uppercase tracking-wider text-text-2 hover:text-red cursor-pointer"
-              >
-                Clear All
-              </button>
-            )}
           </div>
 
-          <div className="timer-preset-row">
-            {[1, 3, 5, 10].map((mins) => (
-              <button
-                key={mins}
-                type="button"
-                onClick={() => startLineTimer(`${mins}m Timer`, mins * 60)}
-                className="timer-preset-btn"
-              >
-                <Plus className="w-3.5 h-3.5" />
-                <span>{mins}m</span>
-              </button>
-            ))}
-            {((recipe.food_safety_metadata.hold_time || 0) * 3600 + (recipe.food_safety_metadata.hold_time_minutes || 0) * 60) > 0 && (
-              <button
-                type="button"
-                onClick={() => {
-                  const holdSecs =
-                    (recipe.food_safety_metadata.hold_time || 0) * 3600 +
-                    (recipe.food_safety_metadata.hold_time_minutes || 0) * 60;
-                  startLineTimer(
-                    `Hold (${formatHoldTime(recipe.food_safety_metadata.hold_time, recipe.food_safety_metadata.hold_time_minutes)})`,
-                    holdSecs
-                  );
-                }}
-                className="timer-preset-btn"
-              >
-                <Clock className="w-3.5 h-3.5" />
-                <span>Hold {formatHoldTime(recipe.food_safety_metadata.hold_time, recipe.food_safety_metadata.hold_time_minutes)}</span>
-              </button>
-            )}
-            <div className="inline-flex items-center gap-1.5">
-              <input
-                type="number"
-                min="1"
-                max="480"
-                value={customTimerMins}
-                onChange={(e) => setCustomTimerMins(e.target.value)}
-                aria-label="Custom timer minutes"
-                className="w-16 min-h-[44px] bg-surface border-[1.5px] border-text-1 rounded-[6px] px-2 text-center font-mono text-sm font-bold text-text-1 outline-none"
-              />
-              <button
-                type="button"
-                onClick={() => {
-                  const mins = Math.max(1, parseInt(customTimerMins, 10) || 1);
-                  startLineTimer(`${mins}m Custom`, mins * 60);
-                }}
-                className="timer-preset-btn accent"
-              >
-                <Play className="w-3.5 h-3.5" />
-                <span>Start</span>
-              </button>
+          {showTimers && (
+            <div className="space-y-3">
+              <div className="flex flex-wrap gap-2">
+                {[1, 3, 5, 10].map((mins) => (
+                  <button
+                    key={mins}
+                    type="button"
+                    onClick={() => startLineTimer(`${mins}m Timer`, mins * 60)}
+                    className="min-h-[44px] px-3.5 rounded-[8px] bg-[var(--briefing-row-bg)] border border-[var(--briefing-row-border)] text-sm font-medium text-text-1 hover:bg-elevated transition-colors cursor-pointer"
+                  >
+                    {mins} min
+                  </button>
+                ))}
+                {holdTotalSecs > 0 && (
+                  <button
+                    type="button"
+                    onClick={() => startLineTimer(`Hold (${holdDisplay})`, holdTotalSecs)}
+                    className="min-h-[44px] px-3.5 rounded-[8px] bg-[var(--briefing-row-bg)] border border-[var(--briefing-row-border)] text-sm font-medium text-text-1 hover:bg-elevated transition-colors cursor-pointer inline-flex items-center gap-1.5"
+                  >
+                    <Clock className="w-3.5 h-3.5 text-[var(--briefing-muted)]" />
+                    <span>Hold {holdDisplay}</span>
+                  </button>
+                )}
+              </div>
+
+              <div className="flex items-center gap-2">
+                <input
+                  type="number"
+                  min="1"
+                  max="480"
+                  value={customTimerMins}
+                  onChange={(e) => setCustomTimerMins(e.target.value)}
+                  aria-label="Custom timer minutes"
+                  className="w-20 min-h-[44px] rounded-[8px] bg-[var(--briefing-row-bg)] border border-[var(--briefing-border)] px-3 text-center font-mono text-sm font-semibold text-text-1 outline-none focus:border-[var(--briefing-muted)]"
+                />
+                <span className="text-sm text-[var(--briefing-muted)]">min</span>
+                <button
+                  type="button"
+                  onClick={() => {
+                    const mins = Math.max(1, parseInt(customTimerMins, 10) || 1);
+                    startLineTimer(`${mins}m Custom`, mins * 60);
+                  }}
+                  className="min-h-[44px] px-4 rounded-[8px] bg-[var(--kitchen-accent)] text-white text-sm font-semibold hover:opacity-90 transition-opacity inline-flex items-center gap-1.5 cursor-pointer"
+                >
+                  <Play className="w-3.5 h-3.5" />
+                  <span>Start</span>
+                </button>
+              </div>
             </div>
-          </div>
+          )}
 
           {timers.length > 0 && (
-            <div className="timer-cards-grid">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               {timers.map((t) => {
                 const isDone = t.remainingSec === 0;
                 return (
-                  <div key={t.id} className={cn("timer-card", isDone && "done")}>
+                  <div
+                    key={t.id}
+                    className={cn(
+                      "rounded-[10px] p-3.5 border space-y-2",
+                      isDone
+                        ? "border-red bg-red/10"
+                        : "border-[var(--briefing-border)] bg-[var(--briefing-row-bg)]"
+                    )}
+                  >
                     <div className="flex items-center justify-between gap-2">
-                      <span className="font-mono text-[11px] font-bold uppercase tracking-wider text-text-2 truncate">
-                        {isDone ? `${t.label} — DONE` : t.label}
+                      <span className="text-xs font-medium text-[var(--briefing-muted)] truncate">
+                        {isDone ? `${t.label} — Done` : t.label}
                       </span>
                       <button
                         type="button"
                         onClick={() => setTimers((prev) => prev.filter((item) => item.id !== t.id))}
                         aria-label={`Dismiss ${t.label}`}
-                        className="min-w-[44px] min-h-[44px] -my-2 -mr-2 flex items-center justify-center text-text-2 hover:text-red cursor-pointer"
+                        className="min-w-[40px] min-h-[40px] -my-2 -mr-2 flex items-center justify-center text-[var(--briefing-muted)] hover:text-red cursor-pointer"
                       >
                         <X className="w-4 h-4" />
                       </button>
                     </div>
-                    <div className="timer-readout">{formatTimerClock(t.remainingSec)}</div>
-                    <div className="flex items-center gap-1.5">
+                    <div className="font-mono text-2xl font-bold text-text-1 tabular-nums">
+                      {formatTimerClock(t.remainingSec)}
+                    </div>
+                    <div className="flex items-center gap-2">
                       <button
                         type="button"
                         onClick={() =>
@@ -4151,7 +4128,7 @@ const RecipeDetail = () => {
                             )
                           )
                         }
-                        className="timer-ctrl-btn flex-1"
+                        className="flex-1 min-h-[40px] px-3 rounded-[8px] bg-surface border border-[var(--briefing-border)] text-xs font-medium text-text-1 inline-flex items-center justify-center gap-1.5 cursor-pointer"
                       >
                         {t.running ? <Pause className="w-3.5 h-3.5" /> : <Play className="w-3.5 h-3.5" />}
                         <span>{t.remainingSec === 0 ? "Restart" : t.running ? "Pause" : "Resume"}</span>
@@ -4161,13 +4138,11 @@ const RecipeDetail = () => {
                         onClick={() =>
                           setTimers((prev) =>
                             prev.map((item) =>
-                              item.id === t.id
-                                ? { ...item, remainingSec: item.remainingSec + 60 }
-                                : item
+                              item.id === t.id ? { ...item, remainingSec: item.remainingSec + 60 } : item
                             )
                           )
                         }
-                        className="timer-ctrl-btn"
+                        className="min-h-[40px] px-3 rounded-[8px] bg-surface border border-[var(--briefing-border)] text-xs font-medium text-text-1 cursor-pointer"
                       >
                         +1m
                       </button>
@@ -4183,7 +4158,7 @@ const RecipeDetail = () => {
                           )
                         }
                         aria-label={`Reset ${t.label}`}
-                        className="timer-ctrl-btn"
+                        className="min-w-[40px] min-h-[40px] rounded-[8px] bg-surface border border-[var(--briefing-border)] text-text-1 flex items-center justify-center cursor-pointer"
                       >
                         <RotateCcw className="w-3.5 h-3.5" />
                       </button>
@@ -4194,135 +4169,269 @@ const RecipeDetail = () => {
             </div>
           )}
         </section>
+      )}
 
-        <div className="grid grid-cols-1 md:grid-cols-2">
-          <div className="border-r border-border">
-            <h4 className="section-label text-text-3 p-[14px_20px_10px]">Ingredient Registry</h4>
-            {hasCupMeasureUnits(recipe.ingredients) && (
-              <div className="mx-5 mb-3 px-3 py-2 rounded-[6px] border border-border bg-elevated/50 flex flex-wrap items-center gap-x-3 gap-y-1 font-mono text-[10px] font-bold uppercase tracking-wider text-text-2">
-                <span className="text-text-1">Cup Key:</span>
-                {CUP_MEASURE_LEGEND.map((item) => (
-                  <span key={item.code}>
-                    {item.code} = {item.label}
-                  </span>
-                ))}
-              </div>
-            )}
-            <div className="border-t border-border">
-              {recipe.ingredients.map(ing => {
-                const scaledQty = ing.quantity * yieldMultiplier;
-                const isBatchIng = ing.type === 'batch_recipe';
-                
-                // Batch fraction logic
-                let batchRefLabel = "";
-                if (isBatchIng && ing.batchFraction) {
-                  const scaledFraction = ing.batchFraction * yieldMultiplier;
-                  batchRefLabel = scaledFraction < 1
-                    ? `${scaledFraction.toFixed(3)} of batch`
-                    : `${scaledFraction.toFixed(2)} batches needed`;
-                }
-
-                return (
-                  <div key={ing.id} className="p-[14px_20px] border-b border-border flex items-center justify-between hover:bg-elevated transition-colors">
-                    <div className="flex flex-col">
-                      <div className="flex items-center gap-2">
-                        <span className="ingredient-name text-text-1">{ing.name}</span>
-                        {isBatchIng && <span className="text-[9px] font-mono text-amber border border-amber/20 bg-amber/5 px-1.5 py-0.5 rounded">BATCH</span>}
-                      </div>
-                      {isBatchIng && batchRefLabel && (
-                        <span className="ingredient-batch-ref">{batchRefLabel}</span>
-                      )}
-                    </div>
-                    <div className="flex flex-col items-end">
-                      <div className="flex items-baseline">
-                        <span className={cn(
-                          "ingredient-qty",
-                          scalingMode === "batch" && yieldMultiplier > 1 ? "text-green" : "text-text-1"
-                        )}>
-                          {scaledQty.toFixed(1)}
-                        </span>
-                        <span className="ingredient-unit text-text-3 ml-[3px]">{ing.unit}</span>
-                      </div>
-                      {scalingMode === "batch" && yieldMultiplier > 1 && (
-                        <span className="ingredient-original uppercase">
-                          ×{yieldMultiplier} of {ing.quantity} {ing.unit}
-                        </span>
-                      )}
-                    </div>
-                  </div>
-                );
-              })}
+      {/* Ingredients Card (with built-in clean scaler) */}
+      <section className="bg-surface border border-[var(--briefing-border)] rounded-[14px] overflow-hidden">
+        <div className="p-5 space-y-4 border-b border-[var(--briefing-border)]">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <h2 className="text-lg font-semibold text-text-1">Ingredients</h2>
+            <div className="inline-flex p-1 rounded-[10px] bg-[var(--briefing-row-bg)] border border-[var(--briefing-row-border)]">
+              <button
+                type="button"
+                onClick={() => {
+                  setScalingMode("portion");
+                  setYieldMultiplier(1);
+                }}
+                className={cn(
+                  "min-h-[36px] px-3.5 rounded-[7px] text-sm font-medium transition-colors cursor-pointer",
+                  scalingMode === "portion"
+                    ? "bg-[var(--briefing-vault-bg)] text-[var(--briefing-vault-text)]"
+                    : "text-[var(--briefing-muted)] hover:text-text-1"
+                )}
+              >
+                Portion
+              </button>
+              <button
+                type="button"
+                onClick={() => setScalingMode("batch")}
+                className={cn(
+                  "min-h-[36px] px-3.5 rounded-[7px] text-sm font-medium transition-colors cursor-pointer",
+                  scalingMode === "batch"
+                    ? "bg-[var(--briefing-vault-bg)] text-[var(--briefing-vault-text)]"
+                    : "text-[var(--briefing-muted)] hover:text-text-1"
+                )}
+              >
+                Batch
+              </button>
             </div>
           </div>
 
-          <div className="bg-base/20">
-            <div className="flex items-center justify-between p-[8px_20px_6px]">
-              <h4 className="section-label text-text-3">
-                Preparation Protocol · {checkedSteps.size}/{recipe.steps.length} done
-              </h4>
-              {checkedSteps.size > 0 && (
+          {scalingMode === "portion" ? (
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div className="min-w-0">
+                <p className="text-sm text-[var(--briefing-muted)]">
+                  Makes <span className="font-semibold text-text-1">{targetYieldText}</span>
+                </p>
+              </div>
+              <div className="inline-flex items-center gap-2 shrink-0">
                 <button
                   type="button"
-                  onClick={resetCheckedSteps}
-                  className="min-h-[44px] px-2 inline-flex items-center gap-1 font-mono text-[10px] font-bold uppercase tracking-wider text-text-2 hover:text-text-1 cursor-pointer"
+                  onClick={() => setYieldMultiplier(Math.max(0.25, yieldMultiplier - 0.25))}
+                  aria-label="Decrease yield"
+                  className="w-11 h-11 rounded-[10px] bg-[var(--briefing-row-bg)] border border-[var(--briefing-border)] text-lg font-semibold text-text-1 hover:bg-elevated flex items-center justify-center cursor-pointer"
                 >
-                  <RotateCcw className="w-3 h-3" />
-                  <span>Reset</span>
+                  −
                 </button>
-              )}
-            </div>
-            <div className="border-t border-border">
-              {recipe.steps.map((step, idx) => {
-                const isChecked = checkedSteps.has(idx);
-                const detectedTimer = extractStepTimerSeconds(step);
-                return (
-                  <div key={idx} className={cn("step-check-row", isChecked && "checked")}>
-                    <button
-                      type="button"
-                      onClick={() => toggleStepCheck(idx)}
-                      aria-pressed={isChecked}
-                      aria-label={`Mark step ${idx + 1} ${isChecked ? "incomplete" : "complete"}`}
-                      className="step-check-btn"
-                    >
-                      <span className="step-check-box">
-                        <Check className="w-3.5 h-3.5" />
-                      </span>
-                    </button>
-                    <span className="step-num text-text-3 pt-[2px] w-[18px] shrink-0">
-                      {idx < 9 ? `0${idx + 1}` : idx + 1}
-                    </span>
-                    <div className="flex-1 min-w-0">
-                      <p className="step-text text-text-1">{step}</p>
-                      {detectedTimer && (
-                        <button
-                          type="button"
-                          onClick={() => startLineTimer(`Step ${idx + 1} (${detectedTimer.label})`, detectedTimer.seconds)}
-                          className="step-timer-chip"
-                        >
-                          <Timer className="w-3.5 h-3.5" />
-                          <span>Start {detectedTimer.label}</span>
-                        </button>
-                      )}
-                    </div>
-                  </div>
-                );
-              })}
-            </div>
-          </div>
-        </div>
-
-        {recipe.private_notes && canSeePrivateNotes && (
-          <div className="p-6 md:p-8 border-t border-border bg-amber/5">
-            <div className="flex items-start gap-3 p-4 rounded-[6px] bg-[rgba(163,95,0,0.08)] border-[1.5px] border-[var(--warning)]">
-              <Info className="w-5 h-5 text-amber shrink-0 mt-0.5" />
-              <div>
-                <h5 className="note-label text-amber mb-1">Managerial Note — Private</h5>
-                <p className="note-text text-text-1">{recipe.private_notes}</p>
+                <span className="font-mono text-sm font-semibold text-text-1 w-14 text-center tabular-nums">
+                  ×{Number.isInteger(yieldMultiplier) ? yieldMultiplier : yieldMultiplier.toFixed(2).replace(/0$/, "")}
+                </span>
+                <button
+                  type="button"
+                  onClick={() => setYieldMultiplier(yieldMultiplier + 0.25)}
+                  aria-label="Increase yield"
+                  className="w-11 h-11 rounded-[10px] bg-[var(--briefing-row-bg)] border border-[var(--briefing-border)] text-lg font-semibold text-text-1 hover:bg-elevated flex items-center justify-center cursor-pointer"
+                >
+                  +
+                </button>
               </div>
             </div>
+          ) : (
+            <div className="space-y-3">
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <div className="flex items-center gap-2">
+                  <label htmlFor="recipe-batch-mult" className="text-sm text-[var(--briefing-muted)]">
+                    Multiply by
+                  </label>
+                  <input
+                    id="recipe-batch-mult"
+                    type="number"
+                    min="1"
+                    value={yieldMultiplier}
+                    onChange={(e) => setYieldMultiplier(Math.max(1, parseFloat(e.target.value) || 1))}
+                    className="w-20 min-h-[44px] rounded-[8px] bg-[var(--briefing-row-bg)] border border-[var(--briefing-border)] px-3 text-center font-mono text-sm font-semibold text-text-1 outline-none"
+                  />
+                </div>
+                <p className="text-sm text-[var(--briefing-muted)]">
+                  Makes <span className="font-semibold text-text-1">{targetYieldText}</span>
+                </p>
+              </div>
+              <div className="flex flex-wrap gap-2">
+                {[5, 10, 20, 50, 100].map((val) => (
+                  <button
+                    key={val}
+                    type="button"
+                    onClick={() => setYieldMultiplier(val)}
+                    className={cn(
+                      "min-h-[40px] px-3 rounded-[8px] border text-sm font-mono font-semibold transition-colors cursor-pointer",
+                      yieldMultiplier === val
+                        ? "bg-[var(--briefing-vault-bg)] text-[var(--briefing-vault-text)] border-transparent"
+                        : "bg-[var(--briefing-row-bg)] text-text-1 border-[var(--briefing-row-border)] hover:bg-elevated"
+                    )}
+                  >
+                    ×{val}
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {hasCupMeasureUnits(recipe.ingredients) && (
+            <p className="text-xs text-[var(--briefing-muted)]">
+              {CUP_MEASURE_LEGEND.map((item) => `${item.code} = ${item.label}`).join(" · ")}
+            </p>
+          )}
+        </div>
+
+        <ul className="divide-y divide-[var(--briefing-border)]">
+          {recipe.ingredients.map((ing) => {
+            const scaledQty = ing.quantity * yieldMultiplier;
+            const isBatchIng = ing.type === 'batch_recipe';
+            let batchRefLabel = "";
+            if (isBatchIng && ing.batchFraction) {
+              const scaledFraction = ing.batchFraction * yieldMultiplier;
+              batchRefLabel = scaledFraction < 1
+                ? `${formatQty(scaledFraction)} of batch`
+                : `${formatQty(scaledFraction)} batches`;
+            }
+
+            return (
+              <li
+                key={ing.id}
+                className="px-5 py-3.5 flex items-center justify-between gap-4"
+              >
+                <div className="min-w-0">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="text-[15px] font-medium text-text-1">{ing.name}</span>
+                    {isBatchIng && (
+                      <span className="text-[11px] font-mono font-medium uppercase px-1.5 py-0.5 rounded bg-amber/10 text-[var(--briefing-temp-text)]">
+                        Batch
+                      </span>
+                    )}
+                  </div>
+                  {isBatchIng && batchRefLabel && (
+                    <span className="block text-xs text-[var(--briefing-muted)] mt-0.5">
+                      {batchRefLabel}
+                    </span>
+                  )}
+                </div>
+                <div className="text-right shrink-0">
+                  <span
+                    className={cn(
+                      "font-mono text-[15px] font-semibold tabular-nums",
+                      scalingMode === "batch" && yieldMultiplier > 1 ? "text-green" : "text-text-1"
+                    )}
+                  >
+                    {formatQty(scaledQty)}
+                  </span>
+                  <span className="text-[13px] text-[var(--briefing-muted)] ml-1">{ing.unit}</span>
+                </div>
+              </li>
+            );
+          })}
+        </ul>
+      </section>
+
+      {/* Steps Card */}
+      {recipe.steps.length > 0 && (
+        <section className="bg-surface border border-[var(--briefing-border)] rounded-[14px] overflow-hidden">
+          <div className="px-5 py-4 border-b border-[var(--briefing-border)] flex items-center justify-between gap-2">
+            <div className="flex items-center gap-2.5">
+              <h2 className="text-lg font-semibold text-text-1">Steps</h2>
+              <span className="text-xs font-mono text-[var(--briefing-muted)]">
+                {checkedSteps.size}/{recipe.steps.length} done
+              </span>
+            </div>
+            {checkedSteps.size > 0 && (
+              <button
+                type="button"
+                onClick={resetCheckedSteps}
+                className="min-h-[40px] px-2.5 inline-flex items-center gap-1 text-xs font-medium text-[var(--briefing-muted)] hover:text-text-1 cursor-pointer"
+              >
+                <RotateCcw className="w-3.5 h-3.5" />
+                <span>Reset</span>
+              </button>
+            )}
           </div>
-        )}
-      </div>
+
+          <ol className="divide-y divide-[var(--briefing-border)]">
+            {recipe.steps.map((step, idx) => {
+              const isChecked = checkedSteps.has(idx);
+              const detectedTimer = extractStepTimerSeconds(step);
+              return (
+                <li
+                  key={idx}
+                  className={cn(
+                    "px-4 py-3.5 flex items-start gap-3 transition-colors",
+                    isChecked && "bg-[var(--color-green-bg)]"
+                  )}
+                >
+                  <button
+                    type="button"
+                    onClick={() => toggleStepCheck(idx)}
+                    aria-pressed={isChecked}
+                    aria-label={`Mark step ${idx + 1} ${isChecked ? "incomplete" : "complete"}`}
+                    className="min-w-[44px] min-h-[44px] -ml-2 -my-2 flex items-center justify-center shrink-0 cursor-pointer"
+                  >
+                    <span
+                      className={cn(
+                        "w-5 h-5 rounded-[5px] border-[1.5px] flex items-center justify-center transition-colors",
+                        isChecked
+                          ? "bg-[var(--teal)] border-[var(--teal)] text-white"
+                          : "border-[var(--briefing-muted)] bg-transparent text-transparent"
+                      )}
+                    >
+                      <Check className="w-3.5 h-3.5" />
+                    </span>
+                  </button>
+                  <div className="flex-1 min-w-0 pt-0.5 space-y-2">
+                    <p
+                      className={cn(
+                        "text-[15px] leading-relaxed text-text-1",
+                        isChecked && "line-through opacity-65"
+                      )}
+                    >
+                      <span
+                        className="font-mono font-semibold mr-2"
+                        style={{ color: stationTextColor }}
+                      >
+                        {idx + 1}.
+                      </span>
+                      {step}
+                    </p>
+                    {detectedTimer && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          startLineTimer(`Step ${idx + 1} (${detectedTimer.label})`, detectedTimer.seconds);
+                          setShowTimers(true);
+                        }}
+                        className="inline-flex items-center gap-1.5 min-h-[36px] px-3 rounded-full bg-[var(--briefing-row-bg)] border border-[var(--briefing-row-border)] text-xs font-medium text-text-1 hover:bg-elevated cursor-pointer"
+                      >
+                        <Timer className="w-3.5 h-3.5 text-[var(--kitchen-accent)]" />
+                        <span>Start {detectedTimer.label}</span>
+                      </button>
+                    )}
+                  </div>
+                </li>
+              );
+            })}
+          </ol>
+        </section>
+      )}
+
+      {/* Private Managerial Note */}
+      {recipe.private_notes && canSeePrivateNotes && (
+        <section className="rounded-[14px] p-4 border border-[var(--warning)] bg-[rgba(163,95,0,0.08)] flex items-start gap-3">
+          <Info className="w-5 h-5 text-[var(--briefing-temp-text)] shrink-0 mt-0.5" />
+          <div className="min-w-0">
+            <h3 className="text-xs font-mono font-semibold uppercase tracking-[0.06em] text-[var(--briefing-temp-text)] mb-1">
+              Manager Note (Private)
+            </h3>
+            <p className="text-sm text-text-1 leading-relaxed">{recipe.private_notes}</p>
+          </div>
+        </section>
+      )}
     </div>
   );
 };
