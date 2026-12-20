@@ -212,10 +212,10 @@ export const AdminDashboard = () => {
 
   const filteredUsers = users.filter(u => {
     if (activeTab === 'all') return true;
-    return u.status === activeTab;
+    return String(u.status || 'pending').toLowerCase() === activeTab;
   });
 
-  const pendingCount = users.filter(u => u.status === 'pending').length;
+  const pendingCount = users.filter(u => String(u.status || 'pending').toLowerCase() === 'pending').length;
 
   if (loading) return (
     <div style={{ display: 'flex', justifyContent: 'center', padding: '80px 0' }}>

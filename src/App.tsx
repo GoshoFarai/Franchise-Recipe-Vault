@@ -256,10 +256,22 @@ interface AuthContextType {
   loading: boolean;
   isAdmin: boolean;
   userProfile: UserProfile | null;
+  pendingUsersCount: number;
+  profileSyncError: string | null;
+  retryProfileSync: () => Promise<void>;
   can: (permission: string) => boolean;
 }
 
-const AuthContext = createContext<AuthContextType>({ user: null, loading: true, isAdmin: false, userProfile: null, can: () => false });
+const AuthContext = createContext<AuthContextType>({
+  user: null,
+  loading: true,
+  isAdmin: false,
+  userProfile: null,
+  pendingUsersCount: 0,
+  profileSyncError: null,
+  retryProfileSync: async () => {},
+  can: () => false,
+});
 
 const OFFLINE_PROFILE_STORAGE_KEY = "rv-offline-profile-v1";
 
@@ -309,6 +321,8 @@ const AuthProvider = ({ children }: { children: React.ReactNode }) => {
   const [loading, setLoading] = useState(true);
   const [isAdmin, setIsAdmin] = useState(false);
   const [userProfile, setUserProfile] = useState<UserProfile | null>(null);
+  const [pendingUsersCount, setPendingUsersCount] = useState(0);
+  const [profileSyncError, setProfileSyncError] = useState<string | null>(null);
 
   const can = (permission: string) => {
     if (!userProfile || !userProfile.role) return false;
@@ -316,11 +330,27 @@ const AuthProvider = ({ children }: { children: React.ReactNode }) => {
     return rolePermissions.includes(permission);
   };
 
+  const buildNewUserProfile = (firebaseUser: User): UserProfile => {
+    const email = (firebaseUser.email || '').trim();
+    const rawName = (firebaseUser.displayName || '').trim() || email.split('@')[0] || 'New User';
+    return {
+      uid: firebaseUser.uid,
+      email,
+      displayName: rawName.slice(0, 100),
+      role: null,
+      status: 'pending',
+      requestedRole: 'staff',
+    };
+  };
+
   const handlePostLogin = async (firebaseUser: User) => {
     if (typeof navigator !== "undefined" && !navigator.onLine) {
       const cached = loadCachedProfile(firebaseUser.uid);
       if (cached) {
         setUserProfile(cached);
+        setProfileSyncError(null);
+      } else {
+        setProfileSyncError("You appear to be offline. Reconnect and tap Retry to send your access request.");
       }
       return;
     }
@@ -332,20 +362,15 @@ const AuthProvider = ({ children }: { children: React.ReactNode }) => {
       if (userSnap.exists()) {
         const profile = userSnap.data() as UserProfile;
         setUserProfile(profile);
+        setProfileSyncError(null);
         saveCachedProfile(profile);
         // We don't redirect here anymore, AuthorizationGuard will handle it
       } else {
-        const newProfile: UserProfile = {
-          uid: firebaseUser.uid,
-          email: firebaseUser.email || '',
-          displayName: firebaseUser.displayName || 'New User',
-          role: null,
-          status: 'pending',
-          requestedRole: 'staff',
-        };
+        const newProfile = buildNewUserProfile(firebaseUser);
         await setDoc(userRef, newProfile);
         console.log('[Auth] New user profile created in Firestore:', newProfile);
         setUserProfile(newProfile);
+        setProfileSyncError(null);
         saveCachedProfile(newProfile);
       }
     } catch (error) {
@@ -353,13 +378,29 @@ const AuthProvider = ({ children }: { children: React.ReactNode }) => {
         const cached = loadCachedProfile(firebaseUser.uid);
         if (cached) {
           setUserProfile(cached);
+          setProfileSyncError(null);
+        } else {
+          setProfileSyncError("Could not reach the database to register your account. Tap Retry once connected.");
         }
         console.warn('[Auth] Firestore temporarily offline during post-login; will sync when online.');
       } else {
         console.error('[Auth] Error handling post-login (Firestore fetch failed):', error);
+        const code = (error as { code?: string })?.code;
+        setProfileSyncError(
+          code === 'permission-denied'
+            ? "Could not submit your access request due to database permissions. Please contact your admin."
+            : "Could not submit your access request right now. Tap Retry to try again."
+        );
       }
       // We don't throw here to avoid blocking the loading state completion
     }
+  };
+
+  const retryProfileSync = async () => {
+    const current = auth.currentUser;
+    if (!current) return;
+    setProfileSyncError(null);
+    await handlePostLogin(current);
   };
 
   useEffect(() => {
@@ -472,8 +513,35 @@ const AuthProvider = ({ children }: { children: React.ReactNode }) => {
     };
   }, []);
 
+  // Live pending-approval badge count for admins across the entire app
+  useEffect(() => {
+    if (!isFirebaseConfigured || !user || !isAdmin) {
+      setPendingUsersCount(0);
+      return;
+    }
+
+    let cancelled = false;
+    const usersRef = collection(db, "users");
+    const unsubscribe = onSnapshot(usersRef, (snapshot) => {
+      if (cancelled) return;
+      const count = snapshot.docs.reduce((acc, d) => {
+        const status = String((d.data() as { status?: string }).status || "").toLowerCase();
+        return acc + (status === "pending" ? 1 : 0);
+      }, 0);
+      setPendingUsersCount(count);
+    }, (err) => {
+      if (cancelled) return;
+      console.warn("[Auth] Pending users listener warning:", err);
+    });
+
+    return () => {
+      cancelled = true;
+      unsubscribe();
+    };
+  }, [user, isAdmin]);
+
   return (
-    <AuthContext.Provider value={{ user, loading, isAdmin, userProfile, can }}>
+    <AuthContext.Provider value={{ user, loading, isAdmin, userProfile, pendingUsersCount, profileSyncError, retryProfileSync, can }}>
       {children}
     </AuthContext.Provider>
   );
@@ -933,7 +1001,7 @@ async function recordSearchQuery(rawQuery: string): Promise<void> {
 const Header = () => {
   const [isOnline, setIsOnline] = useState(navigator.onLine);
   const [isDropdownOpen, setIsDropdownOpen] = useState(false);
-  const { user, isAdmin, userProfile } = useAuth();
+  const { user, isAdmin, userProfile, pendingUsersCount } = useAuth();
   const { theme, toggleTheme } = useTheme();
 
   useEffect(() => {
@@ -986,13 +1054,21 @@ const Header = () => {
                 setIsDropdownOpen(!isDropdownOpen);
               }}
               aria-expanded={isDropdownOpen}
-              aria-label={userTriggerLabel}
+              aria-label={isAdmin && pendingUsersCount > 0 ? `${userTriggerLabel}, ${pendingUsersCount} pending approvals` : userTriggerLabel}
               title={userTriggerLabel}
             >
               <span className="user-trigger-text">
                 <span className="user-trigger-name">{fullName}</span>
                 {userRole && <span className="user-trigger-role">{userRole}</span>}
               </span>
+              {isAdmin && pendingUsersCount > 0 && (
+                <span
+                  aria-hidden="true"
+                  className="inline-flex items-center justify-center min-w-[20px] h-[20px] px-1.5 rounded-full bg-[var(--kitchen-accent)] text-[var(--kitchen-ink)] font-mono text-[11px] font-bold leading-none shrink-0"
+                >
+                  {pendingUsersCount}
+                </span>
+              )}
               <ChevronDown className="user-trigger-chevron" aria-hidden="true" />
             </button>
 
@@ -1014,6 +1090,11 @@ const Header = () => {
                     >
                       <span className="dropdown-item-icon">⚙️</span>
                       <span>Admin Dashboard</span>
+                      {pendingUsersCount > 0 && (
+                        <span className="ml-auto inline-flex items-center justify-center min-w-[20px] h-[20px] px-1.5 rounded-full bg-[var(--kitchen-accent)] text-[var(--kitchen-ink)] font-mono text-[10px] font-bold leading-none">
+                          {pendingUsersCount}
+                        </span>
+                      )}
                     </Link>
                   )}
 
@@ -2124,7 +2205,7 @@ const RecipeList = () => {
     return saved ? JSON.parse(saved) : {};
   });
   const [showPrepList, setShowPrepList] = useState(false);
-  const { user, userProfile, isAdmin, can } = useAuth();
+  const { user, userProfile, isAdmin, pendingUsersCount, can } = useAuth();
   const canEditRecipes = isAdmin || can("editRecipes");
 
   useEffect(() => {
@@ -2283,6 +2364,29 @@ const RecipeList = () => {
 
   return (
     <div className="page-container kitchen-home-container max-w-7xl mx-auto px-4 pb-12 w-full box-sizing-border-box overflow-x-hidden">
+      {isAdmin && pendingUsersCount > 0 && (
+        <Link
+          to={ROUTES.ADMIN}
+          role="status"
+          aria-live="polite"
+          className="mb-3 flex items-center justify-between gap-3 px-3.5 py-2.5 min-h-[48px] rounded-[12px] border-[1.5px] border-[var(--kitchen-accent)] bg-[#FFF0CF] text-[#1F2428] hover:opacity-95 transition-opacity"
+        >
+          <span className="flex items-center gap-2.5 min-w-0 text-sm font-semibold">
+            <span className="inline-flex items-center justify-center min-w-[22px] h-[22px] px-1.5 rounded-full bg-[var(--kitchen-accent)] text-[#1F2428] font-mono text-xs font-bold leading-none shrink-0">
+              {pendingUsersCount}
+            </span>
+            <span className="truncate">
+              {pendingUsersCount === 1
+                ? "1 new user waiting for approval"
+                : `${pendingUsersCount} new users waiting for approval`}
+            </span>
+          </span>
+          <span className="font-mono text-xs font-bold uppercase tracking-[0.06em] underline underline-offset-2 shrink-0">
+            Review
+          </span>
+        </Link>
+      )}
+
       {user && isApprovedUser && (
         <TermsAcceptanceBanner
           userId={user.uid}
@@ -4231,7 +4335,8 @@ const ProtectedRoute = ({ children }: { children: React.ReactNode }) => {
 };
 
 const AuthorizationGuard = ({ children }: { children: React.ReactNode }) => {
-  const { user, loading, userProfile } = useAuth();
+  const { user, loading, userProfile, profileSyncError, retryProfileSync } = useAuth();
+  const [retrying, setRetrying] = useState(false);
   const location = useLocation();
 
   if (loading) return <LoadingSpinner />;
@@ -4239,17 +4344,52 @@ const AuthorizationGuard = ({ children }: { children: React.ReactNode }) => {
   if (!user) return <Navigate to={ROUTES.LOGIN} state={{ from: location }} replace />;
 
   if (userProfile?.role !== 'admin' && userProfile?.status !== 'approved') {
+    const isRejected = userProfile?.status === 'rejected';
+    const isUnsynced = !userProfile;
+
     return (
       <div className="min-h-screen flex items-center justify-center p-6 bg-base">
         <div className="max-w-md w-full bg-surface border-[1.5px] border-text-1 rounded-[8px] p-8 text-center">
           <div className="w-16 h-16 bg-[rgba(163,95,0,0.12)] border-[1.5px] border-amber rounded-[8px] flex items-center justify-center mx-auto mb-6">
             <Clock className="w-10 h-10 text-amber" />
           </div>
-          <h2 className="font-display text-3xl font-extrabold text-text-1 mb-3 uppercase tracking-tight">Pending Approval</h2>
+          <h2 className="font-display text-3xl font-extrabold text-text-1 mb-3 uppercase tracking-tight">
+            {isRejected ? "Access Removed" : "Pending Approval"}
+          </h2>
           <p className="text-text-2 text-sm leading-relaxed">
-            Your account is currently awaiting verification from an administrator. 
-            Access to the Recipe Vault is restricted to authorized personnel.
+            {isRejected
+              ? "Your access to Recipe Vault has been revoked by an administrator. Contact your manager if you believe this is a mistake."
+              : isUnsynced
+                ? "We signed you in, but haven't confirmed your access request with the database yet."
+                : `Your request for ${user.email || "your account"} is submitted and awaiting verification from an administrator.`}
           </p>
+
+          {(profileSyncError || isUnsynced) && !isRejected && (
+            <div className="mt-4 space-y-3">
+              {profileSyncError && (
+                <p role="alert" className="text-xs font-medium text-[var(--danger)] bg-[rgba(200,50,63,0.08)] border border-[rgba(200,50,63,0.3)] rounded-[6px] px-3 py-2">
+                  {profileSyncError}
+                </p>
+              )}
+              <button
+                type="button"
+                disabled={retrying}
+                onClick={async () => {
+                  setRetrying(true);
+                  try {
+                    await retryProfileSync();
+                  } finally {
+                    setRetrying(false);
+                  }
+                }}
+                className="w-full min-h-[44px] px-4 rounded-[6px] border-[1.5px] border-text-1 bg-[var(--kitchen-accent)] text-[var(--kitchen-ink)] font-display text-base font-extrabold uppercase tracking-[0.06em] inline-flex items-center justify-center gap-2 disabled:opacity-60 cursor-pointer"
+              >
+                {retrying && <Loader2 className="w-4 h-4 animate-spin" />}
+                <span>{retrying ? "Submitting..." : "Retry submitting request"}</span>
+              </button>
+            </div>
+          )}
+
           <div className="mt-8 pt-6 border-t border-border">
             <button 
               onClick={() => signOut(auth)}
