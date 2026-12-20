@@ -3053,3 +3053,69 @@ main {
   border-color: var(--color-text-1);
 }
 
+/* Briefing Deck (Phase B) */
+:root {
+  --briefing-border: #C3C8CD;
+  --briefing-muted: #59616A;
+  --briefing-chip-bg: #ECEBE7;
+  --briefing-chip-border: #A9B0B7;
+  --briefing-chip-text: #1F2428;
+  --briefing-vault-bg: #1F2428;
+  --briefing-vault-text: #FAF8F3;
+  --briefing-progress-track: #D3D7DC;
+  --briefing-row-bg: #F4F3EF;
+  --briefing-row-border: #C3C8CD;
+  --briefing-temp-text: #8F5B1F;
+
+  --station-grill-text: #7A4B14;
+  --station-saute-text: #185B4B;
+  --station-fryer-text: #8E302F;
+  --station-prep-text: #4B408D;
+  --station-salad-text: #315621;
+  --station-pizza-text: #962E0D;
+  --station-bar-text: #183E62;
+  --station-other-text: #4A525A;
+}
+
+.dark {
+  --briefing-border: #2A2D31;
+  --briefing-muted: #A7ADB4;
+  --briefing-chip-bg: #26292E;
+  --briefing-chip-border: #3A3F47;
+  --briefing-chip-text: #E8EBEE;
+  --briefing-vault-bg: #FAF8F3;
+  --briefing-vault-text: #141619;
+  --briefing-progress-track: #2A2D31;
+  --briefing-row-bg: #16181B;
+  --briefing-row-border: #2A2D31;
+  --briefing-temp-text: #F5C242;
+
+  --station-grill-text: #E8B06B;
+  --station-saute-text: #6CD3B9;
+  --station-fryer-text: #F28E8C;
+  --station-prep-text: #B5A8F5;
+  --station-salad-text: #9BD27F;
+  --station-pizza-text: #F59472;
+  --station-bar-text: #7FB8EE;
+  --station-other-text: #B4BBC3;
+}
+
+.briefing-deck-shell {
+  padding-top: max(12px, env(safe-area-inset-top));
+  padding-bottom: max(12px, env(safe-area-inset-bottom));
+  padding-left: max(16px, env(safe-area-inset-left));
+  padding-right: max(16px, env(safe-area-inset-right));
+}
+
+.briefing-deck-card {
+  border: 1px solid var(--briefing-border);
+}
+
+.briefing-keyboard-hint {
+  display: none;
+}
+@media (hover: hover) and (pointer: fine) {
+  .briefing-keyboard-hint {
+    display: block;
+  }
+}

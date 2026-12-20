@@ -1,4 +1,4 @@
-import { useState, useEffect, useMemo, useRef, createContext, useContext } from "react";
+import { useState, useEffect, useMemo, useRef, useCallback, memo, createContext, useContext } from "react";
 import { BrowserRouter as Router, Routes, Route, Link, useParams, useNavigate, useLocation, Navigate } from "react-router-dom";
 import { 
   Search, 
@@ -50,6 +50,7 @@ import { twMerge } from "tailwind-merge";
 import ReactMarkdown from "react-markdown";
 import { auth, db, isFirebaseConfigured } from "./firebase";
 import { InstallPrompt } from "./components/InstallPrompt";
+import { BriefingJumpSheet } from "./components/BriefingJumpSheet";
 import { 
   onAuthStateChanged, 
   signInWithPopup,
@@ -1892,6 +1893,17 @@ const STATION_COLORS: Record<string, string> = {
   OTHER: "var(--station-other)"
 };
 
+const STATION_TEXT_COLORS: Record<string, string> = {
+  GRILL: "var(--station-grill-text)",
+  SAUTÉ: "var(--station-saute-text)",
+  FRYER: "var(--station-fryer-text)",
+  PREP: "var(--station-prep-text)",
+  SALAD: "var(--station-salad-text)",
+  PIZZA: "var(--station-pizza-text)",
+  BAR: "var(--station-bar-text)",
+  OTHER: "var(--station-other-text)"
+};
+
 const GridCard = ({ recipe }: { recipe: Recipe }) => {
   const isBatch = recipe.type === 'batch';
   const stationColor = STATION_COLORS[recipe.station_assignment.toUpperCase()] || STATION_COLORS.OTHER;
@@ -1942,49 +1954,264 @@ const GridCard = ({ recipe }: { recipe: Recipe }) => {
   );
 };
 
+const EMPTY_STEP_CHECKS: Record<number, boolean> = {};
+
+interface BriefingCardProps {
+  recipe: Recipe;
+  index: number;
+  total: number;
+  stationName: string;
+  stationColor: string;
+  stationTextColor: string;
+  recipeChecks: Record<number, boolean>;
+  onToggleCheck: (recipeId: string, stepIndex: number) => void;
+}
+
+const formatLabel = (value: string) => {
+  const trimmed = value.trim();
+  if (!trimmed) return trimmed;
+  return trimmed.charAt(0).toUpperCase() + trimmed.slice(1);
+};
+
+const BriefingCard = memo(({
+  recipe,
+  index,
+  total,
+  stationName,
+  stationColor,
+  stationTextColor,
+  recipeChecks,
+  onToggleCheck,
+}: BriefingCardProps) => {
+  const normalizedStation = stationName.trim().toUpperCase();
+  const visibleTags = (recipe.tags || []).filter(
+    (tag) => tag.trim() && tag.trim().toUpperCase() !== normalizedStation
+  );
+  const allergens = (recipe.allergens || []).filter((a) => a.trim());
+  const highlightSteps = (recipe.steps || [])
+    .map((step) => step.trim())
+    .filter(Boolean);
+  const visibleHighlights = highlightSteps.slice(0, 3);
+  const remainingStepsCount = Math.max(0, highlightSteps.length - visibleHighlights.length);
+
+  return (
+    <div
+      className="briefing-deck-card w-full h-full min-h-0 bg-surface rounded-[10px] p-5 flex flex-col overflow-hidden"
+      style={{ borderLeft: `5px solid ${stationColor}` }}
+    >
+      {(visibleTags.length > 0 || allergens.length > 0) && (
+        <div className="flex flex-wrap items-center justify-between gap-2 mb-3 shrink-0">
+          {visibleTags.length > 0 && (
+            <div className="flex flex-wrap gap-1.5">
+              {visibleTags.map((tag) => (
+                <span
+                  key={tag}
+                  className="text-[12px] font-mono font-semibold text-[var(--briefing-muted)] border border-[var(--briefing-border)] px-2 py-0.5 rounded-[4px] uppercase tracking-[0.06em] leading-snug"
+                >
+                  {tag}
+                </span>
+              ))}
+            </div>
+          )}
+          {allergens.length > 0 && (
+            <div className="flex flex-wrap gap-1.5" aria-label="Allergens">
+              {allergens.map((allergen) => (
+                <span
+                  key={allergen}
+                  className="inline-flex items-center gap-1.5 text-[12px] font-mono font-semibold px-2 py-0.5 rounded-full bg-[var(--briefing-chip-bg)] border border-[var(--briefing-chip-border)] text-[var(--briefing-chip-text)] tracking-[0.04em] leading-snug"
+                >
+                  <span
+                    aria-hidden="true"
+                    className={cn("w-2 h-2 rounded-full shrink-0", ALLERGEN_COLORS[allergen.toLowerCase()] || "bg-gray-400")}
+                  />
+                  {formatLabel(allergen)}
+                </span>
+              ))}
+            </div>
+          )}
+        </div>
+      )}
+
+      <h3 className="font-display text-[28px] sm:text-3xl font-extrabold uppercase tracking-[0.02em] text-text-1 mb-4 leading-[1.08] shrink-0">
+        {recipe.name}
+      </h3>
+
+      <div className="space-y-4 flex-1 min-h-0 overflow-y-auto scrollbar-hide pr-0.5">
+        {recipe.platingPhotoUrl && (
+          <img
+            src={recipe.platingPhotoUrl}
+            alt={`${recipe.name} plating reference`}
+            className="briefing-plating-banner"
+            loading="lazy"
+            decoding="async"
+          />
+        )}
+
+        <div className="space-y-2">
+          <p className="text-[12px] font-mono font-semibold text-[var(--briefing-muted)] uppercase tracking-[0.08em]">
+            Critical Specs
+          </p>
+          <div className="grid grid-cols-2 gap-3">
+            <div className="bg-[var(--briefing-row-bg)] p-3 rounded-[6px] border border-[var(--briefing-row-border)]">
+              <p className="text-[12px] font-mono font-medium text-[var(--briefing-muted)] uppercase tracking-[0.06em] mb-1">
+                Min Temp
+              </p>
+              <p className="text-xl font-bold font-mono text-[var(--briefing-temp-text)]">
+                {recipe.food_safety_metadata.min_temp}°F
+              </p>
+            </div>
+            <div className="bg-[var(--briefing-row-bg)] p-3 rounded-[6px] border border-[var(--briefing-row-border)]">
+              <p className="text-[12px] font-mono font-medium text-[var(--briefing-muted)] uppercase tracking-[0.06em] mb-1">
+                Hold Time
+              </p>
+              <p className="text-xl font-bold font-mono text-text-1">
+                {formatHoldTime(recipe.food_safety_metadata.hold_time, recipe.food_safety_metadata.hold_time_minutes)}
+              </p>
+            </div>
+          </div>
+        </div>
+
+        {visibleHighlights.length > 0 && (
+          <div className="space-y-2">
+            <p className="text-[12px] font-mono font-semibold text-[var(--briefing-muted)] uppercase tracking-[0.08em]">
+              Method Highlights (Tap to check)
+            </p>
+            <div className="space-y-2">
+              {visibleHighlights.map((step, i) => {
+                const isChecked = Boolean(recipeChecks[i]);
+                return (
+                  <button
+                    key={i}
+                    type="button"
+                    onClick={() => onToggleCheck(recipe.id, i)}
+                    aria-pressed={isChecked}
+                    className={cn(
+                      "w-full min-h-[56px] flex items-start gap-3 px-3 py-3 rounded-[6px] border text-left transition-colors cursor-pointer",
+                      isChecked
+                        ? "bg-[var(--color-green-bg)] border-[var(--teal)]"
+                        : "bg-[var(--briefing-row-bg)] border-[var(--briefing-row-border)] hover:border-[var(--briefing-muted)]"
+                    )}
+                  >
+                    <span
+                      className={cn(
+                        "w-5 h-5 mt-0.5 rounded-[4px] border-[1.5px] flex items-center justify-center shrink-0",
+                        isChecked
+                          ? "bg-[var(--teal)] border-[var(--teal)] text-white"
+                          : "border-[var(--briefing-muted)] bg-surface text-transparent"
+                      )}
+                    >
+                      <Check className="w-3.5 h-3.5" />
+                    </span>
+                    <p className={cn("text-sm text-text-1 leading-snug", isChecked && "line-through opacity-70")}>
+                      <span className="font-mono font-semibold mr-1.5" style={{ color: stationTextColor }}>
+                        {i + 1}.
+                      </span>
+                      {step}
+                    </p>
+                  </button>
+                );
+              })}
+              {remainingStepsCount > 0 && (
+                <p className="text-[12px] font-mono text-[var(--briefing-muted)] pl-1">
+                  + {remainingStepsCount} more {remainingStepsCount === 1 ? "step" : "steps"} in full recipe
+                </p>
+              )}
+            </div>
+          </div>
+        )}
+      </div>
+
+      <div className="mt-4 pt-3 border-t border-[var(--briefing-border)] space-y-2.5 shrink-0">
+        <p className="text-[12px] font-mono font-semibold text-[var(--briefing-muted)] uppercase tracking-[0.08em]">
+          Card {index + 1} of {total}
+        </p>
+        <Link
+          to={`/recipe/${recipe.id}`}
+          className="w-full min-h-[48px] inline-flex items-center justify-center gap-2 rounded-[8px] px-4 font-display text-base font-extrabold uppercase tracking-[0.06em] bg-[var(--briefing-vault-bg)] text-[var(--briefing-vault-text)] hover:opacity-90 transition-opacity"
+        >
+          Open Full Vault <ArrowRight className="w-4 h-4 shrink-0" />
+        </Link>
+      </div>
+    </div>
+  );
+});
+BriefingCard.displayName = "BriefingCard";
+
 const QuickReferenceDeck = ({ recipes, onClose, stationName }: { recipes: Recipe[], onClose: () => void, stationName: string }) => {
   const [currentIndex, setCurrentIndex] = useState(0);
-  const [direction, setDirection] = useState(0);
-  const [briefingChecks, setBriefingChecks] = useState<Record<string, boolean>>({});
+  const [briefingChecks, setBriefingChecks] = useState<Record<string, Record<number, boolean>>>({});
+  const [jumpSheetOpen, setJumpSheetOpen] = useState(false);
   const trackedDeckOpensRef = useRef<Set<string>>(new Set());
+  const scrollerRef = useRef<HTMLDivElement | null>(null);
+  const progressFillRef = useRef<HTMLDivElement | null>(null);
+  const currentIndexRef = useRef(0);
+  const scrollSettleTimerRef = useRef<number | null>(null);
+  const rafIdRef = useRef<number | null>(null);
 
-  const slideVariants = {
-    enter: (direction: number) => ({
-      x: direction > 0 ? 300 : -300,
-      opacity: 0,
-      scale: 0.8,
-      rotate: direction > 0 ? 10 : -10
-    }),
-    center: {
-      zIndex: 1,
-      x: 0,
-      opacity: 1,
-      scale: 1,
-      rotate: 0
-    },
-    exit: (direction: number) => ({
-      zIndex: 0,
-      x: direction < 0 ? 300 : -300,
-      opacity: 0,
-      scale: 0.8,
-      rotate: direction < 0 ? 10 : -10
-    })
-  };
-
-  const swipeConfidenceThreshold = 10000;
-  const swipePower = (offset: number, velocity: number) => {
-    return Math.abs(offset) * velocity;
-  };
-
-  const paginate = (newDirection: number) => {
-    if (currentIndex + newDirection >= 0 && currentIndex + newDirection < recipes.length) {
-      setDirection(newDirection);
-      setCurrentIndex(prev => prev + newDirection);
-    }
-  };
-
+  currentIndexRef.current = currentIndex;
+  const total = recipes.length;
   const currentRecipe = recipes[currentIndex];
-  const stationColor = STATION_COLORS[stationName.toUpperCase()] || STATION_COLORS.OTHER;
+  const stationKey = stationName.trim().toUpperCase();
+  const stationColor = STATION_COLORS[stationKey] || STATION_COLORS.OTHER;
+  const stationTextColor = STATION_TEXT_COLORS[stationKey] || STATION_TEXT_COLORS.OTHER;
+
+  const updateProgressBar = useCallback((fraction: number) => {
+    const el = progressFillRef.current;
+    if (!el) return;
+    const clamped = Math.max(0, Math.min(1, fraction));
+    el.style.transform = `scaleX(${clamped})`;
+  }, []);
+
+  const scrollToIndex = useCallback((targetIndex: number, behavior: ScrollBehavior = "smooth") => {
+    const scroller = scrollerRef.current;
+    if (!scroller || total === 0) return;
+    const clamped = Math.max(0, Math.min(total - 1, targetIndex));
+    const slideWidth = scroller.clientWidth;
+    if (slideWidth <= 0) return;
+    scroller.scrollTo({ left: clamped * slideWidth, behavior });
+    if (behavior === "auto" && clamped !== currentIndexRef.current) {
+      currentIndexRef.current = clamped;
+      setCurrentIndex(clamped);
+    }
+    updateProgressBar(total > 0 ? (clamped + 1) / total : 0);
+  }, [total, updateProgressBar]);
+
+  const paginate = useCallback((newDirection: number) => {
+    const next = currentIndexRef.current + newDirection;
+    if (next >= 0 && next < total) {
+      currentIndexRef.current = next;
+      setCurrentIndex(next);
+      scrollToIndex(next, "smooth");
+    }
+  }, [total, scrollToIndex]);
+
+  const handleJumpSelect = useCallback((deckIndex: number) => {
+    scrollToIndex(deckIndex, "auto");
+  }, [scrollToIndex]);
+
+  const handleToggleCheck = useCallback((recipeId: string, stepIndex: number) => {
+    setBriefingChecks((prev) => {
+      const existing = prev[recipeId] || {};
+      return {
+        ...prev,
+        [recipeId]: {
+          ...existing,
+          [stepIndex]: !existing[stepIndex],
+        },
+      };
+    });
+  }, []);
+
+  useEffect(() => {
+    if (currentIndex >= total && total > 0) {
+      setCurrentIndex(total - 1);
+      currentIndexRef.current = total - 1;
+    }
+  }, [total, currentIndex]);
+
+  useEffect(() => {
+    updateProgressBar(total > 0 ? (currentIndex + 1) / total : 0);
+  }, [currentIndex, total, updateProgressBar]);
 
   useEffect(() => {
     if (!currentRecipe?.id || trackedDeckOpensRef.current.has(currentRecipe.id)) return;
@@ -1992,202 +2219,233 @@ const QuickReferenceDeck = ({ recipes, onClose, stationName }: { recipes: Recipe
     void recordRecipeOpen(currentRecipe);
   }, [currentRecipe]);
 
+  useEffect(() => {
+    const scroller = scrollerRef.current;
+    if (!scroller) return;
+
+    const commitSettledIndex = () => {
+      const slideWidth = scroller.clientWidth;
+      if (slideWidth <= 0 || total === 0) return;
+      const settled = Math.max(0, Math.min(total - 1, Math.round(scroller.scrollLeft / slideWidth)));
+      if (settled !== currentIndexRef.current) {
+        currentIndexRef.current = settled;
+        setCurrentIndex(settled);
+      }
+      updateProgressBar((settled + 1) / total);
+    };
+
+    const handleScroll = () => {
+      if (rafIdRef.current === null) {
+        rafIdRef.current = window.requestAnimationFrame(() => {
+          rafIdRef.current = null;
+          const slideWidth = scroller.clientWidth;
+          if (slideWidth > 0 && total > 0) {
+            const floatIdx = scroller.scrollLeft / slideWidth;
+            updateProgressBar((floatIdx + 1) / total);
+          }
+        });
+      }
+      if (scrollSettleTimerRef.current !== null) {
+        window.clearTimeout(scrollSettleTimerRef.current);
+      }
+      scrollSettleTimerRef.current = window.setTimeout(() => {
+        scrollSettleTimerRef.current = null;
+        commitSettledIndex();
+      }, 120);
+    };
+
+    const handleScrollEnd = () => {
+      if (scrollSettleTimerRef.current !== null) {
+        window.clearTimeout(scrollSettleTimerRef.current);
+        scrollSettleTimerRef.current = null;
+      }
+      commitSettledIndex();
+    };
+
+    scroller.addEventListener("scroll", handleScroll, { passive: true });
+    scroller.addEventListener("scrollend", handleScrollEnd as EventListener, { passive: true });
+
+    const resizeObserver = typeof ResizeObserver !== "undefined"
+      ? new ResizeObserver(() => {
+          const slideWidth = scroller.clientWidth;
+          if (slideWidth > 0) {
+            scroller.scrollLeft = currentIndexRef.current * slideWidth;
+          }
+        })
+      : null;
+    resizeObserver?.observe(scroller);
+
+    return () => {
+      scroller.removeEventListener("scroll", handleScroll);
+      scroller.removeEventListener("scrollend", handleScrollEnd as EventListener);
+      resizeObserver?.disconnect();
+      if (scrollSettleTimerRef.current !== null) {
+        window.clearTimeout(scrollSettleTimerRef.current);
+        scrollSettleTimerRef.current = null;
+      }
+      if (rafIdRef.current !== null) {
+        window.cancelAnimationFrame(rafIdRef.current);
+        rafIdRef.current = null;
+      }
+    };
+  }, [total, updateProgressBar]);
+
+  useEffect(() => {
+    if (jumpSheetOpen) return;
+    const handleKeyDown = (e: KeyboardEvent) => {
+      const target = e.target as HTMLElement | null;
+      if (target && (target.tagName === "INPUT" || target.tagName === "TEXTAREA" || target.tagName === "SELECT" || target.isContentEditable)) {
+        return;
+      }
+      if (e.key === "ArrowRight") {
+        e.preventDefault();
+        paginate(1);
+      } else if (e.key === "ArrowLeft") {
+        e.preventDefault();
+        paginate(-1);
+      } else if (e.key === "Escape") {
+        e.preventDefault();
+        onClose();
+      }
+    };
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, [paginate, onClose, jumpSheetOpen]);
+
   return (
-    <div className="fixed inset-0 z-[100] bg-base/95 backdrop-blur-xl flex flex-col items-center justify-center p-6">
-      <div className="absolute top-8 left-8 flex items-center gap-3">
-        <div 
-          className="w-3 h-3 rounded-[4px]" 
-          style={{ backgroundColor: stationColor }}
-        />
-        <h2 className="font-display text-2xl font-extrabold uppercase tracking-[0.06em] text-text-1">
-          {stationName} <span className="text-text-2 ml-2">Briefing</span>
-        </h2>
-      </div>
+    <div className="briefing-deck-shell fixed inset-0 z-[100] bg-base flex flex-col overflow-hidden">
+      <header className="w-full max-w-md mx-auto flex items-center justify-between gap-3 mb-3 shrink-0">
+        <div className="flex items-center gap-2.5 min-w-0 flex-1">
+          <span
+            aria-hidden="true"
+            className="w-3 h-3 rounded-[4px] shrink-0"
+            style={{ backgroundColor: stationColor }}
+          />
+          <h2 className="font-display text-2xl font-extrabold uppercase tracking-[0.06em] text-text-1 leading-tight truncate">
+            {stationName} <span className="text-[var(--briefing-muted)]">Briefing</span>
+          </h2>
+        </div>
 
-      <button 
-        type="button"
-        onClick={onClose}
-        aria-label="Close briefing"
-        className="absolute top-6 right-6 min-w-[44px] min-h-[44px] p-2.5 bg-surface border-[1.5px] border-text-1 rounded-[6px] text-text-1 hover:bg-elevated transition-colors flex items-center justify-center cursor-pointer"
-      >
-        <X className="w-5 h-5" />
-      </button>
-
-      <div className="relative w-full max-w-md aspect-[3/4] flex items-center justify-center">
-        <AnimatePresence initial={false} custom={direction}>
-          <motion.div
-            key={currentIndex}
-            custom={direction}
-            variants={slideVariants}
-            initial="enter"
-            animate="center"
-            exit="exit"
-            transition={{
-              x: { type: "spring", stiffness: 300, damping: 30 },
-              opacity: { duration: 0.2 }
-            }}
-            drag="x"
-            dragConstraints={{ left: 0, right: 0 }}
-            dragElastic={1}
-            onDragEnd={(e, { offset, velocity }) => {
-              const swipe = swipePower(offset.x, velocity.x);
-
-              if (swipe < -swipeConfidenceThreshold) {
-                paginate(1);
-              } else if (swipe > swipeConfidenceThreshold) {
-                paginate(-1);
-              }
-            }}
-            className="absolute inset-0 bg-surface border-[1.5px] border-text-1 rounded-[8px] p-7 shadow-xl flex flex-col overflow-hidden"
-            style={{ borderLeft: `6px solid ${stationColor}` }}
+        <div className="flex items-center gap-2 shrink-0">
+          <button
+            type="button"
+            onClick={() => setJumpSheetOpen(true)}
+            aria-label="Jump to recipe"
+            aria-haspopup="dialog"
+            aria-expanded={jumpSheetOpen}
+            className="min-h-[48px] px-3 bg-surface border border-[var(--briefing-border)] rounded-[8px] text-text-1 font-display text-sm font-bold uppercase tracking-[0.06em] hover:bg-elevated transition-colors inline-flex items-center gap-1.5 shrink-0 cursor-pointer"
           >
-            <div className="flex justify-between items-start mb-5">
-              <div className="flex flex-wrap gap-2">
-                {currentRecipe.tags.map(tag => (
-                  <span key={tag} className="text-[10px] font-mono font-bold text-text-2 border border-border px-2 py-0.5 rounded-[4px] uppercase tracking-wider">
-                    {tag}
-                  </span>
-                ))}
-              </div>
-              <div className="flex gap-1.5">
-                {currentRecipe.allergens?.map(allergen => (
-                  <div 
-                    key={allergen} 
-                    className={cn("w-2.5 h-2.5 rounded-full", ALLERGEN_COLORS[allergen.toLowerCase()] || "bg-gray-400")}
-                    title={allergen}
-                  />
-                ))}
-              </div>
-            </div>
+            <Search className="w-4 h-4 shrink-0" aria-hidden="true" />
+            <span>Jump to</span>
+          </button>
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label="Close briefing"
+            className="min-w-[44px] min-h-[44px] p-2 bg-surface border border-[var(--briefing-border)] rounded-[8px] text-text-1 hover:bg-elevated transition-colors flex items-center justify-center shrink-0 cursor-pointer"
+          >
+            <X className="w-5 h-5" />
+          </button>
+        </div>
+      </header>
 
-            <h3 className="font-display text-3xl font-extrabold uppercase tracking-[0.01em] text-text-1 mb-4 leading-tight">
-              {currentRecipe.name}
-            </h3>
-
-            <div className="space-y-5 flex-1 overflow-y-auto scrollbar-hide">
-              {currentRecipe.platingPhotoUrl && (
-                <img
-                  src={currentRecipe.platingPhotoUrl}
-                  alt={`${currentRecipe.name} plating reference`}
-                  className="briefing-plating-banner"
+      <div
+        ref={scrollerRef}
+        role="region"
+        aria-label={`${stationName} briefing cards`}
+        className="flex-1 min-h-0 w-full max-w-md mx-auto flex overflow-x-auto overflow-y-hidden snap-x snap-mandatory scrollbar-hide"
+        style={{
+          WebkitOverflowScrolling: "touch",
+          overscrollBehaviorX: "contain",
+        }}
+      >
+        {recipes.map((recipe, idx) => {
+          const isMounted = Math.abs(idx - currentIndex) <= 1;
+          return (
+            <div
+              key={recipe.id}
+              aria-hidden={idx !== currentIndex}
+              className="w-full h-full min-h-0 shrink-0 snap-center snap-always"
+            >
+              {isMounted && (
+                <BriefingCard
+                  recipe={recipe}
+                  index={idx}
+                  total={total}
+                  stationName={stationName}
+                  stationColor={stationColor}
+                  stationTextColor={stationTextColor}
+                  recipeChecks={briefingChecks[recipe.id] || EMPTY_STEP_CHECKS}
+                  onToggleCheck={handleToggleCheck}
                 />
               )}
-              <div className="space-y-2">
-                <p className="text-[10px] font-mono text-text-2 uppercase tracking-widest font-bold">Critical Specs</p>
-                <div className="grid grid-cols-2 gap-3">
-                  <div className="bg-base p-3 rounded-[6px] border-[1.5px] border-border">
-                    <p className="text-[9px] font-mono text-text-2 uppercase mb-1">Min Temp</p>
-                    <p className="text-xl font-bold font-mono text-amber">{currentRecipe.food_safety_metadata.min_temp}°F</p>
-                  </div>
-                  <div className="bg-base p-3 rounded-[6px] border-[1.5px] border-border">
-                    <p className="text-[9px] font-mono text-text-2 uppercase mb-1">Hold Time</p>
-                    <p className="text-xl font-bold font-mono text-text-1">
-                      {formatHoldTime(currentRecipe.food_safety_metadata.hold_time, currentRecipe.food_safety_metadata.hold_time_minutes)}
-                    </p>
-                  </div>
-                </div>
-              </div>
-
-              <div className="space-y-2">
-                <p className="text-[10px] font-mono text-text-2 uppercase tracking-widest font-bold">Method Highlights (Tap to check)</p>
-                <div className="space-y-2">
-                  {currentRecipe.steps.slice(0, 3).map((step, i) => {
-                    const checkKey = `${currentRecipe.id}:${i}`;
-                    const isChecked = Boolean(briefingChecks[checkKey]);
-                    return (
-                      <button
-                        key={i}
-                        type="button"
-                        onClick={() =>
-                          setBriefingChecks((prev) => ({
-                            ...prev,
-                            [checkKey]: !prev[checkKey],
-                          }))
-                        }
-                        aria-pressed={isChecked}
-                        className={cn(
-                          "w-full min-h-[44px] flex items-start gap-2.5 p-2.5 rounded-[6px] border text-left transition-colors cursor-pointer",
-                          isChecked
-                            ? "bg-[var(--color-green-bg)] border-[var(--teal)]"
-                            : "bg-base border-border hover:border-text-1"
-                        )}
-                      >
-                        <span
-                          className={cn(
-                            "w-5 h-5 mt-0.5 rounded-[4px] border-[1.5px] flex items-center justify-center shrink-0",
-                            isChecked
-                              ? "bg-[var(--teal)] border-[var(--teal)] text-white"
-                              : "border-text-1 bg-surface text-transparent"
-                          )}
-                        >
-                          <Check className="w-3.5 h-3.5" />
-                        </span>
-                        <p className={cn("text-sm text-text-1 leading-snug", isChecked && "line-through opacity-65")}>
-                          <span className="font-mono font-semibold text-text-2 mr-1.5">{i + 1}.</span>
-                          {step}
-                        </p>
-                      </button>
-                    );
-                  })}
-                  {currentRecipe.steps.length > 3 && (
-                    <p className="text-[10px] font-mono text-text-2 italic pl-1">+ {currentRecipe.steps.length - 3} more steps in full recipe</p>
-                  )}
-                </div>
-              </div>
             </div>
-
-            <div className="mt-6 pt-5 border-t border-border flex justify-between items-center">
-              <p className="text-[11px] font-mono font-semibold text-text-2 uppercase tracking-widest">
-                Card {currentIndex + 1} of {recipes.length}
-              </p>
-              <Link 
-                to={`/recipe/${currentRecipe.id}`}
-                className="inline-flex items-center gap-2 min-h-[44px] font-display text-base font-extrabold uppercase tracking-[0.06em]"
-                style={{ color: stationColor }}
-              >
-                Open Full Vault <ArrowRight className="w-4 h-4" />
-              </Link>
-            </div>
-          </motion.div>
-        </AnimatePresence>
+          );
+        })}
       </div>
 
-      <div className="mt-10 flex items-center gap-8">
-        <button 
-          type="button"
-          onClick={() => paginate(-1)}
-          disabled={currentIndex === 0}
-          aria-label="Previous card"
-          className="min-w-[44px] min-h-[44px] p-3 bg-surface border-[1.5px] border-text-1 rounded-[6px] text-text-1 hover:bg-elevated disabled:opacity-25 transition-all cursor-pointer flex items-center justify-center"
-        >
-          <ArrowLeft className="w-5 h-5" />
-        </button>
-        <div className="flex gap-2">
-          {recipes.map((_, idx) => (
-            <div 
-              key={idx}
-              className={cn(
-                "w-2 h-2 rounded-[4px] transition-all duration-300",
-                idx === currentIndex ? "w-6" : "bg-border-hi"
-              )}
-              style={{ backgroundColor: idx === currentIndex ? stationColor : undefined }}
+      <footer className="w-full max-w-md mx-auto mt-3 space-y-3 shrink-0">
+        <div className="space-y-1.5">
+          <div
+            role="progressbar"
+            aria-label="Briefing progress"
+            aria-valuemin={1}
+            aria-valuemax={total}
+            aria-valuenow={currentIndex + 1}
+            className="w-full h-1.5 rounded-full bg-[var(--briefing-progress-track)] overflow-hidden"
+          >
+            <div
+              ref={progressFillRef}
+              className="w-full h-full origin-left rounded-full will-change-transform"
+              style={{
+                backgroundColor: stationTextColor,
+                transform: `scaleX(${total > 0 ? (currentIndex + 1) / total : 0})`,
+              }}
             />
-          ))}
+          </div>
+          <p className="text-[12px] font-mono font-semibold text-[var(--briefing-muted)] uppercase tracking-[0.08em] text-center">
+            Card {currentIndex + 1} of {total}
+          </p>
         </div>
-        <button 
-          type="button"
-          onClick={() => paginate(1)}
-          disabled={currentIndex === recipes.length - 1}
-          aria-label="Next card"
-          className="min-w-[44px] min-h-[44px] p-3 bg-surface border-[1.5px] border-text-1 rounded-[6px] text-text-1 hover:bg-elevated disabled:opacity-25 transition-all cursor-pointer flex items-center justify-center"
-        >
-          <ArrowRight className="w-5 h-5" />
-        </button>
-      </div>
 
-      <p className="mt-6 text-[10px] font-mono text-text-2 uppercase tracking-[0.2em]">
-        Swipe or use arrows to navigate
-      </p>
+        <div className="grid grid-cols-2 gap-3">
+          <button
+            type="button"
+            onClick={() => paginate(-1)}
+            disabled={currentIndex === 0}
+            aria-label="Previous card"
+            className="min-h-[48px] px-4 bg-surface border border-[var(--briefing-border)] rounded-[8px] text-text-1 font-display text-base font-bold uppercase tracking-[0.06em] hover:bg-elevated disabled:opacity-35 transition-opacity cursor-pointer inline-flex items-center justify-center gap-2"
+          >
+            <ArrowLeft className="w-4 h-4 shrink-0" />
+            <span>Previous</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => paginate(1)}
+            disabled={currentIndex === total - 1}
+            aria-label="Next card"
+            className="min-h-[48px] px-4 bg-surface border border-[var(--briefing-border)] rounded-[8px] text-text-1 font-display text-base font-bold uppercase tracking-[0.06em] hover:bg-elevated disabled:opacity-35 transition-opacity cursor-pointer inline-flex items-center justify-center gap-2"
+          >
+            <span>Next</span>
+            <ArrowRight className="w-4 h-4 shrink-0" />
+          </button>
+        </div>
+
+        <p className="briefing-keyboard-hint text-[12px] font-mono text-[var(--briefing-muted)] uppercase tracking-[0.08em] text-center">
+          Use left and right arrow keys to navigate
+        </p>
+      </footer>
+
+      <BriefingJumpSheet
+        open={jumpSheetOpen}
+        stationName={stationName}
+        stationColor={stationColor}
+        stationTextColor={stationTextColor}
+        recipes={recipes}
+        currentIndex={currentIndex}
+        onSelect={handleJumpSelect}
+        onClose={() => setJumpSheetOpen(false)}
+      />
     </div>
   );
 };
