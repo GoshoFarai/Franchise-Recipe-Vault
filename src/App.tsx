@@ -42,7 +42,8 @@ import {
   Play,
   Pause,
   RotateCcw,
-  ClipboardList
+  ClipboardList,
+  SlidersHorizontal
 } from "lucide-react";
 import { motion, AnimatePresence } from "motion/react";
 import { clsx, type ClassValue } from "clsx";
@@ -51,7 +52,7 @@ import ReactMarkdown from "react-markdown";
 import { auth, db, isFirebaseConfigured } from "./firebase";
 import { InstallPrompt } from "./components/InstallPrompt";
 import { BriefingJumpSheet } from "./components/BriefingJumpSheet";
-import { ThemeToggleSwitch } from "./components/ThemeToggleSwitch";
+import { HomeFilterSheet } from "./components/HomeFilterSheet";
 import { 
   onAuthStateChanged, 
   signInWithPopup,
@@ -86,7 +87,7 @@ import { ShowAndTellTour } from "./components/ShowAndTellTour";
 import { AboutLegalScreen } from "./components/AboutLegalScreen";
 import { TermsAcceptanceBanner } from "./components/TermsAcceptanceBanner";
 import { PrepListModal } from "./components/PrepListModal";
-import { LEGAL_COPY } from "./constants/legal";
+import { LEGAL_COPY, formatRoleDisplayName } from "./constants/legal";
 import { CUP_MEASURE_LEGEND, hasCupMeasureUnits } from "./data/pastaChartImport";
 
 // --- Utility ---
@@ -1040,7 +1041,8 @@ const Header = () => {
 
   const fullName = user.displayName || user.email || "User";
   const userRole = userProfile?.role || null;
-  const userTriggerLabel = userRole ? `${fullName} — ${userRole}` : fullName;
+  const roleDisplay = userRole ? formatRoleDisplayName(userRole) : null;
+  const userTriggerLabel = roleDisplay ? `${fullName} — ${roleDisplay}` : fullName;
 
   return (
     <header className="app-header">
@@ -1055,8 +1057,6 @@ const Header = () => {
           <InstallPrompt />
 
           <div className="flex-1 min-w-0 flex items-center justify-end gap-2">
-            <ThemeToggleSwitch theme={theme} onToggle={toggleTheme} />
-
             <div className="header-user-anchor" style={{ maxWidth: "100%" }}>
               <button
                 type="button"
@@ -1071,7 +1071,7 @@ const Header = () => {
               >
                 <span className="user-trigger-text">
                   <span className="user-trigger-name">{fullName}</span>
-                  {userRole && <span className="user-trigger-role">{userRole}</span>}
+                  {roleDisplay && <span className="user-trigger-role">{roleDisplay}</span>}
                 </span>
                 {isAdmin && pendingUsersCount > 0 && (
                   <span
@@ -1109,6 +1109,23 @@ const Header = () => {
                       )}
                     </Link>
                   )}
+
+                  <button
+                    type="button"
+                    onClick={() => {
+                      toggleTheme();
+                      setIsDropdownOpen(false);
+                    }}
+                    className="dropdown-item"
+                  >
+                    <span className="dropdown-item-icon" aria-hidden="true">
+                      {theme === "dark" ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4" />}
+                    </span>
+                    <span>Theme</span>
+                    <span className="ml-auto font-mono text-[11px] font-semibold uppercase tracking-[0.06em] text-[var(--color-text-2)]">
+                      {theme === "dark" ? "Dark" : "Light"}
+                    </span>
+                  </button>
 
                   <ReplayTourMenuItem onAfterClick={() => setIsDropdownOpen(false)} />
 
@@ -1646,9 +1663,6 @@ const QuickAISearch = ({ recipes = [], externalSearch = null, cardRef }: QuickAI
               <h2 className="ask-vault-title">
                 {greetingText}
               </h2>
-              <p className="ask-vault-sub">
-                Steps, temps, allergens. Straight from your recipes.
-              </p>
             </div>
           </div>
 
@@ -2443,8 +2457,12 @@ const RecipeList = () => {
     return saved ? JSON.parse(saved) : {};
   });
   const [showPrepList, setShowPrepList] = useState(false);
+  const [isFilterSheetOpen, setIsFilterSheetOpen] = useState(false);
+  const filterButtonRef = useRef<HTMLButtonElement | null>(null);
   const { user, userProfile, isAdmin, pendingUsersCount, can } = useAuth();
   const canEditRecipes = isAdmin || can("editRecipes");
+  const activeFilterCount = (selectedTag ? 1 : 0) + excludedAllergens.length;
+  const allergenOptions = useMemo(() => Object.keys(ALLERGEN_COLORS), []);
 
   useEffect(() => {
     localStorage.setItem('rv-station-collapse', JSON.stringify(collapsedStations));
@@ -2638,82 +2656,85 @@ const RecipeList = () => {
 
       {/* Recipes Section */}
       <section aria-label="Recipes" className="kitchen-recipes-section">
-        <div className="recipes-section-header flex-wrap gap-2">
+        {/* Heading row */}
+        <div className="recipes-section-header">
           <h2 className="recipes-section-title">RECIPES</h2>
-          <div className="flex items-center gap-2 shrink-0">
-            <button
-              type="button"
-              onClick={() => setShowPrepList(true)}
-              className="min-h-[44px] px-3.5 rounded-[6px] border-[1.5px] border-[var(--color-text-1)] bg-[var(--color-surface)] text-[var(--color-text-1)] font-display text-sm md:text-base font-extrabold uppercase tracking-[0.06em] inline-flex items-center gap-1.5 hover:bg-[var(--color-elevated)] cursor-pointer whitespace-nowrap"
-              aria-label="Open batch prep list"
-            >
-              <ClipboardList className="w-4 h-4 shrink-0" aria-hidden="true" />
-              <span>Prep list</span>
-            </button>
-            {canEditRecipes && (
-              <Link to="/add" className="btn-new-recipe">
-                <Plus className="w-5 h-5 btn-new-recipe-icon" strokeWidth={2.5} aria-hidden="true" />
-                <span>New recipe</span>
-              </Link>
-            )}
-          </div>
-        </div>
-
-        {/* Category Filters */}
-        <div className="category-chips-row scrollbar-hide">
-          <button 
+          <button
+            ref={filterButtonRef}
             type="button"
-            onClick={() => setSelectedTag(null)}
-            className={cn("category-chip", !selectedTag && "active")}
+            onClick={() => setIsFilterSheetOpen(true)}
+            aria-haspopup="dialog"
+            aria-expanded={isFilterSheetOpen}
+            className="kitchen-filter-btn"
           >
-            All
+            <SlidersHorizontal className="w-4 h-4 shrink-0" aria-hidden="true" />
+            <span>Filter</span>
+            {activeFilterCount > 0 && (
+              <span
+                aria-label={`${activeFilterCount} active`}
+                className="kitchen-filter-badge"
+              >
+                {activeFilterCount}
+              </span>
+            )}
           </button>
-          {allTags.map(tag => (
-            <button 
-              type="button"
-              key={tag}
-              onClick={() => setSelectedTag(selectedTag === tag ? null : tag)}
-              className={cn("category-chip", selectedTag === tag && "active")}
-            >
-              {tag}
-            </button>
-          ))}
         </div>
 
-        {/* Live Line Allergen Exclusion Filter */}
-        <div className="allergen-filter-bar" aria-label="Exclude allergens">
-          <div className="allergen-filter-header">
-            <span className="allergen-filter-label">
-              Exclude Allergens {excludedAllergens.length > 0 ? `(${excludedAllergens.length} hidden)` : ""}
-            </span>
-            {excludedAllergens.length > 0 && (
+        {/* Action row */}
+        <div className={cn("kitchen-action-row", canEditRecipes ? "grid-cols-2" : "grid-cols-1")}>
+          <button
+            type="button"
+            onClick={() => setShowPrepList(true)}
+            className="kitchen-action-prep"
+            aria-label="Open batch prep list"
+          >
+            <ClipboardList className="w-5 h-5 shrink-0" aria-hidden="true" />
+            <span>Prep list</span>
+          </button>
+          {canEditRecipes && (
+            <Link to="/add" className="btn-new-recipe kitchen-action-new">
+              <Plus className="w-5 h-5 btn-new-recipe-icon" strokeWidth={2.5} aria-hidden="true" />
+              <span>New recipe</span>
+            </Link>
+          )}
+        </div>
+
+        {/* Active filter chip row */}
+        {activeFilterCount > 0 && (
+          <div className="kitchen-active-chips scrollbar-hide" aria-label="Active filters">
+            {selectedTag && (
               <button
                 type="button"
-                onClick={() => setExcludedAllergens([])}
-                className="allergen-filter-clear"
+                onClick={() => setSelectedTag(null)}
+                aria-label={`Remove ${selectedTag} filter`}
+                className="kitchen-active-chip"
               >
-                Clear exclusions
+                <span>{selectedTag}</span>
+                <X className="w-4 h-4 shrink-0" aria-hidden="true" />
               </button>
             )}
+            {excludedAllergens.map((allergen) => (
+              <button
+                key={allergen}
+                type="button"
+                onClick={() => toggleExcludedAllergen(allergen)}
+                aria-label={`Remove No ${allergen} filter`}
+                className="kitchen-active-chip"
+              >
+                <span>{`No ${allergen}`}</span>
+                <X className="w-4 h-4 shrink-0" aria-hidden="true" />
+              </button>
+            ))}
           </div>
-          <div className="allergen-filter-row scrollbar-hide">
-            {Object.keys(ALLERGEN_COLORS).map((allergen) => {
-              const isExcluded = excludedAllergens.includes(allergen);
-              return (
-                <button
-                  key={allergen}
-                  type="button"
-                  onClick={() => toggleExcludedAllergen(allergen)}
-                  aria-pressed={isExcluded}
-                  className={cn("allergen-filter-chip", isExcluded && "excluded")}
-                >
-                  <span className={cn("w-2 h-2 rounded-full shrink-0", ALLERGEN_COLORS[allergen])} />
-                  <span className="allergen-filter-name">{isExcluded ? `No ${allergen}` : allergen}</span>
-                </button>
-              );
-            })}
+        )}
+
+        {/* Safety note (shown only when an allergen is excluded) */}
+        {excludedAllergens.length > 0 && (
+          <div className="kitchen-safety-note" role="note">
+            <Info className="w-4 h-4 shrink-0 mt-[1px]" aria-hidden="true" />
+            <p>Based on recipe data. Confirm with the kitchen before serving a guest with an allergy.</p>
           </div>
-        </div>
+        )}
 
         {/* Station Sections */}
         <div className="station-bands-stack">
@@ -2799,13 +2820,48 @@ const RecipeList = () => {
           })}
 
           {stationsToRender.length === 0 && (
-            <div className="py-20 text-center border border-dashed border-border rounded-[8px]">
-              <ChefHat className="w-12 h-12 text-text-3 mx-auto mb-4 opacity-20" />
-              <p className="text-text-3 font-mono text-xs uppercase tracking-widest">No recipes found in the vault.</p>
+            <div className="py-16 px-4 text-center border border-dashed border-[var(--kitchen-rule-section)] rounded-[8px]">
+              <ChefHat className="w-12 h-12 text-text-3 mx-auto mb-3 opacity-30" aria-hidden="true" />
+              {activeFilterCount > 0 ? (
+                <div className="space-y-4">
+                  <p className="text-[var(--color-text-1)] font-medium text-base">
+                    No recipes match these filters
+                  </p>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setSelectedTag(null);
+                      setExcludedAllergens([]);
+                    }}
+                    className="min-h-[44px] px-5 rounded-[6px] border border-[var(--kitchen-border-chip)] bg-transparent text-[var(--color-text-1)] font-display text-base font-bold uppercase tracking-[0.06em] cursor-pointer hover:bg-black/5 dark:hover:bg-white/10 transition-colors"
+                  >
+                    Clear filters
+                  </button>
+                </div>
+              ) : (
+                <p className="text-text-3 font-mono text-xs uppercase tracking-widest">No recipes found in the vault.</p>
+              )}
             </div>
           )}
         </div>
       </section>
+
+      <HomeFilterSheet
+        open={isFilterSheetOpen}
+        onClose={() => setIsFilterSheetOpen(false)}
+        triggerRef={filterButtonRef}
+        categories={allTags}
+        selectedCategory={selectedTag}
+        onSelectCategory={setSelectedTag}
+        allergens={allergenOptions}
+        excludedAllergens={excludedAllergens}
+        onToggleAllergen={toggleExcludedAllergen}
+        onClearAll={() => {
+          setSelectedTag(null);
+          setExcludedAllergens([]);
+        }}
+        matchCount={filteredRecipes.length}
+      />
 
       <PrepListModal
         isOpen={showPrepList}

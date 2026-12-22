@@ -4,6 +4,21 @@ export const FRANCHISE_NAME = "Del Forno";
 export const CONTACT_EMAIL = "goshofarai@yahoo.com";
 export const TERMS_VERSION = 1;
 
+export const ROLE_DISPLAY_NAMES: Record<string, string> = {
+  admin: "Admin",
+  manager: "Manager",
+  chef: "Chef",
+  staff: "Staff",
+};
+
+export function formatRoleDisplayName(role: string | null | undefined): string {
+  const trimmed = (role || "").trim();
+  if (!trimmed) return "";
+  const mapped = ROLE_DISPLAY_NAMES[trimmed.toLowerCase()];
+  if (mapped) return mapped;
+  return trimmed.charAt(0).toUpperCase() + trimmed.slice(1);
+}
+
 export const LEGAL_COPY = {
   menuLabel: "About and legal",
   pageTitle: "About and legal",

@@ -17,6 +17,13 @@
   --kitchen-role:    #AEB6BE;
   --kitchen-radius:  6px;
   --kitchen-radius-band: 8px;
+  --sheet-bg: #F6F5F1;
+  --sheet-ink: #1F2428;
+  --sheet-ink-contrast: #FFFFFF;
+  --sheet-muted: #59616A;
+  --sheet-divider: #C3C8CD;
+  --sheet-chip-border: #A9B0B7;
+  --sheet-note-bg: #ECEBE7;
 
   --dark:        #1F2428;
   --white:       #ffffff;
@@ -111,6 +118,13 @@
   --color-text-2: #AEB6BE;
   --color-text-3: #90909b;
   --color-red: #E45A65;
+  --sheet-bg: #1c1c21;
+  --sheet-ink: #FAF8F3;
+  --sheet-ink-contrast: #141619;
+  --sheet-muted: #AEB6BE;
+  --sheet-divider: #383842;
+  --sheet-chip-border: #4f5560;
+  --sheet-note-bg: #26262c;
 }
 
 html, body {
@@ -712,11 +726,16 @@ main {
 .ask-vault-title {
   font-family: var(--font-body);
   color: var(--color-text-1);
-  font-size: 22px;
+  font-size: 24px;
   font-weight: 600;
-  line-height: 1.25;
+  line-height: 30px;
   text-transform: none;
-  letter-spacing: -0.015em;
+  letter-spacing: -0.01em;
+  margin-bottom: 12px;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
 }
 .ask-vault-sub {
   font-family: var(--font-body);
@@ -752,12 +771,12 @@ main {
   flex-direction: column;
   justify-content: center;
   width: 100%;
-  min-height: 56px;
+  min-height: 52px;
   background: var(--kitchen-input-bg);
   border: 1px solid rgba(31, 36, 40, 0.14);
-  border-radius: 28px;
-  padding: 5px 6px 5px 18px;
-  box-shadow: 0 4px 16px rgba(31, 36, 40, 0.06), 0 1px 2px rgba(31, 36, 40, 0.04);
+  border-radius: 6px;
+  padding: 3px 4px 3px 14px;
+  box-shadow: 0 2px 8px rgba(31, 36, 40, 0.05);
   transition: border-color 180ms ease, box-shadow 180ms ease, background-color 180ms ease;
 }
 .vault-command-bar:focus-within {
@@ -852,7 +871,7 @@ main {
   height: 44px;
   min-width: 44px;
   min-height: 44px;
-  border-radius: 9999px;
+  border-radius: 6px;
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -897,9 +916,9 @@ main {
   cursor: not-allowed;
 }
 
-/* Circular pill controls scoped to Home Check a spec */
+/* 6px radius controls scoped to Home Check a spec */
 .ai-search-container .btn-voice-input {
-  border-radius: 9999px;
+  border-radius: 6px;
   background: rgba(31, 36, 40, 0.06);
   color: var(--color-text-1);
 }
@@ -918,7 +937,7 @@ main {
   color: #ffffff;
 }
 .ai-search-container .btn-ask-ai {
-  border-radius: 9999px;
+  border-radius: 6px;
   background: var(--kitchen-accent);
   color: var(--kitchen-ink);
 }
@@ -1006,35 +1025,34 @@ main {
   justify-content: center;
   height: 44px;
   min-height: 44px;
-  padding: 0 16px;
-  border-radius: 9999px;
+  padding: 0 14px;
+  border-radius: 6px;
   font-family: var(--font-body);
   font-size: 14px;
   font-weight: 500;
   text-transform: none;
   letter-spacing: normal;
   color: var(--color-text-1);
-  background: var(--color-surface);
-  border: 1px solid rgba(31, 36, 40, 0.12);
-  box-shadow: 0 1px 3px rgba(31, 36, 40, 0.04);
+  background: transparent;
+  border: 1px solid #A9B0B7;
+  box-shadow: none;
   cursor: pointer;
   white-space: nowrap;
   flex-shrink: 0;
-  transition: background-color 150ms ease, border-color 150ms ease, transform 120ms ease, box-shadow 150ms ease;
+  transition: background-color 150ms ease, border-color 150ms ease, transform 120ms ease;
 }
 .dark .glass-prompt-chip {
-  background: var(--color-surface);
-  border-color: var(--color-border-hi);
+  background: transparent;
+  border-color: var(--sheet-chip-border);
   box-shadow: none;
 }
 .glass-prompt-chip:hover:not(:disabled) {
-  background: #ffffff;
-  border-color: rgba(224, 112, 58, 0.45);
-  box-shadow: 0 3px 10px rgba(31, 36, 40, 0.07);
+  background: rgba(31, 36, 40, 0.05);
+  border-color: var(--kitchen-ink);
 }
 .dark .glass-prompt-chip:hover:not(:disabled) {
-  background: var(--color-elevated);
-  border-color: rgba(224, 112, 58, 0.55);
+  background: rgba(250, 248, 243, 0.08);
+  border-color: var(--color-text-1);
 }
 .glass-prompt-chip:active:not(:disabled) {
   transform: scale(0.97);
@@ -3119,3 +3137,207 @@ main {
     display: block;
   }
 }
+
+/* Home Recipes controls & Filter Bottom Sheet */
+.kitchen-filter-btn {
+  height: 44px;
+  min-height: 44px;
+  padding: 0 14px;
+  border-radius: 6px;
+  border: 1px solid #A9B0B7;
+  background: transparent;
+  color: var(--color-text-1);
+  font-family: var(--font-body);
+  font-size: 14px;
+  font-weight: 600;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  white-space: nowrap;
+  flex-shrink: 0;
+  cursor: pointer;
+  transition: background-color 150ms ease, border-color 150ms ease;
+}
+.kitchen-filter-btn:hover {
+  background: rgba(31, 36, 40, 0.05);
+}
+.dark .kitchen-filter-btn {
+  border-color: var(--sheet-chip-border);
+}
+.dark .kitchen-filter-btn:hover {
+  background: rgba(250, 248, 243, 0.08);
+}
+.kitchen-filter-badge {
+  min-width: 22px;
+  height: 22px;
+  padding: 0 6px;
+  border-radius: 9999px;
+  background: #E0703A;
+  color: #1F2428;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.kitchen-action-row {
+  display: grid;
+  gap: 10px;
+  margin-bottom: 12px;
+}
+.kitchen-action-prep {
+  width: 100%;
+  height: 48px;
+  min-height: 48px;
+  padding: 0 16px;
+  border-radius: 6px;
+  border: none;
+  background: #1F2428;
+  color: #FFFFFF;
+  font-family: var(--font-display);
+  font-size: 18px;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: opacity 150ms ease;
+}
+.kitchen-action-prep:hover {
+  opacity: 0.92;
+}
+.dark .kitchen-action-prep {
+  background: #FAF8F3;
+  color: #141619;
+}
+
+.btn-new-recipe.kitchen-action-new {
+  width: 100%;
+  height: 48px;
+  min-height: 48px;
+  padding: 0 16px;
+  border-radius: 6px;
+  background: transparent;
+  border: 1.5px solid #1F2428;
+  color: #1F2428;
+  font-family: var(--font-display);
+  font-size: 18px;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background-color 150ms ease;
+}
+.btn-new-recipe.kitchen-action-new:hover {
+  background: rgba(31, 36, 40, 0.05);
+  opacity: 1;
+}
+.btn-new-recipe.kitchen-action-new .btn-new-recipe-icon {
+  color: #E0703A;
+}
+.dark .btn-new-recipe.kitchen-action-new {
+  border-color: #FAF8F3;
+  color: #FAF8F3;
+}
+.dark .btn-new-recipe.kitchen-action-new:hover {
+  background: rgba(250, 248, 243, 0.08);
+}
+
+.kitchen-active-chips {
+  display: flex;
+  flex-wrap: nowrap;
+  align-items: center;
+  gap: 8px;
+  overflow-x: auto;
+  margin: 0 -16px 12px -16px;
+  padding: 0 16px;
+}
+.kitchen-active-chip {
+  height: 44px;
+  min-height: 44px;
+  padding: 0 14px;
+  border-radius: 6px;
+  border: none;
+  background: #1F2428;
+  color: #FFFFFF;
+  font-family: var(--font-body);
+  font-size: 14px;
+  font-weight: 500;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  white-space: nowrap;
+  flex-shrink: 0;
+  cursor: pointer;
+  transition: opacity 150ms ease;
+}
+.kitchen-active-chip:hover {
+  opacity: 0.9;
+}
+.dark .kitchen-active-chip {
+  background: #FAF8F3;
+  color: #141619;
+}
+
+.kitchen-safety-note {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  margin-bottom: 12px;
+  color: var(--color-text-2);
+  font-family: var(--font-body);
+  font-size: 12.5px;
+  line-height: 1.4;
+}
+
+.home-filter-sheet {
+  background: var(--sheet-bg);
+  color: var(--sheet-ink);
+  box-shadow: 0 -10px 30px rgba(0, 0, 0, 0.2);
+}
+.home-sheet-chip {
+  min-height: 44px;
+  padding: 0 14px;
+  border-radius: 6px;
+  border: 1px solid var(--sheet-chip-border);
+  background: transparent;
+  color: var(--sheet-ink);
+  font-family: var(--font-body);
+  font-size: 14px;
+  font-weight: 500;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  cursor: pointer;
+  transition: background-color 140ms ease, border-color 140ms ease, color 140ms ease;
+}
+.home-sheet-chip:hover {
+  background: rgba(31, 36, 40, 0.05);
+}
+.dark .home-sheet-chip:hover {
+  background: rgba(250, 248, 243, 0.08);
+}
+.home-sheet-chip.active {
+  background: var(--sheet-ink);
+  border-color: var(--sheet-ink);
+  color: var(--sheet-ink-contrast);
+}
+.home-sheet-chip.active:hover {
+  opacity: 0.92;
+  background: var(--sheet-ink);
+}
+
