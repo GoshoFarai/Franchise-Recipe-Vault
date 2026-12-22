@@ -51,6 +51,7 @@ import ReactMarkdown from "react-markdown";
 import { auth, db, isFirebaseConfigured } from "./firebase";
 import { InstallPrompt } from "./components/InstallPrompt";
 import { BriefingJumpSheet } from "./components/BriefingJumpSheet";
+import { ThemeToggleSwitch } from "./components/ThemeToggleSwitch";
 import { 
   onAuthStateChanged, 
   signInWithPopup,
@@ -1053,38 +1054,41 @@ const Header = () => {
 
           <InstallPrompt />
 
-          <div className="header-user-anchor">
-            <button
-              type="button"
-              className="user-trigger"
-              onClick={(e) => {
-                e.stopPropagation();
-                setIsDropdownOpen(!isDropdownOpen);
-              }}
-              aria-expanded={isDropdownOpen}
-              aria-label={isAdmin && pendingUsersCount > 0 ? `${userTriggerLabel}, ${pendingUsersCount} pending approvals` : userTriggerLabel}
-              title={userTriggerLabel}
-            >
-              <span className="user-trigger-text">
-                <span className="user-trigger-name">{fullName}</span>
-                {userRole && <span className="user-trigger-role">{userRole}</span>}
-              </span>
-              {isAdmin && pendingUsersCount > 0 && (
-                <span
-                  aria-hidden="true"
-                  className="inline-flex items-center justify-center min-w-[20px] h-[20px] px-1.5 rounded-full bg-[var(--kitchen-accent)] text-[var(--kitchen-ink)] font-mono text-[11px] font-bold leading-none shrink-0"
-                >
-                  {pendingUsersCount}
-                </span>
-              )}
-              <ChevronDown className="user-trigger-chevron" aria-hidden="true" />
-            </button>
+          <div className="flex-1 min-w-0 flex items-center justify-end gap-2">
+            <ThemeToggleSwitch theme={theme} onToggle={toggleTheme} />
 
-            {isDropdownOpen && (
-              <div
-                onClick={(e) => e.stopPropagation()}
-                className="user-dropdown absolute right-0 top-full mt-2 z-50 bg-[var(--color-surface)] border-[1.5px] border-[var(--color-text-1)] rounded-[8px] shadow-xl p-1.5"
+            <div className="header-user-anchor" style={{ maxWidth: "100%" }}>
+              <button
+                type="button"
+                className="user-trigger"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  setIsDropdownOpen(!isDropdownOpen);
+                }}
+                aria-expanded={isDropdownOpen}
+                aria-label={isAdmin && pendingUsersCount > 0 ? `${userTriggerLabel}, ${pendingUsersCount} pending approvals` : userTriggerLabel}
+                title={userTriggerLabel}
               >
+                <span className="user-trigger-text">
+                  <span className="user-trigger-name">{fullName}</span>
+                  {userRole && <span className="user-trigger-role">{userRole}</span>}
+                </span>
+                {isAdmin && pendingUsersCount > 0 && (
+                  <span
+                    aria-hidden="true"
+                    className="inline-flex items-center justify-center min-w-[20px] h-[20px] px-1.5 rounded-full bg-[var(--kitchen-accent)] text-[var(--kitchen-ink)] font-mono text-[11px] font-bold leading-none shrink-0"
+                  >
+                    {pendingUsersCount}
+                  </span>
+                )}
+                <ChevronDown className="user-trigger-chevron" aria-hidden="true" />
+              </button>
+
+              {isDropdownOpen && (
+                <div
+                  onClick={(e) => e.stopPropagation()}
+                  className="user-dropdown absolute right-0 top-full mt-2 z-50 bg-[var(--color-surface)] border-[1.5px] border-[var(--color-text-1)] rounded-[8px] shadow-xl p-1.5"
+                >
                   <div className="dropdown-user-info border-b border-[var(--color-border)]">
                     <div className="dropdown-user-name whitespace-nowrap">{user.displayName}</div>
                     <div className="dropdown-user-role uppercase whitespace-nowrap">{isAdmin ? "ADMIN" : "OPERATOR"}</div>
@@ -1106,32 +1110,6 @@ const Header = () => {
                     </Link>
                   )}
 
-                  <button
-                    type="button"
-                    className="dropdown-item"
-                    onClick={() => {
-                      if (theme !== "dark") toggleTheme();
-                      setIsDropdownOpen(false);
-                    }}
-                  >
-                    <span className="dropdown-item-icon">🌙</span>
-                    <span>Dark Mode</span>
-                    {theme === "dark" && <Check className="ml-auto w-3.5 h-3.5 text-[#087A5F]" />}
-                  </button>
-
-                  <button
-                    type="button"
-                    className="dropdown-item"
-                    onClick={() => {
-                      if (theme !== "light") toggleTheme();
-                      setIsDropdownOpen(false);
-                    }}
-                  >
-                    <span className="dropdown-item-icon">☀️</span>
-                    <span>Light Mode</span>
-                    {theme === "light" && <Check className="ml-auto w-3.5 h-3.5 text-[#087A5F]" />}
-                  </button>
-
                   <ReplayTourMenuItem onAfterClick={() => setIsDropdownOpen(false)} />
 
                   <Link
@@ -1145,19 +1123,20 @@ const Header = () => {
 
                   <div className="h-[1px] bg-neutral-200 dark:bg-neutral-700 my-1.5 mx-2" />
 
-                <button
-                  type="button"
-                  onClick={() => {
-                    setIsDropdownOpen(false);
-                    handleLogout();
-                  }}
-                  className="dropdown-item danger"
-                >
-                  <span className="dropdown-item-icon">↗</span>
-                  <span>Logout</span>
-                </button>
-              </div>
-            )}
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setIsDropdownOpen(false);
+                      handleLogout();
+                    }}
+                    className="dropdown-item danger"
+                  >
+                    <span className="dropdown-item-icon">↗</span>
+                    <span>Logout</span>
+                  </button>
+                </div>
+              )}
+            </div>
           </div>
         </div>
       </div>
