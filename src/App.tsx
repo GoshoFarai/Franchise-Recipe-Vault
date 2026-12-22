@@ -43,14 +43,16 @@ import {
   Pause,
   RotateCcw,
   ClipboardList,
-  SlidersHorizontal
+  SlidersHorizontal,
+  Download
 } from "lucide-react";
 import { motion, AnimatePresence } from "motion/react";
 import { clsx, type ClassValue } from "clsx";
 import { twMerge } from "tailwind-merge";
 import ReactMarkdown from "react-markdown";
 import { auth, db, isFirebaseConfigured } from "./firebase";
-import { InstallPrompt } from "./components/InstallPrompt";
+import { usePwaInstall, IosInstallSheet } from "./components/InstallPrompt";
+import { SwUpdateBanner } from "./components/SwUpdateBanner";
 import { BriefingJumpSheet } from "./components/BriefingJumpSheet";
 import { HomeFilterSheet } from "./components/HomeFilterSheet";
 import { 
@@ -308,6 +310,40 @@ function clearCachedProfile(): void {
   }
 }
 
+const APP_AUTH_CACHE_KEYS = [
+  OFFLINE_PROFILE_STORAGE_KEY,
+  "rv-offline-recipes-v1",
+  "rv-prep-list-v1",
+  "rv-station-collapse",
+];
+
+const APP_AUTH_CACHE_PREFIXES = [
+  "rv-checked-steps-",
+  "rv-terms-acceptance-v1:",
+  "recipe-vault-greeting-idx:",
+];
+
+function clearAppAuthCache(): void {
+  if (typeof window === "undefined") return;
+  try {
+    APP_AUTH_CACHE_KEYS.forEach((key) => {
+      window.localStorage.removeItem(key);
+    });
+    const toRemove: string[] = [];
+    for (let i = 0; i < window.localStorage.length; i += 1) {
+      const key = window.localStorage.key(i);
+      if (key && APP_AUTH_CACHE_PREFIXES.some((prefix) => key.startsWith(prefix))) {
+        toRemove.push(key);
+      }
+    }
+    toRemove.forEach((key) => {
+      window.localStorage.removeItem(key);
+    });
+  } catch {
+    // ignore storage errors
+  }
+}
+
 function isOfflineFirestoreError(error: unknown): boolean {
   if (!error || typeof error !== "object") return false;
   const code = (error as { code?: string }).code;
@@ -366,6 +402,9 @@ const AuthProvider = ({ children }: { children: React.ReactNode }) => {
         const profile = userSnap.data() as UserProfile;
         setUserProfile(profile);
         setProfileSyncError(null);
+        if (profile.status === "rejected") {
+          clearAppAuthCache();
+        }
         saveCachedProfile(profile);
         // We don't redirect here anymore, AuthorizationGuard will handle it
       } else {
@@ -488,6 +527,9 @@ const AuthProvider = ({ children }: { children: React.ReactNode }) => {
               const latestProfile = snap.data() as UserProfile;
               setUserProfile(latestProfile);
               setIsAdmin(firebaseUser.email === adminEmail || latestProfile.role === "admin");
+              if (latestProfile.status === "rejected") {
+                clearAppAuthCache();
+              }
               saveCachedProfile(latestProfile);
             } else if (!fromCache) {
               void runProfileSync(firebaseUser);
@@ -499,7 +541,7 @@ const AuthProvider = ({ children }: { children: React.ReactNode }) => {
           // Fetch or create profile without blocking the live listener
           await runProfileSync(firebaseUser);
         } else {
-          clearCachedProfile();
+          clearAppAuthCache();
           setIsAdmin(false);
           setUserProfile(null);
         }
@@ -1011,8 +1053,15 @@ async function recordSearchQuery(rawQuery: string): Promise<void> {
 const Header = () => {
   const [isOnline, setIsOnline] = useState(navigator.onLine);
   const [isDropdownOpen, setIsDropdownOpen] = useState(false);
+  const [showIosInstallSheet, setShowIosInstallSheet] = useState(false);
   const { user, isAdmin, userProfile, pendingUsersCount } = useAuth();
   const { theme, toggleTheme } = useTheme();
+  const {
+    canInstallAndroid,
+    canShowIosGuide,
+    canShowInstallMenuItem,
+    promptAndroidInstall,
+  } = usePwaInstall();
 
   useEffect(() => {
     const handleOnline = () => setIsOnline(true);
@@ -1033,6 +1082,7 @@ const Header = () => {
   }, []);
 
   const handleLogout = () => {
+    clearAppAuthCache();
     sessionGreetingIndexByUid.clear();
     return signOut(auth);
   };
@@ -1045,6 +1095,7 @@ const Header = () => {
   const userTriggerLabel = roleDisplay ? `${fullName} — ${roleDisplay}` : fullName;
 
   return (
+    <>
     <header className="app-header">
       <div className="header-bar-inner">
         <div className="header-row-1">
@@ -1053,8 +1104,6 @@ const Header = () => {
               <h1 className="header-title">RECIPE VAULT</h1>
             </div>
           </Link>
-
-          <InstallPrompt />
 
           <div className="flex-1 min-w-0 flex items-center justify-end gap-2">
             <div className="header-user-anchor" style={{ maxWidth: "100%" }}>
@@ -1129,6 +1178,26 @@ const Header = () => {
 
                   <ReplayTourMenuItem onAfterClick={() => setIsDropdownOpen(false)} />
 
+                  {canShowInstallMenuItem && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setIsDropdownOpen(false);
+                        if (canInstallAndroid) {
+                          void promptAndroidInstall();
+                        } else if (canShowIosGuide) {
+                          setShowIosInstallSheet(true);
+                        }
+                      }}
+                      className="dropdown-item"
+                    >
+                      <span className="dropdown-item-icon" aria-hidden="true">
+                        <Download className="w-4 h-4" />
+                      </span>
+                      <span>Install app</span>
+                    </button>
+                  )}
+
                   <Link
                     to={ROUTES.ABOUT}
                     onClick={() => setIsDropdownOpen(false)}
@@ -1164,6 +1233,11 @@ const Header = () => {
         </div>
       )}
     </header>
+    <IosInstallSheet
+      open={showIosInstallSheet}
+      onClose={() => setShowIosInstallSheet(false)}
+    />
+    </>
   );
 };
 
@@ -4789,7 +4863,10 @@ const AuthorizationGuard = ({ children }: { children: React.ReactNode }) => {
 
           <div className="mt-8 pt-6 border-t border-border">
             <button 
-              onClick={() => signOut(auth)}
+              onClick={() => {
+                clearAppAuthCache();
+                void signOut(auth);
+              }}
               className="min-h-[44px] px-4 font-mono text-xs font-semibold text-text-2 hover:text-text-1 uppercase tracking-widest transition-colors cursor-pointer"
             >
               Sign out and try another account
@@ -5616,6 +5693,7 @@ export default function App() {
               </MainShell>
               <BottomNav />
               <TourHost />
+              <SwUpdateBanner />
             </Router>
           </TourContext.Provider>
         </AuthProvider>

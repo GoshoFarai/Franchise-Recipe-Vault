@@ -1,25 +1,20 @@
 {
   "name": "Recipe Vault",
-  "short_name": "RecipeVault",
-  "description": "Franchise standard kitchen recipe management",
+  "short_name": "Recipe Vault",
+  "description": "Recipes, briefings and allergen checks for the franchise.",
+  "id": "/",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",
   "orientation": "portrait",
-  "background_color": "#080808",
-  "theme_color": "#080808",
+  "background_color": "#ECEBE7",
+  "theme_color": "#2A2F34",
   "icons": [
     {
       "src": "/icons/icon-192.png",
       "sizes": "192x192",
       "type": "image/png",
       "purpose": "any"
-    },
-    {
-      "src": "/icons/icon-192-maskable.png",
-      "sizes": "192x192",
-      "type": "image/png",
-      "purpose": "maskable"
     },
     {
       "src": "/icons/icon-512.png",

@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512">
+  <rect width="512" height="512" fill="#2A2F34"/>
+  <!-- Centered classic chef hat (fits inside central 70% maskable safe zone: x 77..435, y 77..435) -->
+  <g fill="#FFFFFF">
+    <!-- Left puff -->
+    <circle cx="182" cy="224" r="66"/>
+    <!-- Right puff -->
+    <circle cx="330" cy="224" r="66"/>
+    <!-- Center top puff -->
+    <circle cx="256" cy="184" r="76"/>
+    <!-- Inner body connecting puffs down to brim -->
+    <rect x="172" y="216" width="168" height="106"/>
+    <!-- Lower hat band -->
+    <rect x="172" y="338" width="168" height="58" rx="14"/>
+    <!-- Square off top edge of lower band so it sits flush beneath the cut line -->
+    <rect x="172" y="338" width="168" height="22"/>
+  </g>
+</svg>
