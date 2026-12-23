@@ -3368,6 +3368,9 @@ select:focus-visible,
   outline: 2px solid var(--kitchen-accent);
   outline-offset: 2px;
 }
+.vault-command-input:focus-visible {
+  outline: none;
+}
 
 /* Tablet: 640px to 1023px */
 @media (min-width: 640px) {
