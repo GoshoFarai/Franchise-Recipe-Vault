@@ -52,6 +52,7 @@ export function BriefingJumpSheet({
   const [scrollTop, setScrollTop] = useState(0);
   const [viewportHeight, setViewportHeight] = useState(420);
   const listRef = useRef<HTMLDivElement | null>(null);
+  const dialogRef = useRef<HTMLDivElement | null>(null);
   const searchInputRef = useRef<HTMLInputElement | null>(null);
   const rafRef = useRef<number | null>(null);
 
@@ -71,6 +72,24 @@ export function BriefingJumpSheet({
         e.preventDefault();
         e.stopPropagation();
         onClose();
+        return;
+      }
+      if (e.key === "Tab" && dialogRef.current) {
+        const focusable = Array.from(
+          dialogRef.current.querySelectorAll<HTMLElement>(
+            'a[href], button:not([disabled]), textarea:not([disabled]), input:not([disabled]), select:not([disabled]), [tabindex]:not([tabindex="-1"])'
+          )
+        ).filter((el) => el.offsetParent !== null);
+        if (focusable.length === 0) return;
+        const first = focusable[0];
+        const last = focusable[focusable.length - 1];
+        if (e.shiftKey && document.activeElement === first) {
+          e.preventDefault();
+          last.focus();
+        } else if (!e.shiftKey && document.activeElement === last) {
+          e.preventDefault();
+          first.focus();
+        }
       }
     };
     window.addEventListener("keydown", handleKeyDown, true);
@@ -209,7 +228,7 @@ export function BriefingJumpSheet({
 
   return (
     <div
-      className="fixed inset-0 z-[120] flex flex-col justify-end"
+      className="fixed inset-0 z-[120] flex flex-col justify-end sm:items-center sm:justify-center sm:p-4"
       role="dialog"
       aria-modal="true"
       aria-label={`Jump to recipe in ${stationName}`}
@@ -221,11 +240,12 @@ export function BriefingJumpSheet({
       />
 
       <div
-        className="relative z-10 w-full max-w-md mx-auto bg-surface border border-[var(--briefing-border)] rounded-t-[16px] flex flex-col max-h-[82dvh] overflow-hidden"
+        ref={dialogRef}
+        className="relative z-10 w-full max-w-md sm:max-w-[520px] mx-auto bg-surface border border-[var(--briefing-border)] rounded-t-[16px] sm:rounded-[12px] flex flex-col max-h-[82dvh] overflow-hidden"
         style={{ paddingBottom: "max(12px, env(safe-area-inset-bottom))" }}
       >
         <div className="px-4 pt-3 pb-3 border-b border-[var(--briefing-border)] space-y-3 shrink-0">
-          <div className="w-10 h-1 rounded-full bg-[var(--briefing-border)] mx-auto" aria-hidden="true" />
+          <div className="w-10 h-1 rounded-full bg-[var(--briefing-border)] mx-auto sm:hidden" aria-hidden="true" />
           <div className="flex items-center justify-between gap-3">
             <div className="flex items-center gap-2.5 min-w-0">
               <span

@@ -224,7 +224,7 @@ export const AdminDashboard = () => {
   );
 
   return (
-    <div style={{ padding: '0 16px 32px', maxWidth: '820px', margin: '0 auto' }}>
+    <div className="admin-dashboard-shell" style={{ padding: '0 16px 32px', maxWidth: '820px', margin: '0 auto' }}>
 
       {/* Header */}
       <div style={{ marginBottom: '16px', paddingBottom: '14px', borderBottom: '1.5px solid var(--text-1)' }}>

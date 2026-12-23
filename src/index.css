@@ -3341,3 +3341,321 @@ main {
   background: var(--sheet-ink);
 }
 
+/* =====================================================================
+   Responsive Shell & Desktop Enhancements (phone < 640px stays untouched)
+   ===================================================================== */
+
+.home-filter-sidebar {
+  display: none;
+}
+
+/* Visible keyboard focus rings and pointer cursors */
+button,
+a,
+[role="button"] {
+  cursor: pointer;
+}
+button:disabled,
+[aria-disabled="true"] {
+  cursor: not-allowed;
+}
+button:focus-visible,
+a:focus-visible,
+input:focus-visible,
+textarea:focus-visible,
+select:focus-visible,
+[role="button"]:focus-visible {
+  outline: 2px solid var(--kitchen-accent);
+  outline-offset: 2px;
+}
+
+/* Tablet: 640px to 1023px */
+@media (min-width: 640px) {
+  .header-bar-inner {
+    max-width: 720px;
+    padding-left: 24px;
+    padding-right: 24px;
+  }
+
+  .app-shell-container {
+    width: 100%;
+    max-width: 720px;
+    margin-left: auto;
+    margin-right: auto;
+    padding-left: 24px;
+    padding-right: 24px;
+    box-sizing: border-box;
+  }
+
+  .admin-dashboard-shell {
+    padding-left: 0 !important;
+    padding-right: 0 !important;
+    max-width: 720px !important;
+  }
+
+  .station-bands-stack {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px;
+    align-items: start;
+  }
+
+  /* Expanded station spans both columns so recipe cards have room */
+  .station-section:not(.collapsed) {
+    grid-column: 1 / -1;
+  }
+
+  .markdown-body p,
+  .kitchen-safety-note p,
+  .ai-result-content p {
+    max-width: 70ch;
+  }
+}
+
+/* Desktop: 1024px and up */
+@media (min-width: 1024px) {
+  .header-bar-inner {
+    max-width: 1200px;
+    padding-left: 32px;
+    padding-right: 32px;
+  }
+
+  .app-shell-with-sidebar {
+    display: grid;
+    grid-template-columns: 240px minmax(0, 1fr);
+    grid-template-areas: "sidebar main";
+    min-height: calc(100dvh - 60px);
+    align-items: start;
+  }
+
+  .app-shell-with-sidebar > main {
+    grid-area: main;
+    min-width: 0;
+  }
+
+  .has-bottom-nav {
+    padding-bottom: 32px;
+  }
+
+  .app-shell-container {
+    max-width: 1200px;
+    padding-left: 32px;
+    padding-right: 32px;
+  }
+
+  /* Convert fixed bottom nav into a sticky 240px left sidebar */
+  .bottom-nav {
+    grid-area: sidebar;
+    position: sticky;
+    top: 60px;
+    left: auto;
+    right: auto;
+    bottom: auto;
+    height: calc(100dvh - 60px);
+    width: 240px;
+    border-top: none;
+    border-right: 1px solid var(--color-border);
+    padding: 20px 14px;
+    background: var(--color-surface);
+    z-index: 30;
+  }
+
+  .bottom-nav-inner {
+    max-width: none;
+    margin: 0;
+    padding: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 6px;
+  }
+
+  .bottom-nav-item,
+  .bottom-nav-ask {
+    justify-self: auto;
+    width: 100%;
+    min-height: 48px;
+    padding: 0 14px;
+    margin-top: 0;
+    flex-direction: row;
+    justify-content: flex-start;
+    align-items: center;
+    gap: 12px;
+    border-radius: 6px;
+    font-family: var(--font-display);
+    font-size: 16px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    color: var(--color-text-2);
+    background: transparent;
+    transition: background-color 150ms ease, color 150ms ease;
+  }
+
+  .bottom-nav-item:hover,
+  .bottom-nav-ask:hover {
+    background: rgba(31, 36, 40, 0.06);
+    color: var(--color-text-1);
+  }
+  .dark .bottom-nav-item:hover,
+  .dark .bottom-nav-ask:hover {
+    background: rgba(250, 248, 243, 0.08);
+  }
+
+  .bottom-nav-item.active,
+  .bottom-nav-ask.active {
+    background: var(--kitchen-ink);
+    color: #FFFFFF;
+  }
+  .dark .bottom-nav-item.active,
+  .dark .bottom-nav-ask.active {
+    background: #FAF8F3;
+    color: #141619;
+  }
+
+  /* Flatten floating Voice button into a normal sidebar row */
+  .bottom-nav-ask-circle {
+    width: auto;
+    height: auto;
+    min-width: 0;
+    min-height: 0;
+    border-radius: 0;
+    background: transparent !important;
+    border: none;
+    box-shadow: none;
+    color: inherit;
+    padding: 0;
+    transform: none !important;
+  }
+  .bottom-nav-ask-circle svg {
+    width: 20px;
+    height: 20px;
+  }
+  .bottom-nav-ask-label {
+    font-family: inherit;
+    font-size: inherit;
+    font-weight: inherit;
+    letter-spacing: inherit;
+    text-transform: inherit;
+    color: inherit;
+    margin-top: 0;
+  }
+
+  /* Home desktop: permanent filter sidebar + right column */
+  .home-desktop-layout {
+    display: grid;
+    grid-template-columns: 240px minmax(0, 1fr);
+    gap: 24px;
+    align-items: start;
+  }
+
+  .home-desktop-layout .station-bands-stack {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .home-filter-sidebar {
+    display: block;
+    position: sticky;
+    top: 84px;
+    padding: 18px;
+    border-radius: 8px;
+    border: 1px solid var(--sheet-divider);
+    background: var(--sheet-bg);
+    color: var(--sheet-ink);
+  }
+
+  .kitchen-filter-btn {
+    display: none;
+  }
+
+  .kitchen-active-chips {
+    margin-left: 0;
+    margin-right: 0;
+    padding-left: 0;
+    padding-right: 0;
+    flex-wrap: wrap;
+  }
+
+  .station-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 14px;
+  }
+
+  /* Recipe detail: Ingredients & Steps side by side */
+  .recipe-detail-split.has-steps {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr);
+    gap: 16px;
+    align-items: start;
+  }
+  .recipe-detail-split.has-steps > * + * {
+    margin-top: 0 !important;
+  }
+
+  /* Recipe form: 2 columns + sticky bottom action bar */
+  .recipe-form-body {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 28px 32px;
+    align-items: start;
+  }
+  .recipe-form-body > * + * {
+    margin-top: 0 !important;
+  }
+  .recipe-form-span-all {
+    grid-column: 1 / -1;
+  }
+  .recipe-form-actions {
+    position: sticky;
+    bottom: 0;
+    z-index: 20;
+    background: var(--color-surface);
+    box-shadow: 0 -6px 18px rgba(0, 0, 0, 0.08);
+  }
+
+  /* Shift SW update notice clear of the 240px sidebar */
+  .sw-update-banner {
+    left: 264px;
+    right: 24px;
+    bottom: 20px !important;
+  }
+
+  .admin-dashboard-shell {
+    max-width: 800px !important;
+  }
+}
+
+/* Desktop wide enough for 280px filter rail + 2-column station bands */
+@media (min-width: 1200px) {
+  .home-desktop-layout {
+    grid-template-columns: 280px minmax(0, 1fr);
+    gap: 28px;
+  }
+
+  .home-desktop-layout .station-bands-stack {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+/* Wide Desktop: 1400px and up */
+@media (min-width: 1400px) {
+  .station-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .bottom-nav-item,
+  .bottom-nav-ask,
+  .grid-card,
+  .kitchen-filter-btn,
+  .home-sheet-chip {
+    transition: none !important;
+  }
+  .grid-card:hover,
+  .grid-card:focus-visible {
+    transform: none !important;
+  }
+}
+
+

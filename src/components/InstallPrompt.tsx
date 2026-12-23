@@ -1,4 +1,4 @@
-import { useEffect, useState, useCallback } from 'react';
+import { useEffect, useState, useCallback, useRef } from 'react';
 import { Share, PlusSquare, X } from 'lucide-react';
 
 interface BeforeInstallPromptEvent extends Event {
@@ -93,19 +93,45 @@ interface IosInstallSheetProps {
 }
 
 export function IosInstallSheet({ open, onClose }: IosInstallSheetProps) {
+  const closeButtonRef = useRef<HTMLButtonElement | null>(null);
+  const dialogRef = useRef<HTMLDivElement | null>(null);
+
   useEffect(() => {
     if (!open) return;
     const prevOverflow = document.body.style.overflow;
     document.body.style.overflow = 'hidden';
 
+    const rafId = window.requestAnimationFrame(() => {
+      closeButtonRef.current?.focus();
+    });
+
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
         e.preventDefault();
         onClose();
+        return;
+      }
+      if (e.key === 'Tab' && dialogRef.current) {
+        const focusable = Array.from(
+          dialogRef.current.querySelectorAll<HTMLElement>(
+            'a[href], button:not([disabled]), textarea:not([disabled]), input:not([disabled]), select:not([disabled]), [tabindex]:not([tabindex="-1"])'
+          )
+        ).filter((el) => el.offsetParent !== null);
+        if (focusable.length === 0) return;
+        const first = focusable[0];
+        const last = focusable[focusable.length - 1];
+        if (e.shiftKey && document.activeElement === first) {
+          e.preventDefault();
+          last.focus();
+        } else if (!e.shiftKey && document.activeElement === last) {
+          e.preventDefault();
+          first.focus();
+        }
       }
     };
     window.addEventListener('keydown', handleKeyDown);
     return () => {
+      window.cancelAnimationFrame(rafId);
       document.body.style.overflow = prevOverflow;
       window.removeEventListener('keydown', handleKeyDown);
     };
@@ -115,7 +141,7 @@ export function IosInstallSheet({ open, onClose }: IosInstallSheetProps) {
 
   return (
     <div
-      className="fixed inset-0 z-[130] flex flex-col justify-end"
+      className="fixed inset-0 z-[130] flex flex-col justify-end sm:items-center sm:justify-center sm:p-4"
       role="dialog"
       aria-modal="true"
       aria-labelledby="ios-install-sheet-title"
@@ -126,12 +152,13 @@ export function IosInstallSheet({ open, onClose }: IosInstallSheetProps) {
         aria-hidden="true"
       />
       <div
-        className="home-filter-sheet relative z-10 w-full max-w-lg mx-auto rounded-t-[16px] overflow-hidden"
+        ref={dialogRef}
+        className="home-filter-sheet relative z-10 w-full max-w-lg sm:max-w-[520px] mx-auto rounded-t-[16px] sm:rounded-[12px] sm:border sm:border-[var(--sheet-divider)] overflow-hidden"
         style={{ paddingBottom: 'max(16px, env(safe-area-inset-bottom))' }}
       >
         <div className="px-4 pt-2.5 pb-3 border-b border-[var(--sheet-divider)]">
           <div
-            className="w-10 h-1 rounded-full bg-[var(--sheet-divider)] mx-auto mb-2.5"
+            className="w-10 h-1 rounded-full bg-[var(--sheet-divider)] mx-auto mb-2.5 sm:hidden"
             aria-hidden="true"
           />
           <div className="flex items-center justify-between gap-3">
@@ -142,6 +169,7 @@ export function IosInstallSheet({ open, onClose }: IosInstallSheetProps) {
               Install Recipe Vault
             </h2>
             <button
+              ref={closeButtonRef}
               type="button"
               onClick={onClose}
               aria-label="Close install instructions"

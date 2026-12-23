@@ -16,8 +16,8 @@ export const AboutLegalScreen: React.FC = () => {
   };
 
   return (
-    <div className="min-h-screen bg-[var(--color-base)] text-[var(--color-text-1)] px-4 py-6 pb-16">
-      <div className="max-w-2xl mx-auto w-full">
+    <div className="min-h-screen bg-[var(--color-base)] text-[var(--color-text-1)] px-4 sm:px-0 py-6 pb-16">
+      <div className="max-w-2xl sm:max-w-[720px] lg:max-w-[800px] mx-auto w-full">
         <button
           type="button"
           onClick={handleBack}
@@ -40,7 +40,7 @@ export const AboutLegalScreen: React.FC = () => {
               {section.paragraphs.map((paragraph, idx) => (
                 <p
                   key={idx}
-                  className="font-body text-[15px] leading-relaxed text-[var(--color-text-2)]"
+                  className="font-body text-[15px] leading-relaxed text-[var(--color-text-2)] max-w-[70ch]"
                 >
                   {paragraph}
                 </p>

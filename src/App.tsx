@@ -54,7 +54,7 @@ import { auth, db, isFirebaseConfigured } from "./firebase";
 import { usePwaInstall, IosInstallSheet } from "./components/InstallPrompt";
 import { SwUpdateBanner } from "./components/SwUpdateBanner";
 import { BriefingJumpSheet } from "./components/BriefingJumpSheet";
-import { HomeFilterSheet } from "./components/HomeFilterSheet";
+import { HomeFilterSheet, HomeFilterContent } from "./components/HomeFilterSheet";
 import { 
   onAuthStateChanged, 
   signInWithPopup,
@@ -2381,7 +2381,7 @@ const QuickReferenceDeck = ({ recipes, onClose, stationName }: { recipes: Recipe
 
   return (
     <div className="briefing-deck-shell fixed inset-0 z-[100] bg-base flex flex-col overflow-hidden">
-      <header className="w-full max-w-md mx-auto flex items-center justify-between gap-3 mb-3 shrink-0">
+      <header className="w-full max-w-md sm:max-w-[640px] mx-auto flex items-center justify-between gap-3 mb-3 shrink-0">
         <div className="flex items-center gap-2.5 min-w-0 flex-1">
           <span
             aria-hidden="true"
@@ -2420,7 +2420,7 @@ const QuickReferenceDeck = ({ recipes, onClose, stationName }: { recipes: Recipe
         ref={scrollerRef}
         role="region"
         aria-label={`${stationName} briefing cards`}
-        className="flex-1 min-h-0 w-full max-w-md mx-auto flex overflow-x-auto overflow-y-hidden snap-x snap-mandatory scrollbar-hide"
+        className="flex-1 min-h-0 w-full max-w-md sm:max-w-[640px] mx-auto flex overflow-x-auto overflow-y-hidden snap-x snap-mandatory scrollbar-hide"
         style={{
           WebkitOverflowScrolling: "touch",
           overscrollBehaviorX: "contain",
@@ -2451,7 +2451,7 @@ const QuickReferenceDeck = ({ recipes, onClose, stationName }: { recipes: Recipe
         })}
       </div>
 
-      <footer className="w-full max-w-md mx-auto mt-3 space-y-3 shrink-0">
+      <footer className="w-full max-w-md sm:max-w-[640px] mx-auto mt-3 space-y-3 shrink-0">
         <div className="space-y-1.5">
           <div
             role="progressbar"
@@ -2693,7 +2693,7 @@ const RecipeList = () => {
   const isApprovedUser = userProfile?.role === 'admin' || userProfile?.status === 'approved';
 
   return (
-    <div className="page-container kitchen-home-container max-w-7xl mx-auto px-4 pb-12 w-full box-sizing-border-box overflow-x-hidden">
+    <div className="page-container kitchen-home-container max-w-7xl sm:max-w-none mx-auto px-4 sm:px-0 pb-12 w-full box-sizing-border-box overflow-x-hidden">
       {isAdmin && pendingUsersCount > 0 && (
         <Link
           to={ROUTES.ADMIN}
@@ -2730,6 +2730,39 @@ const RecipeList = () => {
 
       {/* Recipes Section */}
       <section aria-label="Recipes" className="kitchen-recipes-section">
+        <div className="home-desktop-layout">
+          <aside className="home-filter-sidebar" aria-label="Filters">
+            <div className="flex items-center justify-between gap-2 pb-3 mb-4 border-b border-[var(--sheet-divider)]">
+              <h2 className="font-display text-xl font-extrabold uppercase tracking-[0.04em] text-[var(--color-text-1)] leading-none">
+                Filters
+              </h2>
+              {activeFilterCount > 0 && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setSelectedTag(null);
+                    setExcludedAllergens([]);
+                  }}
+                  className="min-h-[44px] px-2 font-mono text-xs font-semibold uppercase tracking-[0.06em] text-[var(--color-text-2)] hover:text-[var(--color-text-1)] cursor-pointer"
+                >
+                  Clear ({activeFilterCount})
+                </button>
+              )}
+            </div>
+            <div className="space-y-6">
+              <HomeFilterContent
+                categories={allTags}
+                selectedCategory={selectedTag}
+                onSelectCategory={setSelectedTag}
+                allergens={allergenOptions}
+                excludedAllergens={excludedAllergens}
+                onToggleAllergen={toggleExcludedAllergen}
+                headingIdPrefix="filter-rail"
+              />
+            </div>
+          </aside>
+
+          <div className="home-recipes-main min-w-0">
         {/* Heading row */}
         <div className="recipes-section-header">
           <h2 className="recipes-section-title">RECIPES</h2>
@@ -2917,6 +2950,8 @@ const RecipeList = () => {
               )}
             </div>
           )}
+        </div>
+          </div>
         </div>
       </section>
 
@@ -3188,7 +3223,7 @@ const RecipeForm = () => {
   }
 
   return (
-    <div className="max-w-4xl mx-auto px-4 py-8 w-full box-sizing-border-box">
+    <div className="max-w-4xl sm:max-w-[720px] lg:max-w-none mx-auto px-4 sm:px-0 py-8 w-full box-sizing-border-box">
       <button
         type="button"
         onClick={handleCancelBack}
@@ -3226,9 +3261,9 @@ const RecipeForm = () => {
           </div>
         ) : (
           <>
-            <div className="p-8 space-y-10">
+            <div className="p-8 space-y-10 recipe-form-body">
           {/* Recipe Type Selector */}
-          <div className="recipe-type-selector">
+          <div className="recipe-type-selector recipe-form-span-all">
             <button
               type="button"
               className={cn("recipe-type-btn", formData.type === 'menu' && "active")}
@@ -3749,7 +3784,7 @@ const RecipeForm = () => {
           </div>
         )}
 
-        <div className="p-6 md:p-8 border-t border-border bg-elevated/40 flex justify-end">
+        <div className="recipe-form-actions p-6 md:p-8 border-t border-border bg-elevated/40 flex justify-end">
           <button 
             type="submit"
             disabled={loading}
@@ -3980,7 +4015,7 @@ const RecipeDetail = () => {
     : `${formatQty(recipe.base_yield_quantity * yieldMultiplier)} ${recipe.base_yield_unit}`.trim();
 
   return (
-    <div className="max-w-3xl mx-auto px-4 pt-4 pb-12 w-full space-y-4">
+    <div className="max-w-3xl sm:max-w-[720px] lg:max-w-[800px] mx-auto px-4 sm:px-0 pt-4 pb-12 w-full space-y-4">
       {/* Top Bar */}
       <div className="flex items-center justify-between gap-2">
         <button
@@ -4280,8 +4315,9 @@ const RecipeDetail = () => {
         </section>
       )}
 
+      <div className={cn("recipe-detail-split space-y-4", recipe.steps.length > 0 && "has-steps")}>
       {/* Ingredients Card (with built-in clean scaler) */}
-      <section className="bg-surface border border-[var(--briefing-border)] rounded-[14px] overflow-hidden">
+      <section className="bg-surface border border-[var(--briefing-border)] rounded-[14px] overflow-hidden min-w-0">
         <div className="p-5 space-y-4 border-b border-[var(--briefing-border)]">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <h2 className="text-lg font-semibold text-text-1">Ingredients</h2>
@@ -4528,6 +4564,7 @@ const RecipeDetail = () => {
           </ol>
         </section>
       )}
+      </div>
 
       {/* Private Managerial Note */}
       {recipe.private_notes && canSeePrivateNotes && (
@@ -4629,7 +4666,7 @@ const AISearch = () => {
   ];
 
   return (
-    <div className="max-w-4xl mx-auto px-4 py-6 flex flex-col h-[calc(100dvh-164px)]">
+    <div className="max-w-4xl sm:max-w-[720px] mx-auto px-4 sm:px-6 py-6 flex flex-col h-[calc(100dvh-164px)] lg:h-[calc(100dvh-108px)] lg:my-6 lg:bg-surface lg:border lg:border-[var(--color-border)] lg:rounded-[12px] lg:shadow-sm">
       <div className="flex items-center gap-3.5 mb-6">
         <div className="w-[44px] h-[44px] bg-[var(--kitchen-accent)] text-[var(--kitchen-ink)] rounded-[6px] flex items-center justify-center shrink-0">
           <Sparkles className="w-5 h-5" />
@@ -5169,7 +5206,7 @@ const VoiceLookupScreen = () => {
   }, [recipes, voiceQuery]);
 
   return (
-    <div className="page-container max-w-3xl mx-auto px-4 pt-4 pb-12 w-full box-sizing-border-box">
+    <div className="page-container max-w-3xl sm:max-w-[720px] lg:max-w-[800px] mx-auto px-4 sm:px-0 pt-4 pb-12 w-full box-sizing-border-box">
       <div className="highlight-panel mb-4">
         <div className="flex items-center justify-between gap-3 mb-3">
           <div>
@@ -5388,7 +5425,7 @@ const BriefingScreen = () => {
   }, [stationGroups]);
 
   return (
-    <div className="page-container max-w-3xl mx-auto px-4 pb-12 w-full box-sizing-border-box">
+    <div className="page-container max-w-3xl sm:max-w-[720px] lg:max-w-[800px] mx-auto px-4 sm:px-0 pb-12 w-full box-sizing-border-box">
       <div className="highlight-panel">
         <div className="flex items-center justify-between gap-3 mb-4">
           <div>
@@ -5637,7 +5674,20 @@ const BottomNav = () => {
 
 const MainShell = ({ children }: { children: React.ReactNode }) => {
   const showBottomNav = useShowBottomNav();
-  return <main className={cn(showBottomNav && "has-bottom-nav")}>{children}</main>;
+  return (
+    <main className={cn(showBottomNav && "has-bottom-nav")}>
+      <div className="app-shell-container">{children}</div>
+    </main>
+  );
+};
+
+const AppFrame = ({ children }: { children: React.ReactNode }) => {
+  const showBottomNav = useShowBottomNav();
+  return (
+    <div className={cn("app-shell", showBottomNav && "app-shell-with-sidebar")}>
+      {children}
+    </div>
+  );
 };
 
 export default function App() {
@@ -5675,23 +5725,25 @@ export default function App() {
             <Router>
               <ScrollToTop />
               <Header />
-              <MainShell>
-                <Routes>
-                  <Route path={ROUTES.LOGIN} element={<Login />} />
-                  <Route path={ROUTES.HOME} element={<ProtectedRoute><AuthorizationGuard><RecipeList /></AuthorizationGuard></ProtectedRoute>} />
-                  <Route path={ROUTES.VOICE} element={<ProtectedRoute><AuthorizationGuard><VoiceLookupScreen /></AuthorizationGuard></ProtectedRoute>} />
-                  <Route path={ROUTES.BRIEFING} element={<ProtectedRoute><AuthorizationGuard><BriefingScreen /></AuthorizationGuard></ProtectedRoute>} />
-                  <Route path={ROUTES.BRIEFING_STATION} element={<ProtectedRoute><AuthorizationGuard><BriefingDeckScreen /></AuthorizationGuard></ProtectedRoute>} />
-                  <Route path={ROUTES.RECIPE} element={<ProtectedRoute><AuthorizationGuard><RecipeDetail /></AuthorizationGuard></ProtectedRoute>} />
-                  <Route path={ROUTES.SEARCH} element={<ProtectedRoute><AuthorizationGuard><AISearch /></AuthorizationGuard></ProtectedRoute>} />
-                  <Route path={ROUTES.ADD} element={<ProtectedRoute><AuthorizationGuard><RecipeForm /></AuthorizationGuard></ProtectedRoute>} />
-                  <Route path={ROUTES.EDIT} element={<ProtectedRoute><AuthorizationGuard><RecipeForm /></AuthorizationGuard></ProtectedRoute>} />
-                  <Route path={ROUTES.ADMIN} element={<ProtectedRoute><AuthorizationGuard><AdminGuard><AdminDashboard /></AdminGuard></AuthorizationGuard></ProtectedRoute>} />
-                  <Route path={ROUTES.ABOUT} element={<ProtectedRoute><AboutLegalScreen /></ProtectedRoute>} />
-                  <Route path="*" element={<Navigate to={ROUTES.HOME} replace />} />
-                </Routes>
-              </MainShell>
-              <BottomNav />
+              <AppFrame>
+                <MainShell>
+                  <Routes>
+                    <Route path={ROUTES.LOGIN} element={<Login />} />
+                    <Route path={ROUTES.HOME} element={<ProtectedRoute><AuthorizationGuard><RecipeList /></AuthorizationGuard></ProtectedRoute>} />
+                    <Route path={ROUTES.VOICE} element={<ProtectedRoute><AuthorizationGuard><VoiceLookupScreen /></AuthorizationGuard></ProtectedRoute>} />
+                    <Route path={ROUTES.BRIEFING} element={<ProtectedRoute><AuthorizationGuard><BriefingScreen /></AuthorizationGuard></ProtectedRoute>} />
+                    <Route path={ROUTES.BRIEFING_STATION} element={<ProtectedRoute><AuthorizationGuard><BriefingDeckScreen /></AuthorizationGuard></ProtectedRoute>} />
+                    <Route path={ROUTES.RECIPE} element={<ProtectedRoute><AuthorizationGuard><RecipeDetail /></AuthorizationGuard></ProtectedRoute>} />
+                    <Route path={ROUTES.SEARCH} element={<ProtectedRoute><AuthorizationGuard><AISearch /></AuthorizationGuard></ProtectedRoute>} />
+                    <Route path={ROUTES.ADD} element={<ProtectedRoute><AuthorizationGuard><RecipeForm /></AuthorizationGuard></ProtectedRoute>} />
+                    <Route path={ROUTES.EDIT} element={<ProtectedRoute><AuthorizationGuard><RecipeForm /></AuthorizationGuard></ProtectedRoute>} />
+                    <Route path={ROUTES.ADMIN} element={<ProtectedRoute><AuthorizationGuard><AdminGuard><AdminDashboard /></AdminGuard></AuthorizationGuard></ProtectedRoute>} />
+                    <Route path={ROUTES.ABOUT} element={<ProtectedRoute><AboutLegalScreen /></ProtectedRoute>} />
+                    <Route path="*" element={<Navigate to={ROUTES.HOME} replace />} />
+                  </Routes>
+                </MainShell>
+                <BottomNav />
+              </AppFrame>
               <TourHost />
               <SwUpdateBanner />
             </Router>

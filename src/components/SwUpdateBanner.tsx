@@ -74,7 +74,7 @@ export function SwUpdateBanner() {
     <div
       role="status"
       aria-live="polite"
-      className="fixed left-4 right-4 z-[115] max-w-md mx-auto flex items-center justify-between gap-3 px-4 py-2 rounded-[8px] bg-[#2A2F34] text-[#FFFFFF] border border-[#3E454C] shadow-lg"
+      className="sw-update-banner fixed left-4 right-4 z-[115] max-w-md mx-auto flex items-center justify-between gap-3 px-4 py-2 rounded-[8px] bg-[#2A2F34] text-[#FFFFFF] border border-[#3E454C] shadow-lg"
       style={{
         bottom: 'calc(76px + env(safe-area-inset-bottom))',
       }}

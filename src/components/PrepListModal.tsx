@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import {
   Check,
   ClipboardList,
@@ -116,6 +116,8 @@ export const PrepListModal: React.FC<PrepListModalProps> = ({
   const [quantities, setQuantities] = useState<Record<string, number>>(() => loadPersistedPrep().quantities);
   const [checked, setChecked] = useState<Record<string, boolean>>(() => loadPersistedPrep().checked);
   const [copied, setCopied] = useState(false);
+  const dialogRef = useRef<HTMLDivElement | null>(null);
+  const closeButtonRef = useRef<HTMLButtonElement | null>(null);
 
   useEffect(() => {
     try {
@@ -124,6 +126,45 @@ export const PrepListModal: React.FC<PrepListModalProps> = ({
       // ignore storage quota errors
     }
   }, [quantities, checked]);
+
+  useEffect(() => {
+    if (!isOpen) return;
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    const rafId = window.requestAnimationFrame(() => {
+      closeButtonRef.current?.focus();
+    });
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        e.preventDefault();
+        onClose();
+        return;
+      }
+      if (e.key === "Tab" && dialogRef.current) {
+        const focusable = Array.from(
+          dialogRef.current.querySelectorAll<HTMLElement>(
+            'a[href], button:not([disabled]), textarea:not([disabled]), input:not([disabled]), select:not([disabled]), [tabindex]:not([tabindex="-1"])'
+          )
+        ).filter((el) => el.offsetParent !== null);
+        if (focusable.length === 0) return;
+        const first = focusable[0];
+        const last = focusable[focusable.length - 1];
+        if (e.shiftKey && document.activeElement === first) {
+          e.preventDefault();
+          last.focus();
+        } else if (!e.shiftKey && document.activeElement === last) {
+          e.preventDefault();
+          first.focus();
+        }
+      }
+    };
+    window.addEventListener("keydown", handleKeyDown);
+    return () => {
+      window.cancelAnimationFrame(rafId);
+      document.body.style.overflow = prevOverflow;
+      window.removeEventListener("keydown", handleKeyDown);
+    };
+  }, [isOpen, onClose]);
 
   const stationOptions = useMemo(() => {
     const set = new Set<string>();
@@ -267,7 +308,10 @@ export const PrepListModal: React.FC<PrepListModalProps> = ({
       aria-modal="true"
       aria-label="Batch Prep List"
     >
-      <div className="bg-[var(--color-surface)] border-[1.5px] border-[var(--color-text-1)] rounded-[10px] w-full max-w-4xl max-h-[92vh] flex flex-col overflow-hidden shadow-2xl">
+      <div
+        ref={dialogRef}
+        className="bg-[var(--color-surface)] border-[1.5px] border-[var(--color-text-1)] rounded-[10px] w-full max-w-4xl sm:max-w-[800px] max-h-[92vh] flex flex-col overflow-hidden shadow-2xl"
+      >
         {/* Header */}
         <div className="flex items-start justify-between gap-3 p-4 md:p-5 border-b border-[var(--color-border)] bg-[var(--color-elevated)]/40">
           <div className="min-w-0">
@@ -282,6 +326,7 @@ export const PrepListModal: React.FC<PrepListModalProps> = ({
             </p>
           </div>
           <button
+            ref={closeButtonRef}
             type="button"
             onClick={onClose}
             aria-label="Close prep list"
