@@ -55,6 +55,7 @@ import { usePwaInstall, IosInstallSheet } from "./components/InstallPrompt";
 import { SwUpdateBanner } from "./components/SwUpdateBanner";
 import { BriefingJumpSheet } from "./components/BriefingJumpSheet";
 import { HomeFilterSheet, HomeFilterContent } from "./components/HomeFilterSheet";
+import { VaultLoadingScreen } from "./components/VaultLoadingScreen";
 import { 
   onAuthStateChanged, 
   signInWithPopup,
@@ -244,16 +245,12 @@ const PERMISSIONS = {
 };
 
 // --- Loading Spinner ---
-const LoadingSpinner = () => (
-  <div className="flex items-center justify-center min-h-screen bg-base">
-    <div className="flex flex-col items-center gap-4">
-      <Loader2 className="w-10 h-10 animate-spin text-green" />
-      <p className="text-[10px] font-mono text-text-3 uppercase tracking-[0.2em] animate-pulse">
-        Initializing Vault Access...
-      </p>
-    </div>
-  </div>
-);
+const LoadingSpinner = () => {
+  const { user, userProfile } = useAuth();
+  const userName = user ? user.displayName || user.email || "User" : null;
+  const userRole = userProfile?.role ? formatRoleDisplayName(userProfile.role) : null;
+  return <VaultLoadingScreen userName={userName} userRole={userRole} />;
+};
 
 // --- Auth Context ---
 interface AuthContextType {
@@ -2688,7 +2685,11 @@ const RecipeList = () => {
     };
   }, [user]);
 
-  if (loading) return <div className="flex justify-center py-20"><Loader2 className="w-8 h-8 animate-spin text-green" /></div>;
+  if (loading) {
+    const userName = user ? user.displayName || user.email || "User" : null;
+    const userRole = userProfile?.role ? formatRoleDisplayName(userProfile.role) : null;
+    return <VaultLoadingScreen userName={userName} userRole={userRole} />;
+  }
 
   const isApprovedUser = userProfile?.role === 'admin' || userProfile?.status === 'approved';
 
