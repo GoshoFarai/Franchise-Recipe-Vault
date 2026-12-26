@@ -194,10 +194,13 @@ export function VaultLoadingScreen({
       `}</style>
 
       {/* Anchored Top App Bar */}
-      <header className="w-full shrink-0 bg-[#161618] border-b border-white/[0.06] pt-[env(safe-area-inset-top)]">
+      <header
+        className="w-full shrink-0 border-b pt-[env(safe-area-inset-top)]"
+        style={{ backgroundColor: "#161618", borderBottomColor: "rgba(255, 255, 255, 0.06)" }}
+      >
         <div className="header-bar-inner">
           <div className="header-row-1">
-            <span className="header-title">RECIPE VAULT</span>
+            <span className="header-title" style={{ color: "#ffffff" }}>RECIPE VAULT</span>
             {userName && (
               <div className="flex items-center gap-1.5 min-w-0 max-w-[55%]">
                 <div className="flex flex-col items-end min-w-0">
@@ -210,7 +213,7 @@ export function VaultLoadingScreen({
                     </span>
                   )}
                 </div>
-                <ChevronDown className="w-[18px] h-[18px] text-white/90 shrink-0" aria-hidden="true" />
+                <ChevronDown className="w-[18px] h-[18px] shrink-0" style={{ color: "rgba(255, 255, 255, 0.9)" }} aria-hidden="true" />
               </div>
             )}
           </div>

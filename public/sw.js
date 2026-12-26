@@ -1,10 +1,13 @@
-const CACHE = 'recipe-vault-v2';
+const CACHE = 'recipe-vault-v3';
 const STATIC = ['/', '/index.html', '/manifest.json'];
 
 self.addEventListener('install', e => {
   e.waitUntil(
     caches.open(CACHE)
-      .then(c => c.addAll(STATIC))
+      .then(c => Promise.all(
+        STATIC.map(url => c.add(new Request(url, { cache: 'reload' })))
+      ))
+      .then(() => self.skipWaiting())
   );
 });
 
