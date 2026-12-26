@@ -1514,16 +1514,21 @@ const QuickAISearch = ({ recipes = [], externalSearch = null, cardRef }: QuickAI
 
   const syncTextareaHeight = () => {
     requestAnimationFrame(() => {
-      if (textareaRef.current) {
-        textareaRef.current.style.height = "auto";
-        textareaRef.current.style.height = `${textareaRef.current.scrollHeight}px`;
+      const el = textareaRef.current;
+      if (el) {
+        el.style.height = "auto";
+        const nextHeight = Math.min(el.scrollHeight, 140);
+        el.style.height = `${nextHeight}px`;
+        el.style.overflowY = el.scrollHeight > 140 ? "auto" : "hidden";
       }
     });
   };
 
   const resetTextareaHeight = () => {
-    if (textareaRef.current) {
-      textareaRef.current.style.height = "auto";
+    const el = textareaRef.current;
+    if (el) {
+      el.style.height = "auto";
+      el.style.overflowY = "hidden";
     }
   };
 
@@ -1741,85 +1746,67 @@ const QuickAISearch = ({ recipes = [], externalSearch = null, cardRef }: QuickAI
 
   return (
     <div ref={cardRef} className="w-full space-y-3">
-      <h1 className="font-body text-[24px] sm:text-[26px] font-semibold leading-[1.22] tracking-[-0.015em] text-[#f7f5f0]">
+      <h1 className="font-body text-[22px] font-semibold leading-[1.25] tracking-[-0.015em] text-[#f7f5f0]">
         {greetingText}
       </h1>
       <form
         onSubmit={handleSearch}
         className={cn(
-          "w-full rounded-[16px] bg-[#242427] border transition-colors",
-          "flex flex-col sm:flex-row sm:items-center sm:gap-2 px-3 pt-2 pb-2 sm:py-1.5 sm:pl-4 sm:pr-1.5",
+          "w-full min-h-[56px] rounded-[16px] bg-[#242427] border transition-colors",
+          "flex flex-row items-end gap-1 pl-4 pr-1 py-[3px]",
           isListening
             ? "border-[#f2a65a] shadow-[0_0_0_2px_rgba(242,166,90,0.22)]"
             : "border-white/[0.08] focus-within:border-[#f2a65a] focus-within:shadow-[0_0_0_2px_rgba(242,166,90,0.18)]"
         )}
       >
-        <div className="w-full sm:flex-1 sm:min-w-0 flex items-center">
-          <textarea
-            ref={textareaRef}
-            rows={1}
-            value={queryText}
-            onChange={(e) => {
-              setQueryText(e.target.value);
-              e.target.style.height = "auto";
-              e.target.style.height = `${e.target.scrollHeight}px`;
-            }}
-            onKeyDown={(e) => {
-              if (e.key === "Enter" && !e.shiftKey) {
-                e.preventDefault();
-                void handleSearch(e);
-              }
-            }}
-            placeholder={isListening ? "Listening… speak your question" : "How long do I hold chips?"}
-            className="vault-command-input"
-            aria-label="How long do I hold chips?"
-          />
-        </div>
+        <textarea
+          ref={textareaRef}
+          rows={1}
+          value={queryText}
+          onChange={(e) => {
+            setQueryText(e.target.value);
+            e.target.style.height = "auto";
+            const nextHeight = Math.min(e.target.scrollHeight, 140);
+            e.target.style.height = `${nextHeight}px`;
+            e.target.style.overflowY = e.target.scrollHeight > 140 ? "auto" : "hidden";
+          }}
+          onKeyDown={(e) => {
+            if (e.key === "Enter" && !e.shiftKey) {
+              e.preventDefault();
+              void handleSearch(e);
+            }
+          }}
+          placeholder={isListening ? "Listening…" : "Ask about a recipe"}
+          className="vault-command-input flex-1 min-w-0 my-[3px]"
+          aria-label="Ask about a recipe"
+        />
 
-        <div className="flex items-center justify-end gap-1.5 sm:shrink-0">
-          {queryText.length > 0 && !loading && (
-            <button
-              type="button"
-              onClick={() => {
-                setQueryText("");
-                resetTextareaHeight();
-                textareaRef.current?.focus();
-              }}
-              className="min-w-[48px] min-h-[48px] mr-auto sm:mr-0 flex items-center justify-center rounded-[12px] text-[#c5c1b8] hover:text-[#f7f5f0] hover:bg-white/[0.06] transition-colors cursor-pointer shrink-0"
-              aria-label="Clear search text"
-              title="Clear"
-            >
-              <X className="w-4 h-4" />
-            </button>
+        <button
+          type="button"
+          onClick={handleToggleVoice}
+          disabled={loading}
+          className={cn(
+            "w-[48px] h-[48px] min-w-[48px] min-h-[48px] rounded-[12px] flex items-center justify-center transition-colors cursor-pointer shrink-0 disabled:opacity-50",
+            isListening
+              ? "bg-[#f2a65a] text-[#161618]"
+              : "text-[#c5c1b8] hover:text-[#f7f5f0] hover:bg-white/[0.06]"
           )}
+          aria-label={isListening ? "Stop voice dictation" : "Start voice dictation"}
+          aria-pressed={isListening}
+          title={isListening ? "Stop listening" : "Speak your question"}
+        >
+          {isListening ? <MicOff className="w-5 h-5" /> : <Mic className="w-5 h-5" />}
+        </button>
 
-          <button
-            type="button"
-            onClick={handleToggleVoice}
-            disabled={loading}
-            className={cn(
-              "min-w-[48px] min-h-[48px] rounded-[12px] flex items-center justify-center transition-colors cursor-pointer shrink-0 disabled:opacity-50",
-              isListening
-                ? "bg-[#f2a65a] text-[#161618]"
-                : "text-[#c5c1b8] hover:text-[#f7f5f0] hover:bg-white/[0.06]"
-            )}
-            aria-label={isListening ? "Stop voice dictation" : "Start voice dictation"}
-            aria-pressed={isListening}
-            title={isListening ? "Stop listening" : "Speak your question"}
-          >
-            {isListening ? <MicOff className="w-5 h-5" /> : <Mic className="w-5 h-5" />}
-          </button>
-
-          <button
-            type="submit"
-            disabled={loading || !queryText.trim()}
-            className="min-h-[48px] min-w-[68px] px-4 rounded-[12px] bg-[#f2a65a] text-[#161618] font-body text-[15px] font-semibold flex items-center justify-center shrink-0 hover:opacity-95 active:scale-[0.98] transition-all disabled:opacity-55 cursor-pointer"
-            aria-label={loading ? "Searching recipes" : "Ask"}
-            title={loading ? "Searching recipes" : "Ask"}
-          >
-            {loading ? <Loader2 className="w-5 h-5 animate-spin" /> : "Ask"}
-          </button>
-        </div>
+        <button
+          type="submit"
+          disabled={loading || !queryText.trim()}
+          className="w-[56px] h-[48px] min-w-[56px] min-h-[48px] px-0 rounded-[12px] bg-[#f2a65a] text-[#161618] font-body text-[15px] font-semibold flex items-center justify-center shrink-0 hover:opacity-95 active:scale-[0.98] transition-all disabled:opacity-55 cursor-pointer"
+          aria-label={loading ? "Searching recipes" : "Ask"}
+          title={loading ? "Searching recipes" : "Ask"}
+        >
+          {loading ? <Loader2 className="w-5 h-5 animate-spin" /> : "Ask"}
+        </button>
       </form>
 
       {instantMatches.length > 0 && (
