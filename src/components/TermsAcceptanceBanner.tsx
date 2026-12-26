@@ -173,12 +173,12 @@ export const TermsAcceptanceBanner: React.FC<TermsAcceptanceBannerProps> = ({
       role="region"
       aria-label="Recipe ownership notice"
       style={{
-        backgroundColor: "#FFF0CF",
-        border: "1px solid #EBC57A",
+        backgroundColor: "#3f261e",
+        border: "1px solid rgba(242, 166, 90, 0.35)",
         borderRadius: "16px",
-        padding: "12px",
+        padding: "14px",
         marginBottom: "14px",
-        color: "#1F2428",
+        color: "#f7f5f0",
         fontFamily: "var(--font-body)",
       }}
     >
@@ -186,8 +186,8 @@ export const TermsAcceptanceBanner: React.FC<TermsAcceptanceBannerProps> = ({
         style={{
           margin: 0,
           fontSize: "14px",
-          lineHeight: 1.4,
-          color: "#1F2428",
+          lineHeight: 1.45,
+          color: "#f7f5f0",
         }}
       >
         Recipes in this app belong to {FRANCHISE_NAME}. They are for franchise use only and cannot be sold, shared or used privately.
@@ -201,7 +201,7 @@ export const TermsAcceptanceBanner: React.FC<TermsAcceptanceBannerProps> = ({
             fontSize: "12.5px",
             fontWeight: 500,
             lineHeight: 1.35,
-            color: "#A8403F",
+            color: "#f27472",
           }}
         >
           {errorMsg}
@@ -214,7 +214,7 @@ export const TermsAcceptanceBanner: React.FC<TermsAcceptanceBannerProps> = ({
           alignItems: "center",
           justifyContent: "space-between",
           gap: "12px",
-          marginTop: "8px",
+          marginTop: "10px",
         }}
       >
         {aboutPath ? (
@@ -222,13 +222,13 @@ export const TermsAcceptanceBanner: React.FC<TermsAcceptanceBannerProps> = ({
             to={aboutPath}
             aria-label="Read more about recipe ownership and legal terms"
             style={{
-              minHeight: "44px",
+              minHeight: "48px",
               display: "inline-flex",
               alignItems: "center",
               padding: "0 4px",
               fontSize: "14px",
               fontWeight: 600,
-              color: "#1F2428",
+              color: "#f2a65a",
               textDecoration: "underline",
               textUnderlineOffset: "3px",
               whiteSpace: "nowrap",
@@ -245,16 +245,16 @@ export const TermsAcceptanceBanner: React.FC<TermsAcceptanceBannerProps> = ({
           onClick={() => void handleAcknowledge()}
           disabled={submitting}
           style={{
-            minHeight: "44px",
-            height: "44px",
+            minHeight: "48px",
+            height: "48px",
             padding: "0 18px",
-            borderRadius: "8px",
+            borderRadius: "12px",
             border: "none",
-            backgroundColor: "#1F2428",
-            color: "#FFFFFF",
+            backgroundColor: "#f2a65a",
+            color: "#161618",
             fontFamily: "var(--font-body)",
             fontSize: "14px",
-            fontWeight: 600,
+            fontWeight: 700,
             cursor: submitting ? "wait" : "pointer",
             opacity: submitting ? 0.7 : 1,
             whiteSpace: "nowrap",

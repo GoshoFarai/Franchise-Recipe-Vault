@@ -194,7 +194,7 @@ export function VaultLoadingScreen({
       `}</style>
 
       {/* Anchored Top App Bar */}
-      <header className="w-full shrink-0 bg-[#2A2F34] border-b border-white/[0.06] pt-[env(safe-area-inset-top)]">
+      <header className="w-full shrink-0 bg-[#161618] border-b border-white/[0.06] pt-[env(safe-area-inset-top)]">
         <div className="header-bar-inner">
           <div className="header-row-1">
             <span className="header-title">RECIPE VAULT</span>

@@ -310,7 +310,7 @@ export const PrepListModal: React.FC<PrepListModalProps> = ({
     >
       <div
         ref={dialogRef}
-        className="bg-[var(--color-surface)] border-[1.5px] border-[var(--color-text-1)] rounded-[10px] w-full max-w-4xl sm:max-w-[800px] max-h-[92vh] flex flex-col overflow-hidden shadow-2xl"
+        className="bg-[#242427] border border-white/[0.10] rounded-[20px] w-full max-w-4xl sm:max-w-[800px] max-h-[92vh] flex flex-col overflow-hidden shadow-2xl"
       >
         {/* Header */}
         <div className="flex items-start justify-between gap-3 p-4 md:p-5 border-b border-[var(--color-border)] bg-[var(--color-elevated)]/40">
@@ -330,7 +330,7 @@ export const PrepListModal: React.FC<PrepListModalProps> = ({
             type="button"
             onClick={onClose}
             aria-label="Close prep list"
-            className="min-w-[44px] min-h-[44px] flex items-center justify-center rounded-[6px] border border-[var(--color-border)] text-[var(--color-text-2)] hover:text-[var(--color-text-1)] hover:border-[var(--color-text-1)] cursor-pointer shrink-0"
+            className="min-w-[48px] min-h-[48px] flex items-center justify-center rounded-[12px] border border-white/[0.10] text-[var(--color-text-2)] hover:text-[#f7f5f0] hover:bg-white/[0.06] cursor-pointer shrink-0"
           >
             <X className="w-5 h-5" />
           </button>
@@ -341,10 +341,10 @@ export const PrepListModal: React.FC<PrepListModalProps> = ({
           <button
             type="button"
             onClick={() => setActiveTab("select")}
-            className={`flex-1 min-h-[44px] px-3 rounded-[6px] border-[1.5px] font-mono text-xs font-semibold uppercase tracking-[0.06em] cursor-pointer transition-colors ${
+            className={`flex-1 min-h-[48px] px-3 rounded-[12px] border font-mono text-xs font-semibold uppercase tracking-[0.06em] cursor-pointer transition-colors ${
               activeTab === "select"
-                ? "bg-[var(--color-text-1)] text-[var(--color-base)] border-[var(--color-text-1)]"
-                : "bg-transparent text-[var(--color-text-1)] border-[var(--color-border)] hover:border-[var(--color-text-1)]"
+                ? "bg-[#f2a65a] text-[#161618] border-[#f2a65a]"
+                : "bg-[#161618] text-[#f7f5f0] border-white/[0.08] hover:bg-white/[0.06]"
             }`}
           >
             1. Pick Recipes ({totalSelectedDishes})
@@ -352,10 +352,10 @@ export const PrepListModal: React.FC<PrepListModalProps> = ({
           <button
             type="button"
             onClick={() => setActiveTab("totals")}
-            className={`flex-1 min-h-[44px] px-3 rounded-[6px] border-[1.5px] font-mono text-xs font-semibold uppercase tracking-[0.06em] cursor-pointer transition-colors ${
+            className={`flex-1 min-h-[48px] px-3 rounded-[12px] border font-mono text-xs font-semibold uppercase tracking-[0.06em] cursor-pointer transition-colors ${
               activeTab === "totals"
-                ? "bg-[var(--color-text-1)] text-[var(--color-base)] border-[var(--color-text-1)]"
-                : "bg-transparent text-[var(--color-text-1)] border-[var(--color-border)] hover:border-[var(--color-text-1)]"
+                ? "bg-[#f2a65a] text-[#161618] border-[#f2a65a]"
+                : "bg-[#161618] text-[#f7f5f0] border-white/[0.08] hover:bg-white/[0.06]"
             }`}
           >
             2. Totals ({totalCombinedItems})
@@ -378,7 +378,7 @@ export const PrepListModal: React.FC<PrepListModalProps> = ({
                     value={searchQuery}
                     onChange={(e) => setSearchQuery(e.target.value)}
                     placeholder="Search recipes by name or station..."
-                    className="w-full min-h-[44px] pl-10 pr-4 rounded-[6px] bg-[var(--color-base)] border-[1.5px] border-[var(--color-border)] text-sm text-[var(--color-text-1)] placeholder:text-[var(--color-text-2)] outline-none focus:border-[var(--color-text-1)]"
+                    className="w-full min-h-[48px] pl-10 pr-4 rounded-[12px] bg-[#161618] border border-white/[0.10] text-sm text-[#f7f5f0] placeholder:text-[#8f8b83] outline-none focus:border-[#f2a65a]"
                   />
                 </div>
                 <div className="flex gap-2 overflow-x-auto scrollbar-hide pb-1">
@@ -387,10 +387,10 @@ export const PrepListModal: React.FC<PrepListModalProps> = ({
                       key={st}
                       type="button"
                       onClick={() => setStationFilter(st)}
-                      className={`min-h-[44px] px-3.5 rounded-[6px] border font-mono text-[11px] font-semibold uppercase tracking-[0.06em] whitespace-nowrap shrink-0 cursor-pointer ${
+                      className={`min-h-[48px] px-3.5 rounded-[12px] border font-mono text-[11px] font-semibold uppercase tracking-[0.06em] whitespace-nowrap shrink-0 cursor-pointer ${
                         stationFilter === st
-                          ? "bg-[var(--color-text-1)] text-[var(--color-base)] border-[var(--color-text-1)]"
-                          : "bg-transparent text-[var(--color-text-1)] border-[var(--color-border)] hover:border-[var(--color-text-1)]"
+                          ? "bg-[#f2a65a] text-[#161618] border-[#f2a65a]"
+                          : "bg-[#161618] text-[#f7f5f0] border-white/[0.08] hover:bg-white/[0.06]"
                       }`}
                     >
                       {st}
@@ -448,7 +448,7 @@ export const PrepListModal: React.FC<PrepListModalProps> = ({
                             onClick={() => adjustQty(recipe, -1)}
                             disabled={qty === 0}
                             aria-label={`Decrease ${recipe.name}`}
-                            className="min-w-[44px] min-h-[44px] rounded-[6px] border border-[var(--color-border)] bg-[var(--color-surface)] flex items-center justify-center text-[var(--color-text-1)] hover:border-[var(--color-text-1)] disabled:opacity-35 cursor-pointer"
+                            className="min-w-[48px] min-h-[48px] rounded-[12px] border border-white/[0.10] bg-[#161618] flex items-center justify-center text-[#f7f5f0] hover:bg-white/[0.06] disabled:opacity-35 cursor-pointer"
                           >
                             <Minus className="w-4 h-4" />
                           </button>
@@ -459,7 +459,7 @@ export const PrepListModal: React.FC<PrepListModalProps> = ({
                             type="button"
                             onClick={() => adjustQty(recipe, 1)}
                             aria-label={`Increase ${recipe.name}`}
-                            className="min-w-[44px] min-h-[44px] rounded-[6px] border border-[var(--color-text-1)] bg-[var(--kitchen-accent)] flex items-center justify-center text-[var(--kitchen-ink)] hover:opacity-90 cursor-pointer"
+                            className="min-w-[48px] min-h-[48px] rounded-[12px] bg-[#f2a65a] flex items-center justify-center text-[#161618] hover:opacity-90 cursor-pointer"
                           >
                             <Plus className="w-4 h-4" />
                           </button>
@@ -471,14 +471,14 @@ export const PrepListModal: React.FC<PrepListModalProps> = ({
               )}
             </>
           ) : selectedEntries.length === 0 ? (
-            <div className="py-12 text-center border border-dashed border-[var(--color-border)] rounded-[8px] space-y-3">
+            <div className="py-12 text-center border border-dashed border-white/[0.14] rounded-[16px] space-y-3">
               <p className="font-body text-sm text-[var(--color-text-2)]">
                 Add at least one recipe on tab 1 to generate your combined prep totals.
               </p>
               <button
                 type="button"
                 onClick={() => setActiveTab("select")}
-                className="min-h-[44px] px-4 rounded-[6px] border-[1.5px] border-[var(--color-text-1)] font-mono text-xs font-semibold uppercase text-[var(--color-text-1)] cursor-pointer"
+                className="min-h-[48px] px-4 rounded-[12px] border border-white/[0.12] bg-[#161618] font-mono text-xs font-semibold uppercase text-[#f7f5f0] hover:bg-white/[0.06] cursor-pointer"
               >
                 Pick Recipes
               </button>
@@ -609,7 +609,7 @@ export const PrepListModal: React.FC<PrepListModalProps> = ({
             type="button"
             onClick={handleClear}
             disabled={totalSelectedDishes === 0}
-            className="min-h-[44px] px-3.5 rounded-[6px] border border-[var(--color-border)] bg-[var(--color-surface)] font-mono text-xs font-semibold uppercase text-[var(--color-text-2)] hover:text-[var(--color-text-1)] hover:border-[var(--color-text-1)] inline-flex items-center gap-1.5 disabled:opacity-40 cursor-pointer"
+            className="min-h-[48px] px-3.5 rounded-[12px] border border-white/[0.10] bg-[#161618] font-mono text-xs font-semibold uppercase text-[var(--color-text-2)] hover:text-[#f7f5f0] hover:bg-white/[0.06] inline-flex items-center gap-1.5 disabled:opacity-40 cursor-pointer"
           >
             <RotateCcw className="w-3.5 h-3.5" />
             <span>Clear</span>
@@ -621,7 +621,7 @@ export const PrepListModal: React.FC<PrepListModalProps> = ({
                 type="button"
                 onClick={() => setActiveTab("totals")}
                 disabled={totalSelectedDishes === 0}
-                className="min-h-[44px] px-5 rounded-[6px] border-[1.5px] border-[var(--color-text-1)] bg-[var(--kitchen-accent)] text-[var(--kitchen-ink)] font-display text-base font-extrabold uppercase tracking-[0.06em] inline-flex items-center gap-2 disabled:opacity-45 cursor-pointer"
+                className="min-h-[48px] px-5 rounded-[12px] bg-[#f2a65a] text-[#161618] font-body text-[15px] font-bold inline-flex items-center gap-2 disabled:opacity-45 cursor-pointer"
               >
                 <span>View Totals ({totalCombinedItems})</span>
               </button>
@@ -631,7 +631,7 @@ export const PrepListModal: React.FC<PrepListModalProps> = ({
                   type="button"
                   onClick={() => void handleCopy()}
                   disabled={totalSelectedDishes === 0}
-                  className="min-h-[44px] px-4 rounded-[6px] border border-[var(--color-border)] bg-[var(--color-surface)] font-mono text-xs font-semibold uppercase text-[var(--color-text-1)] hover:border-[var(--color-text-1)] inline-flex items-center gap-1.5 disabled:opacity-45 cursor-pointer"
+                  className="min-h-[48px] px-4 rounded-[12px] border border-white/[0.10] bg-[#161618] font-mono text-xs font-semibold uppercase text-[#f7f5f0] hover:bg-white/[0.06] inline-flex items-center gap-1.5 disabled:opacity-45 cursor-pointer"
                 >
                   {copied ? <Check className="w-3.5 h-3.5 text-[var(--color-green)]" /> : <Copy className="w-3.5 h-3.5" />}
                   <span>{copied ? "Copied" : "Copy"}</span>
@@ -640,7 +640,7 @@ export const PrepListModal: React.FC<PrepListModalProps> = ({
                   type="button"
                   onClick={() => window.print()}
                   disabled={totalSelectedDishes === 0}
-                  className="min-h-[44px] px-4 rounded-[6px] border-[1.5px] border-[var(--color-text-1)] bg-[var(--color-text-1)] text-[var(--color-base)] font-mono text-xs font-semibold uppercase inline-flex items-center gap-1.5 disabled:opacity-45 cursor-pointer"
+                  className="min-h-[48px] px-4 rounded-[12px] bg-[#f2a65a] text-[#161618] font-mono text-xs font-bold uppercase inline-flex items-center gap-1.5 disabled:opacity-45 cursor-pointer"
                 >
                   <Printer className="w-3.5 h-3.5" />
                   <span>Print</span>

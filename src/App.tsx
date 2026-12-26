@@ -1,4 +1,4 @@
-import { useState, useEffect, useMemo, useRef, useCallback, memo, createContext, useContext } from "react";
+import { Fragment, useState, useEffect, useMemo, useRef, useCallback, memo, createContext, useContext } from "react";
 import { BrowserRouter as Router, Routes, Route, Link, useParams, useNavigate, useLocation, Navigate } from "react-router-dom";
 import { 
   Search, 
@@ -56,6 +56,7 @@ import { SwUpdateBanner } from "./components/SwUpdateBanner";
 import { BriefingJumpSheet } from "./components/BriefingJumpSheet";
 import { HomeFilterSheet, HomeFilterContent } from "./components/HomeFilterSheet";
 import { VaultLoadingScreen } from "./components/VaultLoadingScreen";
+import { IngredientTiles } from "./components/IngredientTiles";
 import { 
   onAuthStateChanged, 
   signInWithPopup,
@@ -1048,6 +1049,8 @@ async function recordSearchQuery(rawQuery: string): Promise<void> {
 // --- Components ---
 
 const Header = () => {
+  const { pathname } = useLocation();
+  const isHomeRoute = pathname === ROUTES.HOME;
   const [isOnline, setIsOnline] = useState(navigator.onLine);
   const [isDropdownOpen, setIsDropdownOpen] = useState(false);
   const [showIosInstallSheet, setShowIosInstallSheet] = useState(false);
@@ -1090,15 +1093,25 @@ const Header = () => {
   const userRole = userProfile?.role || null;
   const roleDisplay = userRole ? formatRoleDisplayName(userRole) : null;
   const userTriggerLabel = roleDisplay ? `${fullName} — ${roleDisplay}` : fullName;
+  const userInitials = (() => {
+    const source = (user.displayName || user.email || "U").trim();
+    const parts = source.split(/\s+/).filter(Boolean);
+    if (parts.length >= 2) {
+      return `${parts[0][0]}${parts[parts.length - 1][0]}`.toUpperCase();
+    }
+    return source.slice(0, 2).toUpperCase();
+  })();
 
   return (
     <>
-    <header className="app-header">
-      <div className="header-bar-inner">
-        <div className="header-row-1">
+    <header className="app-header !bg-[#161618] border-b border-white/[0.06] pt-[env(safe-area-inset-top)]">
+      <div className="header-bar-inner !max-w-[640px] lg:!max-w-[1200px] !px-4 sm:!px-6 lg:!px-8">
+        <div className="header-row-1 !h-[68px] !min-h-[68px]">
           <Link to="/" className="header-identity">
             <div className="header-name-block">
-              <h1 className="header-title">RECIPE VAULT</h1>
+              <h1 className="header-title !text-[28px] sm:!text-[30px] !tracking-[0.01em] !normal-case !text-[#f7f5f0]">
+                Recipe Vault
+              </h1>
             </div>
           </Link>
 
@@ -1106,7 +1119,6 @@ const Header = () => {
             <div className="header-user-anchor" style={{ maxWidth: "100%" }}>
               <button
                 type="button"
-                className="user-trigger"
                 onClick={(e) => {
                   e.stopPropagation();
                   setIsDropdownOpen(!isDropdownOpen);
@@ -1114,28 +1126,23 @@ const Header = () => {
                 aria-expanded={isDropdownOpen}
                 aria-label={isAdmin && pendingUsersCount > 0 ? `${userTriggerLabel}, ${pendingUsersCount} pending approvals` : userTriggerLabel}
                 title={userTriggerLabel}
+                className="relative min-w-[48px] min-h-[48px] px-3 rounded-[14px] bg-[#242427] border border-white/[0.06] text-[#f7f5f0] font-body text-[15px] font-semibold flex items-center justify-center hover:bg-[#2e2e32] transition-colors cursor-pointer"
               >
-                <span className="user-trigger-text">
-                  <span className="user-trigger-name">{fullName}</span>
-                  {roleDisplay && <span className="user-trigger-role">{roleDisplay}</span>}
-                </span>
+                <span>{userInitials}</span>
                 {isAdmin && pendingUsersCount > 0 && (
                   <span
                     aria-hidden="true"
-                    className="inline-flex items-center justify-center min-w-[20px] h-[20px] px-1.5 rounded-full bg-[var(--kitchen-accent)] text-[var(--kitchen-ink)] font-mono text-[11px] font-bold leading-none shrink-0"
-                  >
-                    {pendingUsersCount}
-                  </span>
+                    className="absolute -top-1 -right-1 w-3 h-3 rounded-full bg-[#f2a65a] border-2 border-[#161618]"
+                  />
                 )}
-                <ChevronDown className="user-trigger-chevron" aria-hidden="true" />
               </button>
 
               {isDropdownOpen && (
                 <div
                   onClick={(e) => e.stopPropagation()}
-                  className="user-dropdown absolute right-0 top-full mt-2 z-50 bg-[var(--color-surface)] border-[1.5px] border-[var(--color-text-1)] rounded-[8px] shadow-xl p-1.5"
+                  className="user-dropdown absolute right-0 top-full mt-2 z-50 bg-[#242427] border border-white/[0.10] rounded-[16px] shadow-2xl p-2"
                 >
-                  <div className="dropdown-user-info border-b border-[var(--color-border)]">
+                  <div className="dropdown-user-info border-b border-white/[0.08]">
                     <div className="dropdown-user-name whitespace-nowrap">{user.displayName}</div>
                     <div className="dropdown-user-role uppercase whitespace-nowrap">{isAdmin ? "ADMIN" : "OPERATOR"}</div>
                   </div>
@@ -1204,7 +1211,7 @@ const Header = () => {
                     <span>{LEGAL_COPY.menuLabel}</span>
                   </Link>
 
-                  <div className="h-[1px] bg-neutral-200 dark:bg-neutral-700 my-1.5 mx-2" />
+                  <div className="h-[1px] bg-white/[0.08] my-1.5 mx-2" />
 
                   <button
                     type="button"
@@ -1726,212 +1733,190 @@ const QuickAISearch = ({ recipes = [], externalSearch = null, cardRef }: QuickAI
   }, [queryText, recipes, loading, result]);
 
   return (
-    <div ref={cardRef} className="ai-search-container">
-      <div className="ai-search-content">
-        <div className="ai-search-header">
-          <div className="ai-search-header-left">
-            <div className="min-w-0">
-              <h2 className="ask-vault-title">
-                {greetingText}
-              </h2>
-            </div>
-          </div>
-
-          {isListening && (
-            <span className="ai-voice-badge">
-              <Mic className="w-3 h-3" />
-              <span>Listening</span>
-            </span>
+    <div ref={cardRef} className="w-full space-y-3">
+      <form onSubmit={handleSearch} className="flex items-stretch gap-2.5 w-full">
+        <div
+          className={cn(
+            "flex-1 min-w-0 min-h-[52px] rounded-[14px] bg-[#242427] border flex items-center pl-4 pr-1 gap-1 transition-colors",
+            isListening
+              ? "border-[#f2a65a] shadow-[0_0_0_2px_rgba(242,166,90,0.22)]"
+              : "border-white/[0.06] focus-within:border-[#f2a65a]"
           )}
-        </div>
+        >
+          <textarea
+            ref={textareaRef}
+            rows={1}
+            value={queryText}
+            onChange={(e) => {
+              setQueryText(e.target.value);
+              e.target.style.height = "auto";
+              e.target.style.height = `${e.target.scrollHeight}px`;
+            }}
+            onKeyDown={(e) => {
+              if (e.key === "Enter" && !e.shiftKey) {
+                e.preventDefault();
+                void handleSearch(e);
+              }
+            }}
+            placeholder={isListening ? "Listening… speak your question" : "How long do I hold chips?"}
+            className="flex-1 min-w-0 bg-transparent border-0 outline-none focus-visible:outline-none resize-none overflow-y-hidden font-body text-[16px] leading-[22px] text-[#f7f5f0] placeholder:text-[#8f8b83] py-3"
+            aria-label="How long do I hold chips?"
+          />
 
-        <form onSubmit={handleSearch} className={cn("vault-command-bar", isListening && "is-listening")}>
-          <div className="vault-command-row">
-            <textarea
-              ref={textareaRef}
-              rows={1}
-              value={queryText}
-              onChange={(e) => {
-                setQueryText(e.target.value);
-                e.target.style.height = "auto";
-                e.target.style.height = `${e.target.scrollHeight}px`;
-              }}
-              onKeyDown={(e) => {
-                if (e.key === "Enter" && !e.shiftKey) {
-                  e.preventDefault();
-                  void handleSearch(e);
-                }
-              }}
-              placeholder={isListening ? "Listening… speak your question" : "How long do I hold chips?"}
-              className="vault-command-input"
-              aria-label="How long do I hold chips?"
-            />
-            <div className="vault-command-actions">
-              {queryText.length > 0 && !loading && (
-                <button
-                  type="button"
-                  onClick={() => {
-                    setQueryText("");
-                    resetTextareaHeight();
-                    textareaRef.current?.focus();
-                  }}
-                  className="btn-clear-input"
-                  aria-label="Clear search text"
-                  title="Clear"
-                >
-                  <X className="w-4 h-4" />
-                </button>
-              )}
-
-              <button
-                type="button"
-                onClick={handleToggleVoice}
-                disabled={loading}
-                className={cn("btn-voice-input", isListening && "active")}
-                aria-label={isListening ? "Stop voice dictation" : "Start voice dictation"}
-                aria-pressed={isListening}
-                title={isListening ? "Stop listening" : "Speak your question"}
-              >
-                {isListening ? <MicOff className="w-4 h-4" /> : <Mic className="w-4 h-4" />}
-              </button>
-
-              <button
-                type="submit"
-                disabled={loading || !queryText.trim()}
-                className="btn-ask-ai"
-                aria-label={loading ? "Searching recipes" : "Ask AI"}
-                title={loading ? "Searching recipes" : "Ask AI"}
-              >
-                {loading ? (
-                  <Loader2 className="w-5 h-5 animate-spin" />
-                ) : (
-                  <ArrowUp className="w-5 h-5" />
-                )}
-              </button>
-            </div>
-          </div>
-        </form>
-
-        {instantMatches.length > 0 && (
-          <div className="instant-jump-row scrollbar-hide">
-            <span className="text-[11px] font-bold uppercase tracking-wider text-[var(--color-text-2)] shrink-0">
-              Jump:
-            </span>
-            {instantMatches.map((match) => {
-              const stationColor = STATION_COLORS[match.station_assignment?.toUpperCase() || "OTHER"] || STATION_COLORS.OTHER;
-              return (
-                <Link
-                  key={match.id}
-                  to={`/recipe/${match.id}`}
-                  className="instant-jump-pill"
-                >
-                  <span className="w-2 h-2 rounded-full shrink-0" style={{ backgroundColor: stationColor }} />
-                  <span className="truncate max-w-[140px]">{match.name}</span>
-                  <ArrowRight className="w-3 h-3 opacity-75 shrink-0" />
-                </Link>
-              );
-            })}
-          </div>
-        )}
-
-        {(isListening || voiceNotice) && (
-          <div className="voice-status-banner" role="status" aria-live="polite">
-            <div className="flex items-center gap-2.5 min-w-0">
-              {isListening && (
-                <span className="voice-eq" aria-hidden="true">
-                  <span />
-                  <span />
-                  <span />
-                </span>
-              )}
-              <span className="truncate">
-                {isListening
-                  ? "Listening… review transcript, then tap send"
-                  : voiceNotice}
-              </span>
-            </div>
+          {queryText.length > 0 && !loading && (
             <button
               type="button"
               onClick={() => {
-                if (isListening) {
-                  handleToggleVoice();
-                } else {
-                  setVoiceNotice(null);
-                }
+                setQueryText("");
+                resetTextareaHeight();
+                textareaRef.current?.focus();
               }}
-              className="text-[11px] font-bold uppercase tracking-wider text-[#f6c84c] shrink-0 px-2 py-1"
+              className="min-w-[44px] min-h-[48px] flex items-center justify-center rounded-[10px] text-[#c5c1b8] hover:text-[#f7f5f0] cursor-pointer shrink-0"
+              aria-label="Clear search text"
+              title="Clear"
             >
-              {isListening ? "Stop" : "Dismiss"}
+              <X className="w-4 h-4" />
             </button>
-          </div>
-        )}
+          )}
 
-        <div className="search-chips-row scrollbar-hide">
-          {quickPrompts.map((prompt) => (
-            <button
-              key={prompt.label}
-              type="button"
-              disabled={loading}
-              onClick={() => handleQuickPrompt(prompt.label)}
-              className="glass-prompt-chip"
-            >
-              <span>{prompt.label}</span>
-            </button>
-          ))}
+          <button
+            type="button"
+            onClick={handleToggleVoice}
+            disabled={loading}
+            className={cn(
+              "min-w-[48px] min-h-[48px] rounded-[10px] flex items-center justify-center transition-colors cursor-pointer shrink-0 disabled:opacity-50",
+              isListening
+                ? "bg-[#f2a65a] text-[#161618]"
+                : "text-[#c5c1b8] hover:text-[#f7f5f0] hover:bg-white/[0.06]"
+            )}
+            aria-label={isListening ? "Stop voice dictation" : "Start voice dictation"}
+            aria-pressed={isListening}
+            title={isListening ? "Stop listening" : "Speak your question"}
+          >
+            {isListening ? <MicOff className="w-5 h-5" /> : <Mic className="w-5 h-5" />}
+          </button>
         </div>
 
-        <AnimatePresence>
-          {loading && !result && (
-            <motion.div
-              key="thinking"
-              initial={{ opacity: 0, y: 4 }}
-              animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0, y: -4 }}
-              className="ai-thinking-card"
-              role="status"
-              aria-live="polite"
-            >
-              <Sparkles className="w-4 h-4 ai-result-sparkle" aria-hidden="true" />
-              <span>Checking your recipes…</span>
-              <span className="ai-thinking-dots" aria-hidden="true">
+        <button
+          type="submit"
+          disabled={loading || !queryText.trim()}
+          className="min-h-[52px] min-w-[68px] px-4 rounded-[14px] bg-[#f2a65a] text-[#161618] font-body text-[16px] font-semibold flex items-center justify-center shrink-0 hover:opacity-95 active:scale-[0.98] transition-all disabled:opacity-60 cursor-pointer"
+          aria-label={loading ? "Searching recipes" : "Ask"}
+          title={loading ? "Searching recipes" : "Ask"}
+        >
+          {loading ? <Loader2 className="w-5 h-5 animate-spin" /> : "Ask"}
+        </button>
+      </form>
+
+      {instantMatches.length > 0 && (
+        <div className="flex items-center gap-2 overflow-x-auto scrollbar-hide">
+          <span className="text-[11px] font-mono font-bold uppercase tracking-wider text-[#a9a59d] shrink-0">
+            Jump:
+          </span>
+          {instantMatches.map((match) => {
+            const stationColor = STATION_COLORS[match.station_assignment?.toUpperCase() || "OTHER"] || STATION_COLORS.OTHER;
+            return (
+              <Link
+                key={match.id}
+                to={`/recipe/${match.id}`}
+                className="inline-flex items-center gap-2 min-h-[48px] px-3.5 rounded-[12px] bg-[#242427] border border-white/[0.06] text-[13.5px] font-medium text-[#f7f5f0] whitespace-nowrap shrink-0 hover:bg-[#2e2e32]"
+              >
+                <span className="w-2 h-2 rounded-full shrink-0" style={{ backgroundColor: stationColor }} />
+                <span className="truncate max-w-[150px]">{match.name}</span>
+                <ArrowRight className="w-3.5 h-3.5 text-[#f2a65a] shrink-0" />
+              </Link>
+            );
+          })}
+        </div>
+      )}
+
+      {(isListening || voiceNotice) && (
+        <div
+          className="flex items-center justify-between gap-2 px-4 py-2.5 rounded-[14px] bg-[#242427] border border-[#f2a65a]/30 text-[13px] text-[#f7f5f0]"
+          role="status"
+          aria-live="polite"
+        >
+          <div className="flex items-center gap-2.5 min-w-0">
+            {isListening && (
+              <span className="voice-eq" aria-hidden="true">
                 <span />
                 <span />
                 <span />
               </span>
-            </motion.div>
-          )}
-          {result && (
-            <motion.div
-              key="result"
-              initial={{ opacity: 0, height: 0 }}
-              animate={{ opacity: 1, height: "auto" }}
-              exit={{ opacity: 0, height: 0 }}
-              className="ai-result-box"
-            >
-              <div className="ai-result-content markdown-body">
-                <ReactMarkdown>{result}</ReactMarkdown>
-              </div>
-              <div className="ai-result-footer">
-                <span className="ai-result-tag">
-                  <Sparkles className="w-3.5 h-3.5 ai-result-sparkle" aria-hidden="true" />
-                  <span>{answerSource === "offline" ? "Offline Lookup · Saved Recipes" : "Vault AI"}</span>
-                </span>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setResult(null);
-                    setQueryText("");
-                    resetTextareaHeight();
-                  }}
-                  className="ai-result-clear-btn"
-                >
-                  Clear
-                </button>
-              </div>
-            </motion.div>
-          )}
-        </AnimatePresence>
-      </div>
+            )}
+            <span className="truncate">
+              {isListening
+                ? "Listening… review transcript, then tap Ask"
+                : voiceNotice}
+            </span>
+          </div>
+          <button
+            type="button"
+            onClick={() => {
+              if (isListening) {
+                handleToggleVoice();
+              } else {
+                setVoiceNotice(null);
+              }
+            }}
+            className="min-h-[48px] px-3 text-[12px] font-bold uppercase tracking-wider text-[#f2a65a] shrink-0 cursor-pointer"
+          >
+            {isListening ? "Stop" : "Dismiss"}
+          </button>
+        </div>
+      )}
+
+      <AnimatePresence>
+        {loading && !result && (
+          <motion.div
+            key="thinking"
+            initial={{ opacity: 0, y: 4 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: -4 }}
+            className="flex items-center gap-2.5 px-4 py-3.5 rounded-[14px] bg-[#242427] border border-white/[0.06] text-[14px] text-[#c5c1b8]"
+            role="status"
+            aria-live="polite"
+          >
+            <Sparkles className="w-4 h-4 text-[#f2a65a] shrink-0" aria-hidden="true" />
+            <span>Checking your recipes…</span>
+            <span className="ai-thinking-dots ml-auto" aria-hidden="true">
+              <span />
+              <span />
+              <span />
+            </span>
+          </motion.div>
+        )}
+        {result && (
+          <motion.div
+            key="result"
+            initial={{ opacity: 0, height: 0 }}
+            animate={{ opacity: 1, height: "auto" }}
+            exit={{ opacity: 0, height: 0 }}
+            className="rounded-[18px] bg-[#242427] border border-white/[0.08] p-4 space-y-3 overflow-hidden"
+          >
+            <div className="markdown-body text-[14.5px] leading-relaxed text-[#f7f5f0] [&_strong]:text-[#f7f5f0]">
+              <ReactMarkdown>{result}</ReactMarkdown>
+            </div>
+            <div className="pt-3 border-t border-white/[0.08] flex items-center justify-between gap-2">
+              <span className="inline-flex items-center gap-1.5 font-mono text-[11px] font-semibold uppercase tracking-[0.06em] text-[#a9a59d]">
+                <Sparkles className="w-3.5 h-3.5 text-[#f2a65a]" aria-hidden="true" />
+                <span>{answerSource === "offline" ? "Offline Lookup · Saved Recipes" : "Vault AI"}</span>
+              </span>
+              <button
+                type="button"
+                onClick={() => {
+                  setResult(null);
+                  setQueryText("");
+                  resetTextareaHeight();
+                }}
+                className="min-h-[48px] px-4 rounded-[12px] bg-[#161618] text-[13px] font-semibold text-[#f7f5f0] hover:bg-white/[0.06] cursor-pointer"
+              >
+                Clear
+              </button>
+            </div>
+          </motion.div>
+        )}
+      </AnimatePresence>
     </div>
   );
 };
@@ -2685,6 +2670,13 @@ const RecipeList = () => {
     };
   }, [user]);
 
+  const latestRecipe = useMemo(() => {
+    if (recipes.length === 0) return null;
+    return [...recipes].sort(
+      (a, b) => getTimestampMs(b.updatedAt || b.createdAt) - getTimestampMs(a.updatedAt || a.createdAt)
+    )[0];
+  }, [recipes]);
+
   if (loading) {
     const userName = user ? user.displayName || user.email || "User" : null;
     const userRole = userProfile?.role ? formatRoleDisplayName(userProfile.role) : null;
@@ -2692,18 +2684,22 @@ const RecipeList = () => {
   }
 
   const isApprovedUser = userProfile?.role === 'admin' || userProfile?.status === 'approved';
+  const latestStationLabel = latestRecipe
+    ? (latestRecipe.station_assignment || "OTHER").charAt(0).toUpperCase() +
+      (latestRecipe.station_assignment || "OTHER").slice(1).toLowerCase()
+    : "";
 
   return (
-    <div className="page-container kitchen-home-container max-w-7xl sm:max-w-none mx-auto px-4 sm:px-0 pb-12 w-full box-sizing-border-box overflow-x-hidden">
+    <div className="max-w-[640px] lg:max-w-[960px] mx-auto px-4 sm:px-6 pt-2 pb-12 w-full space-y-6 text-[#f7f5f0]">
       {isAdmin && pendingUsersCount > 0 && (
         <Link
           to={ROUTES.ADMIN}
           role="status"
           aria-live="polite"
-          className="mb-3 flex items-center justify-between gap-3 px-3.5 py-2.5 min-h-[48px] rounded-[12px] border-[1.5px] border-[var(--kitchen-accent)] bg-[#FFF0CF] text-[#1F2428] hover:opacity-95 transition-opacity"
+          className="flex items-center justify-between gap-3 px-4 py-3 min-h-[48px] rounded-[14px] border border-[#f2a65a]/40 bg-[#3f261e] text-[#f7f5f0] hover:opacity-95 transition-opacity"
         >
-          <span className="flex items-center gap-2.5 min-w-0 text-sm font-semibold">
-            <span className="inline-flex items-center justify-center min-w-[22px] h-[22px] px-1.5 rounded-full bg-[var(--kitchen-accent)] text-[#1F2428] font-mono text-xs font-bold leading-none shrink-0">
+          <span className="flex items-center gap-2.5 min-w-0 text-[14px] font-semibold">
+            <span className="inline-flex items-center justify-center min-w-[24px] h-[24px] px-1.5 rounded-full bg-[#f2a65a] text-[#161618] font-mono text-xs font-bold leading-none shrink-0">
               {pendingUsersCount}
             </span>
             <span className="truncate">
@@ -2712,7 +2708,7 @@ const RecipeList = () => {
                 : `${pendingUsersCount} new users waiting for approval`}
             </span>
           </span>
-          <span className="font-mono text-xs font-bold uppercase tracking-[0.06em] underline underline-offset-2 shrink-0">
+          <span className="font-mono text-xs font-bold uppercase tracking-[0.06em] text-[#f2a65a] shrink-0">
             Review
           </span>
         </Link>
@@ -2726,252 +2722,148 @@ const RecipeList = () => {
         />
       )}
 
-      {/* Check a spec */}
+      {/* Ask Bar with Mic (no greeting, no suggestion chips) */}
       <QuickAISearch recipes={recipes} />
 
-      {/* Recipes Section */}
-      <section aria-label="Recipes" className="kitchen-recipes-section">
-        <div className="home-desktop-layout">
-          <aside className="home-filter-sidebar" aria-label="Filters">
-            <div className="flex items-center justify-between gap-2 pb-3 mb-4 border-b border-[var(--sheet-divider)]">
-              <h2 className="font-display text-xl font-extrabold uppercase tracking-[0.04em] text-[var(--color-text-1)] leading-none">
-                Filters
-              </h2>
-              {activeFilterCount > 0 && (
-                <button
-                  type="button"
-                  onClick={() => {
-                    setSelectedTag(null);
-                    setExcludedAllergens([]);
-                  }}
-                  className="min-h-[44px] px-2 font-mono text-xs font-semibold uppercase tracking-[0.06em] text-[var(--color-text-2)] hover:text-[var(--color-text-1)] cursor-pointer"
-                >
-                  Clear ({activeFilterCount})
-                </button>
-              )}
+      {/* Recently Changed Recipe */}
+      {latestRecipe && (
+        <section className="space-y-3" aria-label="Changed recently">
+          <h2 className="font-display text-[22px] font-extrabold text-[#f7f5f0] leading-none">
+            Changed recently
+          </h2>
+          <Link
+            to={`/recipe/${latestRecipe.id}`}
+            className="flex items-center justify-between gap-4 rounded-[20px] bg-[#242427] border border-white/[0.06] p-5 hover:bg-[#2c2c30] transition-colors min-h-[112px]"
+          >
+            <div className="min-w-0 flex-1 space-y-1.5">
+              <div className="font-display text-[28px] font-extrabold text-[#f7f5f0] leading-[1.08] truncate">
+                {latestRecipe.name}
+              </div>
+              <div className="text-[14px] text-[#a9a59d] truncate">
+                {latestRecipe.updatedAt ? `${latestStationLabel} · Updated` : latestStationLabel}
+              </div>
+              <div className="text-[14.5px] font-semibold text-[#f2a65a] pt-0.5">
+                Read before service
+              </div>
             </div>
-            <div className="space-y-6">
-              <HomeFilterContent
-                categories={allTags}
-                selectedCategory={selectedTag}
-                onSelectCategory={setSelectedTag}
-                allergens={allergenOptions}
-                excludedAllergens={excludedAllergens}
-                onToggleAllergen={toggleExcludedAllergen}
-                headingIdPrefix="filter-rail"
+            {latestRecipe.platingPhotoUrl && (
+              <img
+                src={latestRecipe.platingPhotoUrl}
+                alt={`${latestRecipe.name} dish photo`}
+                className="w-[88px] h-[88px] rounded-full object-cover shrink-0 border border-white/[0.08]"
               />
-            </div>
-          </aside>
-
-          <div className="home-recipes-main min-w-0">
-        {/* Heading row */}
-        <div className="recipes-section-header">
-          <h2 className="recipes-section-title">RECIPES</h2>
-          <button
-            ref={filterButtonRef}
-            type="button"
-            onClick={() => setIsFilterSheetOpen(true)}
-            aria-haspopup="dialog"
-            aria-expanded={isFilterSheetOpen}
-            className="kitchen-filter-btn"
-          >
-            <SlidersHorizontal className="w-4 h-4 shrink-0" aria-hidden="true" />
-            <span>Filter</span>
-            {activeFilterCount > 0 && (
-              <span
-                aria-label={`${activeFilterCount} active`}
-                className="kitchen-filter-badge"
-              >
-                {activeFilterCount}
-              </span>
             )}
-          </button>
-        </div>
+          </Link>
+        </section>
+      )}
 
-        {/* Action row */}
-        <div className={cn("kitchen-action-row", canEditRecipes ? "grid-cols-2" : "grid-cols-1")}>
-          <button
-            type="button"
-            onClick={() => setShowPrepList(true)}
-            className="kitchen-action-prep"
-            aria-label="Open batch prep list"
-          >
-            <ClipboardList className="w-5 h-5 shrink-0" aria-hidden="true" />
-            <span>Prep list</span>
-          </button>
-          {canEditRecipes && (
-            <Link to="/add" className="btn-new-recipe kitchen-action-new">
-              <Plus className="w-5 h-5 btn-new-recipe-icon" strokeWidth={2.5} aria-hidden="true" />
-              <span>New recipe</span>
-            </Link>
-          )}
-        </div>
+      {/* Two-Column Station Cards */}
+      <section className="space-y-3" aria-label="Stations">
+        <h2 className="font-display text-[22px] font-extrabold text-[#f7f5f0] leading-none">
+          Stations
+        </h2>
 
-        {/* Active filter chip row */}
-        {activeFilterCount > 0 && (
-          <div className="kitchen-active-chips scrollbar-hide" aria-label="Active filters">
-            {selectedTag && (
-              <button
-                type="button"
-                onClick={() => setSelectedTag(null)}
-                aria-label={`Remove ${selectedTag} filter`}
-                className="kitchen-active-chip"
-              >
-                <span>{selectedTag}</span>
-                <X className="w-4 h-4 shrink-0" aria-hidden="true" />
-              </button>
-            )}
-            {excludedAllergens.map((allergen) => (
-              <button
-                key={allergen}
-                type="button"
-                onClick={() => toggleExcludedAllergen(allergen)}
-                aria-label={`Remove No ${allergen} filter`}
-                className="kitchen-active-chip"
-              >
-                <span>{`No ${allergen}`}</span>
-                <X className="w-4 h-4 shrink-0" aria-hidden="true" />
-              </button>
-            ))}
-          </div>
-        )}
+        {stationsToRender.length > 0 ? (
+          <div className="grid grid-cols-2 gap-3">
+            {stationsToRender.map((station) => {
+              const stationRecipes = groupedRecipes[station] || [];
+              const isCollapsed = Boolean(collapsedStations[station]);
+              const stationColor = STATION_COLORS[station] || STATION_COLORS.OTHER;
+              const stationLabel = station.charAt(0).toUpperCase() + station.slice(1).toLowerCase();
 
-        {/* Safety note (shown only when an allergen is excluded) */}
-        {excludedAllergens.length > 0 && (
-          <div className="kitchen-safety-note" role="note">
-            <Info className="w-4 h-4 shrink-0 mt-[1px]" aria-hidden="true" />
-            <p>Based on recipe data. Confirm with the kitchen before serving a guest with an allergy.</p>
-          </div>
-        )}
-
-        {/* Station Sections */}
-        <div className="station-bands-stack">
-          {stationsToRender.map(station => {
-            const stationRecipes = groupedRecipes[station] || [];
-            const isCollapsed = collapsedStations[station];
-            const stationColor = STATION_COLORS[station] || STATION_COLORS.OTHER;
-            const stationLabel = station.charAt(0).toUpperCase() + station.slice(1).toLowerCase();
-            
-            return (
-              <div
-                key={station}
-                className={cn("station-section", isCollapsed && "collapsed")}
-              >
-                <div
-                  className="station-card-row"
-                  style={{ backgroundColor: stationColor }}
-                >
-                  <button
-                    type="button"
-                    onClick={() => toggleStation(station)}
-                    aria-expanded={!isCollapsed}
-                    className="station-card-trigger"
-                  >
-                    <div className="station-band-left">
-                      <span className="station-band-count">
-                        {stationRecipes.length}
-                      </span>
-                      <div className="min-w-0">
-                        <div className="station-band-name truncate">
+              return (
+                <Fragment key={station}>
+                  <div className="rounded-[18px] bg-[#242427] border border-white/[0.06] overflow-hidden flex flex-col">
+                    <div
+                      className="h-[4px] w-full shrink-0"
+                      style={{ backgroundColor: stationColor }}
+                      aria-hidden="true"
+                    />
+                    <div className="p-3.5 flex-1 flex flex-col justify-between gap-3">
+                      <button
+                        type="button"
+                        onClick={() => toggleStation(station)}
+                        aria-expanded={!isCollapsed}
+                        className="min-h-[48px] w-full flex items-baseline gap-2 text-left cursor-pointer"
+                      >
+                        <span className="font-display text-[36px] font-extrabold text-[#f7f5f0] leading-none tabular-nums shrink-0">
+                          {stationRecipes.length}
+                        </span>
+                        <span className="font-body text-[15px] font-medium text-[#c5c1b8] truncate">
                           {stationLabel}
-                        </div>
-                        <div className="station-band-sub truncate">
-                          {station === 'BAR'
-                            ? `recipe${stationRecipes.length !== 1 ? 's' : ''} · Drinks, coffees & desserts`
-                            : `recipe${stationRecipes.length !== 1 ? 's' : ''}`}
-                        </div>
-                      </div>
-                    </div>
-                    <ChevronDown className="station-header-chevron w-[18px] h-[18px] shrink-0" aria-hidden="true" />
-                  </button>
+                        </span>
+                      </button>
 
-                  {stationRecipes.length > 0 && (
-                    <button 
-                      type="button"
-                      onClick={() => navigate(`${ROUTES.BRIEFING}/${encodeURIComponent(station)}`)}
-                      className="btn-briefing"
-                    >
-                      <Zap className="w-4 h-4 shrink-0" aria-hidden="true" />
-                      <span>BRIEFING</span>
-                    </button>
-                  )}
-                </div>
-                
-                {!isCollapsed && (
-                  stationRecipes.length > 0 ? (
-                    <div className="station-grid">
-                      {stationRecipes.map(recipe => (
-                        <GridCard key={recipe.id} recipe={recipe} />
-                      ))}
-                    </div>
-                  ) : (
-                    <div className="p-4 border border-t-0 border-[var(--color-border)] rounded-b-[8px] flex items-center justify-between gap-3">
-                      <span className="text-sm text-[var(--color-text-2)]">
-                        {station === 'BAR'
-                          ? "No drinks, coffees, or desserts in Bar yet."
-                          : `No recipes assigned to ${stationLabel} yet.`}
-                      </span>
-                      {canEditRecipes && (
-                        <Link
-                          to={ROUTES.ADD}
-                          state={{ station: stationLabel }}
-                          className="min-h-[44px] px-3.5 rounded-[6px] border-[1.5px] border-[var(--color-text-1)] inline-flex items-center font-display text-sm font-extrabold uppercase tracking-[0.06em] text-[var(--color-text-1)] hover:bg-[var(--color-elevated)] shrink-0"
+                      {stationRecipes.length > 0 ? (
+                        <button
+                          type="button"
+                          onClick={() => navigate(`${ROUTES.BRIEFING}/${encodeURIComponent(station)}`)}
+                          className="w-full min-h-[48px] px-3 rounded-[12px] bg-[#303034] hover:bg-[#3a3a40] text-[#f7f5f0] font-body text-[15px] font-semibold transition-colors cursor-pointer"
                         >
-                          + Add {stationLabel}
-                        </Link>
+                          Briefing
+                        </button>
+                      ) : (
+                        <div className="min-h-[48px] rounded-[12px] bg-[#1c1c1f] border border-dashed border-white/[0.08] flex items-center justify-center text-[13px] text-[#8f8b83]">
+                          No recipes yet
+                        </div>
                       )}
                     </div>
-                  )
-                )}
-              </div>
-            );
-          })}
+                  </div>
 
-          {stationsToRender.length === 0 && (
-            <div className="py-16 px-4 text-center border border-dashed border-[var(--kitchen-rule-section)] rounded-[8px]">
-              <ChefHat className="w-12 h-12 text-text-3 mx-auto mb-3 opacity-30" aria-hidden="true" />
-              {activeFilterCount > 0 ? (
-                <div className="space-y-4">
-                  <p className="text-[var(--color-text-1)] font-medium text-base">
-                    No recipes match these filters
-                  </p>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setSelectedTag(null);
-                      setExcludedAllergens([]);
-                    }}
-                    className="min-h-[44px] px-5 rounded-[6px] border border-[var(--kitchen-border-chip)] bg-transparent text-[var(--color-text-1)] font-display text-base font-bold uppercase tracking-[0.06em] cursor-pointer hover:bg-black/5 dark:hover:bg-white/10 transition-colors"
-                  >
-                    Clear filters
-                  </button>
-                </div>
-              ) : (
-                <p className="text-text-3 font-mono text-xs uppercase tracking-widest">No recipes found in the vault.</p>
-              )}
-            </div>
-          )}
-        </div>
+                  {!isCollapsed && stationRecipes.length > 0 && (
+                    <div className="col-span-2 rounded-[16px] bg-[#1c1c1f] border border-white/[0.06] p-3 space-y-2.5">
+                      <div className="flex items-center justify-between px-1">
+                        <span className="font-body text-[13px] font-semibold text-[#c5c1b8]">
+                          {stationLabel} recipes ({stationRecipes.length})
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() => toggleStation(station)}
+                          className="min-h-[48px] px-3 text-[13px] font-medium text-[#f2a65a] cursor-pointer"
+                        >
+                          Hide
+                        </button>
+                      </div>
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                        {stationRecipes.map((recipe) => (
+                          <GridCard key={recipe.id} recipe={recipe} />
+                        ))}
+                      </div>
+                    </div>
+                  )}
+                </Fragment>
+              );
+            })}
           </div>
-        </div>
+        ) : (
+          <div className="py-12 px-4 text-center rounded-[18px] bg-[#242427] border border-white/[0.06]">
+            <ChefHat className="w-10 h-10 text-[#a9a59d] mx-auto mb-2 opacity-60" aria-hidden="true" />
+            <p className="text-[#c5c1b8] text-[14px]">No recipes found in the vault.</p>
+          </div>
+        )}
       </section>
 
-      <HomeFilterSheet
-        open={isFilterSheetOpen}
-        onClose={() => setIsFilterSheetOpen(false)}
-        triggerRef={filterButtonRef}
-        categories={allTags}
-        selectedCategory={selectedTag}
-        onSelectCategory={setSelectedTag}
-        allergens={allergenOptions}
-        excludedAllergens={excludedAllergens}
-        onToggleAllergen={toggleExcludedAllergen}
-        onClearAll={() => {
-          setSelectedTag(null);
-          setExcludedAllergens([]);
-        }}
-        matchCount={filteredRecipes.length}
-      />
+      {/* Primary Action: Prep List + Admin-only New Recipe */}
+      <div className="space-y-3 pt-1">
+        <button
+          type="button"
+          onClick={() => setShowPrepList(true)}
+          className="w-full min-h-[54px] rounded-[16px] bg-[#f2a65a] text-[#161618] font-body text-[17px] font-semibold hover:opacity-95 active:scale-[0.99] transition-all cursor-pointer"
+          aria-label="Open batch prep list"
+        >
+          Open prep list
+        </button>
+
+        {isAdmin && (
+          <Link
+            to={ROUTES.ADD}
+            className="w-full min-h-[48px] rounded-[14px] bg-[#242427] border border-white/[0.08] text-[#f7f5f0] font-body text-[15px] font-semibold flex items-center justify-center gap-2 hover:bg-[#2e2e32] transition-colors"
+          >
+            <Plus className="w-4 h-4 text-[#f2a65a]" strokeWidth={2.5} aria-hidden="true" />
+            <span>New recipe</span>
+          </Link>
+        )}
+      </div>
 
       <PrepListModal
         isOpen={showPrepList}
@@ -3213,7 +3105,7 @@ const RecipeForm = () => {
           <ArrowLeft className="w-4 h-4" />
           Back to Vault
         </button>
-        <div className="bg-surface border-[1.5px] border-text-1 rounded-[8px] p-8 text-center">
+        <div className="bg-surface border border-white/[0.08] rounded-[18px] p-8 text-center">
           <h2 className="font-display text-2xl font-extrabold uppercase text-text-1 mb-2">Recipe Editing Restricted</h2>
           <p className="text-sm text-text-2 leading-relaxed">
             Your account does not currently have permission to add or edit recipes. Ask an administrator to grant you a Chef, Manager, or Admin role in the Admin Dashboard.
@@ -3234,8 +3126,8 @@ const RecipeForm = () => {
         Cancel Entry
       </button>
 
-      <form onSubmit={handleSubmit} className="bg-surface border-[1.5px] border-text-1 rounded-[8px] overflow-hidden w-full box-sizing-border-box">
-        <div className="p-6 md:p-8 border-b border-border bg-elevated/40 flex flex-wrap items-start justify-between gap-4">
+      <form onSubmit={handleSubmit} className="bg-surface border border-white/[0.08] rounded-[20px] overflow-hidden w-full box-sizing-border-box">
+        <div className="p-6 md:p-8 border-b border-border bg-elevated/30 flex flex-wrap items-start justify-between gap-4">
           <div>
             <h2 className="text-3xl font-extrabold tracking-tight text-text-1 font-display uppercase mb-1">
               {id ? "Edit Recipe" : "Recipe Intake"}
@@ -3248,7 +3140,7 @@ const RecipeForm = () => {
             <button
               type="button"
               onClick={() => setShowChartImporter(true)}
-              className="min-h-[48px] px-4 rounded-[6px] border-[1.5px] border-text-1 bg-[var(--kitchen-accent)] text-[var(--kitchen-ink)] font-display text-base font-extrabold uppercase tracking-[0.06em] inline-flex items-center gap-2 hover:opacity-90 cursor-pointer shrink-0"
+              className="min-h-[48px] px-4 rounded-[12px] bg-[#f2a65a] text-[#161618] font-body text-[15px] font-bold inline-flex items-center gap-2 hover:opacity-90 cursor-pointer shrink-0"
             >
               <Camera className="w-4 h-4" />
               <span>Bulk Import / Scan Chart</span>
@@ -3291,7 +3183,7 @@ const RecipeForm = () => {
                   value={formData.name}
                   onChange={e => setFormData(prev => ({ ...prev, name: e.target.value }))}
                   placeholder="e.g., Signature Smash Burger"
-                  className="w-full min-h-[44px] bg-base border-[1.5px] border-border rounded-[6px] px-4 py-2.5 text-text-1 font-body focus:border-text-1 transition-colors outline-none"
+                  className="w-full min-h-[48px] bg-base border border-white/[0.10] rounded-[12px] px-4 py-2.5 text-text-1 font-body focus:border-[#f2a65a] transition-colors outline-none"
                 />
               </div>
               <div className="grid grid-cols-2 gap-4">
@@ -3302,7 +3194,7 @@ const RecipeForm = () => {
                     type="number" 
                     value={formData.base_yield_quantity}
                     onChange={e => setFormData(prev => ({ ...prev, base_yield_quantity: Number(e.target.value) }))}
-                    className="w-full min-h-[44px] bg-base border-[1.5px] border-border rounded-[6px] px-4 py-2.5 text-text-1 font-mono focus:border-text-1 transition-colors outline-none"
+                    className="w-full min-h-[48px] bg-base border border-white/[0.10] rounded-[12px] px-4 py-2.5 text-text-1 font-mono focus:border-[#f2a65a] transition-colors outline-none"
                   />
                 </div>
                 <div className="space-y-2">
@@ -3313,7 +3205,7 @@ const RecipeForm = () => {
                     value={formData.base_yield_unit}
                     onChange={e => setFormData(prev => ({ ...prev, base_yield_unit: e.target.value }))}
                     placeholder="order"
-                    className="w-full min-h-[44px] bg-base border-[1.5px] border-border rounded-[6px] px-4 py-2.5 text-text-1 font-mono focus:border-text-1 transition-colors outline-none"
+                    className="w-full min-h-[48px] bg-base border border-white/[0.10] rounded-[12px] px-4 py-2.5 text-text-1 font-mono focus:border-[#f2a65a] transition-colors outline-none"
                   />
                 </div>
               </div>
@@ -3378,7 +3270,7 @@ const RecipeForm = () => {
                 value={formData.description}
                 onChange={e => setFormData(prev => ({ ...prev, description: e.target.value }))}
                 placeholder="Where did this recipe come from? Any special history or creator notes?"
-                className="w-full bg-base border-[1.5px] border-border rounded-[6px] px-4 py-3 text-sm text-text-1 font-body focus:border-text-1 outline-none resize-none"
+                className="w-full bg-base border border-white/[0.10] rounded-[12px] px-4 py-3 text-sm text-text-1 font-body focus:border-[#f2a65a] outline-none resize-none"
               />
             </div>
 
@@ -3410,7 +3302,7 @@ const RecipeForm = () => {
                   type="button"
                   onClick={() => photoInputRef.current?.click()}
                   disabled={photoProcessing}
-                  className="min-h-[44px] px-4 rounded-[6px] border-[1.5px] border-text-1 bg-surface text-text-1 hover:bg-elevated font-display text-base font-bold uppercase tracking-[0.06em] inline-flex items-center gap-2 cursor-pointer"
+                  className="min-h-[48px] px-4 rounded-[12px] border border-white/[0.12] bg-elevated text-text-1 hover:bg-white/[0.08] font-body text-[14px] font-semibold inline-flex items-center gap-2 cursor-pointer"
                 >
                   {photoProcessing ? <Loader2 className="w-4 h-4 animate-spin" /> : <Camera className="w-4 h-4" />}
                   <span>{photoProcessing ? "Compressing..." : "Upload / Take Photo"}</span>
@@ -3423,13 +3315,13 @@ const RecipeForm = () => {
                     setFormData((prev) => ({ ...prev, platingPhotoUrl: e.target.value }));
                   }}
                   placeholder={formData.platingPhotoUrl?.startsWith("data:") ? "Uploaded photo ready (or paste URL to replace)" : "Or paste photo URL (https://...)"}
-                  className="flex-1 min-w-[200px] min-h-[44px] bg-base border-[1.5px] border-border rounded-[6px] px-4 py-2 text-sm text-text-1 font-body focus:border-text-1 outline-none"
+                  className="flex-1 min-w-[200px] min-h-[48px] bg-base border border-white/[0.10] rounded-[12px] px-4 py-2 text-sm text-text-1 font-body focus:border-[#f2a65a] outline-none"
                 />
                 {formData.platingPhotoUrl && (
                   <button
                     type="button"
                     onClick={() => setFormData((prev) => ({ ...prev, platingPhotoUrl: "" }))}
-                    className="min-h-[44px] px-3 rounded-[6px] border-[1.5px] border-border text-red hover:border-red font-mono text-xs font-bold uppercase cursor-pointer"
+                    className="min-h-[48px] px-3 rounded-[12px] border border-white/[0.10] text-red hover:border-red font-mono text-xs font-bold uppercase cursor-pointer"
                   >
                     Remove
                   </button>
@@ -3452,7 +3344,7 @@ const RecipeForm = () => {
                 <select 
                   value={formData.station_assignment}
                   onChange={e => setFormData(prev => ({ ...prev, station_assignment: e.target.value }))}
-                  className="w-full min-h-[44px] bg-base border-[1.5px] border-border rounded-[6px] px-4 py-2.5 text-text-1 font-mono focus:border-text-1 transition-colors outline-none appearance-none"
+                  className="w-full min-h-[48px] bg-base border border-white/[0.10] rounded-[12px] px-4 py-2.5 text-text-1 font-mono focus:border-[#f2a65a] transition-colors outline-none appearance-none"
                 >
                   <option value="Grill">Grill</option>
                   <option value="Sauté">Sauté</option>
@@ -3471,7 +3363,7 @@ const RecipeForm = () => {
                   type="number" 
                   value={formData.food_safety_metadata.min_temp}
                   onChange={e => setFormData(prev => ({ ...prev, food_safety_metadata: { ...prev.food_safety_metadata, min_temp: Number(e.target.value) } }))}
-                  className="w-full min-h-[44px] bg-base border-[1.5px] border-border rounded-[6px] px-4 py-2.5 text-amber font-mono focus:border-amber transition-colors outline-none"
+                  className="w-full min-h-[48px] bg-base border border-white/[0.10] rounded-[12px] px-4 py-2.5 text-amber font-mono focus:border-amber transition-colors outline-none"
                 />
               </div>
               <div className="space-y-2">
@@ -3484,7 +3376,7 @@ const RecipeForm = () => {
                       min="0"
                       value={formData.food_safety_metadata.hold_time}
                       onChange={e => setFormData(prev => ({ ...prev, food_safety_metadata: { ...prev.food_safety_metadata, hold_time: Number(e.target.value) } }))}
-                      className="w-full min-h-[44px] bg-base border-[1.5px] border-border rounded-[6px] pl-4 pr-8 py-2.5 text-text-1 font-mono focus:border-text-1 transition-colors outline-none"
+                      className="w-full min-h-[48px] bg-base border border-white/[0.10] rounded-[12px] pl-4 pr-8 py-2.5 text-text-1 font-mono focus:border-[#f2a65a] transition-colors outline-none"
                     />
                     <span className="absolute right-3 top-1/2 -translate-y-1/2 text-[10px] font-mono text-text-2 pointer-events-none">H</span>
                   </div>
@@ -3496,7 +3388,7 @@ const RecipeForm = () => {
                       max="59"
                       value={formData.food_safety_metadata.hold_time_minutes}
                       onChange={e => setFormData(prev => ({ ...prev, food_safety_metadata: { ...prev.food_safety_metadata, hold_time_minutes: Number(e.target.value) } }))}
-                      className="w-full min-h-[44px] bg-base border-[1.5px] border-border rounded-[6px] pl-4 pr-8 py-2.5 text-text-1 font-mono focus:border-text-1 transition-colors outline-none"
+                      className="w-full min-h-[48px] bg-base border border-white/[0.10] rounded-[12px] pl-4 pr-8 py-2.5 text-text-1 font-mono focus:border-[#f2a65a] transition-colors outline-none"
                     />
                     <span className="absolute right-3 top-1/2 -translate-y-1/2 text-[10px] font-mono text-text-2 pointer-events-none">M</span>
                   </div>
@@ -3551,11 +3443,11 @@ const RecipeForm = () => {
                         setShowDropdown(true);
                       }}
                       onFocus={() => setShowDropdown(true)}
-                      className="w-full min-h-[44px] bg-base border-[1.5px] border-border rounded-[6px] px-4 py-2.5 text-text-1 focus:outline-none focus:border-text-1 transition-colors font-body text-[15px]"
+                      className="w-full min-h-[48px] bg-base border border-white/[0.10] rounded-[12px] px-4 py-2.5 text-text-1 focus:outline-none focus:border-[#f2a65a] transition-colors font-body text-[15px]"
                       placeholder="Search or type ingredient..."
                     />
                     {newIngName && showDropdown && !selectedBatchRecipe && (
-                      <div className="absolute z-50 left-0 right-0 mt-1 bg-surface border-[1.5px] border-text-1 rounded-[8px] shadow-2xl max-h-[300px] overflow-y-auto p-2">
+                      <div className="absolute z-50 left-0 right-0 mt-1 bg-surface border border-white/[0.12] rounded-[14px] shadow-2xl max-h-[300px] overflow-y-auto p-2">
                         <div className="ingredient-picker-section">RAW INGREDIENTS</div>
                         <button
                           type="button"
@@ -3607,7 +3499,7 @@ const RecipeForm = () => {
                       type="number"
                       value={newIngQty}
                       onChange={(e) => setNewIngQty(Number(e.target.value))}
-                      className="w-full min-h-[44px] bg-base border-[1.5px] border-border rounded-[6px] px-4 py-2.5 text-text-1 focus:outline-none focus:border-text-1 transition-colors font-mono text-[16px] font-bold"
+                      className="w-full min-h-[48px] bg-base border border-white/[0.10] rounded-[12px] px-4 py-2.5 text-text-1 focus:outline-none focus:border-[#f2a65a] transition-colors font-mono text-[16px] font-bold"
                     />
                   </div>
                   <div className="space-y-2">
@@ -3616,7 +3508,7 @@ const RecipeForm = () => {
                       type="text"
                       value={newIngUnit}
                       onChange={(e) => setNewIngUnit(e.target.value)}
-                      className="w-full min-h-[44px] bg-base border-[1.5px] border-border rounded-[6px] px-4 py-2.5 text-text-1 focus:outline-none focus:border-text-1 transition-colors font-mono text-[12px]"
+                      className="w-full min-h-[48px] bg-base border border-white/[0.10] rounded-[12px] px-4 py-2.5 text-text-1 focus:outline-none focus:border-[#f2a65a] transition-colors font-mono text-[12px]"
                       placeholder="g"
                     />
                   </div>
@@ -3632,7 +3524,7 @@ const RecipeForm = () => {
                   type="button"
                   onClick={addIngredient}
                   disabled={!newIngName || newIngQty <= 0}
-                  className="w-full min-h-[44px] bg-[var(--kitchen-ink)] text-white py-2.5 rounded-[6px] font-display text-base font-extrabold uppercase tracking-[0.06em] hover:bg-[var(--kitchen-accent)] hover:text-[var(--kitchen-ink)] transition-colors disabled:opacity-45 cursor-pointer"
+                  className="w-full min-h-[48px] bg-[#f2a65a] text-[#161618] py-2.5 rounded-[12px] font-body text-[15px] font-bold hover:opacity-92 transition-opacity disabled:opacity-45 cursor-pointer"
                 >
                   Confirm Ingredient
                 </button>
@@ -3667,7 +3559,7 @@ const RecipeForm = () => {
                       setFormData(prev => ({ ...prev, steps: newSteps }));
                     }}
                     placeholder="Describe step instructions..."
-                    className="flex-1 bg-base border-[1.5px] border-border rounded-[6px] px-4 py-2.5 text-sm text-text-1 font-body focus:border-text-1 outline-none resize-none"
+                    className="flex-1 bg-base border border-white/[0.10] rounded-[12px] px-4 py-2.5 text-sm text-text-1 font-body focus:border-[#f2a65a] outline-none resize-none"
                   />
                   {formData.steps.length > 1 && (
                     <button 
@@ -3701,10 +3593,10 @@ const RecipeForm = () => {
                     }
                   }}
                   className={cn(
-                    "flex items-center gap-2 min-h-[44px] px-3.5 py-2 rounded-[6px] border-[1.5px] font-mono text-[11px] font-semibold uppercase tracking-widest transition-all cursor-pointer",
+                    "flex items-center gap-2 min-h-[48px] px-3.5 py-2 rounded-[12px] border font-mono text-[11px] font-semibold uppercase tracking-widest transition-all cursor-pointer",
                     formData.allergens?.includes(allergen) 
-                      ? "bg-text-1 border-text-1 text-base" 
-                      : "bg-surface border-border text-text-2 hover:border-text-1"
+                      ? "bg-[#f2a65a] border-[#f2a65a] text-[#161618]" 
+                      : "bg-base border-white/[0.10] text-text-2 hover:border-white/[0.22]"
                   )}
                 >
                   <div className={cn("w-2 h-2 rounded-full", ALLERGEN_COLORS[allergen])} />
@@ -3747,7 +3639,7 @@ const RecipeForm = () => {
                   }
                 }}
                 placeholder="Add a tag (e.g. Main Course, Vegan)..."
-                className="flex-1 min-h-[44px] bg-base border-[1.5px] border-border rounded-[6px] px-4 py-2.5 text-sm text-text-1 font-body focus:border-text-1 outline-none"
+                className="flex-1 min-h-[48px] bg-base border border-white/[0.10] rounded-[12px] px-4 py-2.5 text-sm text-text-1 font-body focus:border-[#f2a65a] outline-none"
               />
               <button 
                 type="button"
@@ -3757,7 +3649,7 @@ const RecipeForm = () => {
                     setNewTag("");
                   }
                 }}
-                className="min-h-[44px] px-5 bg-surface border-[1.5px] border-text-1 rounded-[6px] text-text-1 hover:bg-elevated transition-colors font-display text-base font-bold uppercase tracking-[0.06em] cursor-pointer"
+                className="min-h-[48px] px-5 bg-elevated border border-white/[0.12] rounded-[12px] text-text-1 hover:bg-white/[0.08] transition-colors font-body text-[15px] font-semibold cursor-pointer"
               >
                 Add
               </button>
@@ -3772,22 +3664,22 @@ const RecipeForm = () => {
               value={formData.private_notes}
               onChange={e => setFormData(prev => ({ ...prev, private_notes: e.target.value }))}
               placeholder="Internal cost notes, secret tips, or franchise-only commentary..."
-              className="w-full bg-amber/5 border-[1.5px] border-amber/30 rounded-[6px] px-4 py-3 text-sm text-text-1 font-body focus:border-amber outline-none resize-none"
+              className="w-full bg-amber/5 border border-amber/30 rounded-[12px] px-4 py-3 text-sm text-text-1 font-body focus:border-amber outline-none resize-none"
             />
           </section>
         </div>
 
         {submitError && (
-          <div className="mx-6 md:mx-8 mb-4 px-4 py-3 rounded-[6px] bg-red/10 border-[1.5px] border-red text-xs font-mono text-red">
+          <div className="mx-6 md:mx-8 mb-4 px-4 py-3 rounded-[12px] bg-red/10 border border-red/40 text-xs font-mono text-red">
             {submitError}
           </div>
         )}
 
-        <div className="recipe-form-actions p-6 md:p-8 border-t border-border bg-elevated/40 flex justify-end">
+        <div className="recipe-form-actions p-6 md:p-8 border-t border-border bg-elevated/30 flex justify-end">
           <button 
             type="submit"
             disabled={loading}
-            className="flex items-center justify-center gap-2 min-h-[48px] bg-[var(--kitchen-accent)] hover:opacity-92 text-[var(--kitchen-ink)] px-7 py-2.5 rounded-[6px] font-display text-lg font-extrabold uppercase tracking-[0.06em] transition-opacity disabled:opacity-50 cursor-pointer"
+            className="flex items-center justify-center gap-2 min-h-[52px] bg-[#f2a65a] hover:opacity-92 text-[#161618] px-7 py-2.5 rounded-[14px] font-body text-[16px] font-bold transition-opacity disabled:opacity-50 cursor-pointer"
           >
             {loading ? <Loader2 className="w-4 h-4 animate-spin" /> : <CheckCircle2 className="w-4 h-4" />}
             <span>{id ? "Save Changes" : "Publish to Vault"}</span>
@@ -3973,17 +3865,19 @@ const RecipeDetail = () => {
   if (loading) return <LoadingSpinner />;
   if (!recipe) {
     return (
-      <div className="max-w-4xl mx-auto px-4 py-12">
-        <button
-          type="button"
-          onClick={handleBack}
-          className="back-nav inline-flex items-center gap-2 min-h-[44px] text-text-2 hover:text-text-1 mb-6 transition-colors cursor-pointer"
-        >
-          <ArrowLeft className="w-4 h-4" />
-          Back to Vault
-        </button>
-        <div className="bg-surface border-[1.5px] border-text-1 rounded-[8px] p-8 text-center text-text-2">
-          Recipe not found.
+      <div className="fixed inset-0 z-[45] overflow-y-auto bg-[#161618] text-[#f7f5f0] px-4 py-12">
+        <div className="max-w-[640px] mx-auto">
+          <button
+            type="button"
+            onClick={handleBack}
+            className="inline-flex items-center gap-2 min-h-[48px] px-4 rounded-[14px] bg-[#242427] text-[#f7f5f0] text-[15px] font-medium mb-6 cursor-pointer"
+          >
+            <ArrowLeft className="w-4 h-4" />
+            Back
+          </button>
+          <div className="bg-[#242427] border border-white/[0.06] rounded-[16px] p-8 text-center text-[#c5c1b8]">
+            Recipe not found.
+          </div>
         </div>
       </div>
     );
@@ -4013,569 +3907,535 @@ const RecipeDetail = () => {
     ? `${formatQty((recipe.batchYield || 0) * yieldMultiplier)} ${recipe.batchYieldUnit || ""}`.trim()
     : `${formatQty(recipe.base_yield_quantity * yieldMultiplier)} ${recipe.base_yield_unit}`.trim();
 
+  const batchReferenceLines = recipe.ingredients
+    .filter((ing) => ing.type === "batch_recipe" && ing.batchFraction)
+    .map((ing) => {
+      const scaledFraction = (ing.batchFraction || 0) * yieldMultiplier;
+      const label =
+        scaledFraction < 1
+          ? `${formatQty(scaledFraction)} of batch`
+          : `${formatQty(scaledFraction)} batches`;
+      return { id: ing.id, name: ing.name, label };
+    });
+
   return (
-    <div className="max-w-3xl sm:max-w-[720px] lg:max-w-[800px] mx-auto px-4 sm:px-0 pt-4 pb-12 w-full space-y-4">
-      {/* Top Bar */}
-      <div className="flex items-center justify-between gap-2">
-        <button
-          type="button"
-          onClick={handleBack}
-          className="inline-flex items-center gap-1.5 min-h-[44px] px-2 -ml-2 rounded-[8px] text-sm font-medium text-[var(--briefing-muted)] hover:text-text-1 transition-colors cursor-pointer"
-        >
-          <ArrowLeft className="w-4 h-4 shrink-0" />
-          <span>Back</span>
-        </button>
-
-        {(canEditRecipe || canDeleteRecipe) && (
-          <div className="flex items-center gap-2 shrink-0">
-            {canEditRecipe && (
-              <Link
-                to={`/edit/${recipe.id}`}
-                className="inline-flex items-center gap-1.5 min-h-[44px] px-3.5 rounded-[8px] bg-surface border border-[var(--briefing-border)] text-sm font-medium text-text-1 hover:bg-elevated transition-colors"
-              >
-                <Edit3 className="w-4 h-4 shrink-0" />
-                <span>Edit</span>
-              </Link>
-            )}
-            {canDeleteRecipe && (
-              <button
-                type="button"
-                onClick={handleDelete}
-                aria-label="Delete recipe"
-                className="inline-flex items-center justify-center min-w-[44px] min-h-[44px] rounded-[8px] bg-surface border border-[var(--briefing-border)] text-red hover:bg-red/10 transition-colors cursor-pointer"
-              >
-                <Trash2 className="w-4 h-4" />
-              </button>
-            )}
-          </div>
-        )}
-      </div>
-
-      {/* Hero Summary Card */}
-      <section
-        className="bg-surface border border-[var(--briefing-border)] rounded-[14px] p-5 space-y-4 overflow-hidden"
-        style={{ borderLeft: `4px solid ${isBatch ? 'var(--color-amber)' : stationColor}` }}
-      >
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <div className="flex flex-wrap items-center gap-2">
-            <span
-              className="text-[12px] font-mono font-semibold uppercase tracking-[0.06em]"
-              style={{ color: stationTextColor }}
-            >
-              {recipe.station_assignment}
-            </span>
-            {isBatch && (
-              <span className="text-[12px] font-mono font-semibold uppercase tracking-[0.06em] px-2 py-0.5 rounded-full bg-amber/10 text-[var(--briefing-temp-text)]">
-                Batch
-              </span>
-            )}
-          </div>
+    <div className="fixed inset-0 z-[45] flex flex-col bg-[#161618] text-[#f7f5f0]">
+      {/* Sticky Top Bar */}
+      <div className="shrink-0 bg-[#161618]/95 backdrop-blur-sm border-b border-white/[0.06] pt-[env(safe-area-inset-top)]">
+        <div className="max-w-[640px] lg:max-w-[820px] mx-auto px-4 sm:px-6 h-[68px] flex items-center justify-between gap-3">
           <button
             type="button"
-            onClick={() => setShowTimers((prev) => !prev)}
-            aria-expanded={showTimers}
-            className={cn(
-              "inline-flex items-center gap-1.5 min-h-[40px] px-3 rounded-full border text-[13px] font-medium transition-colors cursor-pointer",
-              showTimers || timers.length > 0
-                ? "bg-[var(--briefing-vault-bg)] text-[var(--briefing-vault-text)] border-transparent"
-                : "bg-[var(--briefing-row-bg)] text-text-1 border-[var(--briefing-border)] hover:bg-elevated"
-            )}
+            onClick={handleBack}
+            className="inline-flex items-center justify-center gap-1.5 min-h-[48px] min-w-[74px] px-4 rounded-[14px] bg-[#242427] border border-white/[0.06] text-[15px] font-medium text-[#f7f5f0] hover:bg-[#2e2e32] transition-colors cursor-pointer shrink-0"
           >
-            <Timer className="w-4 h-4 shrink-0" />
-            <span>{timers.length > 0 ? `Timers (${timers.length})` : "Timers"}</span>
+            <ArrowLeft className="w-4 h-4 shrink-0" aria-hidden="true" />
+            <span>Back</span>
           </button>
-        </div>
 
-        <div className="space-y-2">
-          <h1 className="font-display text-3xl sm:text-4xl font-extrabold uppercase tracking-[0.01em] text-text-1 leading-[1.08]">
-            {recipe.name}
-          </h1>
-          {recipe.description && (
-            <p className="text-[15px] text-[var(--briefing-muted)] leading-relaxed">
-              {recipe.description}
-            </p>
-          )}
-        </div>
-
-        {/* Key Facts Row */}
-        <div className="flex flex-wrap items-center gap-2 pt-1">
-          <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-[8px] bg-[var(--briefing-row-bg)] border border-[var(--briefing-row-border)] text-[13px] font-mono font-semibold text-[var(--briefing-temp-text)]">
-            <Thermometer className="w-4 h-4 shrink-0" aria-hidden="true" />
-            <span>Min {recipe.food_safety_metadata.min_temp}°F</span>
+          <span className="text-[14px] font-medium text-[#c5c1b8] truncate text-center">
+            {recipe.station_assignment} station
           </span>
-          <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-[8px] bg-[var(--briefing-row-bg)] border border-[var(--briefing-row-border)] text-[13px] font-mono font-semibold text-text-1">
-            <Clock className="w-4 h-4 shrink-0 text-[var(--briefing-muted)]" aria-hidden="true" />
-            <span>Hold {holdDisplay}</span>
-          </span>
-          {isBatch && recipe.storage && (
-            <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-[8px] bg-[var(--briefing-row-bg)] border border-[var(--briefing-row-border)] text-[13px] font-medium text-text-1 capitalize">
-              <span aria-hidden="true">
-                {recipe.storage === 'fridge' ? '❄️' : recipe.storage === 'ambient' ? '🌡️' : '🧊'}
-              </span>
-              <span>{recipe.storage}</span>
-            </span>
-          )}
-        </div>
 
-        {allergens.length > 0 && (
-          <div className="flex flex-wrap items-center gap-1.5" aria-label="Allergens">
-            {allergens.map((allergen) => (
-              <span
-                key={allergen}
-                className="inline-flex items-center gap-1.5 text-[12px] font-mono font-medium px-2.5 py-1 rounded-full bg-[var(--briefing-chip-bg)] border border-[var(--briefing-chip-border)] text-[var(--briefing-chip-text)]"
-              >
-                <span
-                  aria-hidden="true"
-                  className={cn("w-2 h-2 rounded-full shrink-0", ALLERGEN_COLORS[allergen.toLowerCase()] || "bg-gray-400")}
-                />
-                {formatLabel(allergen)}
-              </span>
-            ))}
-          </div>
-        )}
-
-        {recipe.platingPhotoUrl && (
-          <div className="pt-1">
-            <img
-              src={recipe.platingPhotoUrl}
-              alt={`${recipe.name} plating reference`}
-              className="w-full max-h-[260px] object-cover rounded-[10px] border border-[var(--briefing-border)]"
-            />
-          </div>
-        )}
-      </section>
-
-      {/* Expandable Timers Drawer (auto-shown when timers are running) */}
-      {(showTimers || timers.length > 0) && (
-        <section
-          className="bg-surface border border-[var(--briefing-border)] rounded-[14px] p-5 space-y-4"
-          aria-label="Line prep timers"
-        >
-          <div className="flex items-center justify-between gap-2">
-            <h2 className="text-base font-semibold text-text-1">Timers</h2>
-            <div className="flex items-center gap-2">
-              {timers.length > 0 && (
-                <button
-                  type="button"
-                  onClick={() => setTimers([])}
-                  className="min-h-[40px] px-2 text-xs font-medium text-red hover:underline cursor-pointer"
+          {canEditRecipe || canDeleteRecipe ? (
+            <div className="flex items-center gap-2 shrink-0">
+              {canEditRecipe && (
+                <Link
+                  to={`/edit/${recipe.id}`}
+                  className="inline-flex items-center justify-center gap-1.5 min-h-[48px] px-4 rounded-[14px] bg-[#242427] border border-white/[0.06] text-[15px] font-medium text-[#f7f5f0] hover:bg-[#2e2e32] transition-colors"
                 >
-                  Clear all
-                </button>
+                  <Edit3 className="w-4 h-4 shrink-0" aria-hidden="true" />
+                  <span>Edit</span>
+                </Link>
               )}
-              {showTimers && (
+              {canDeleteRecipe && (
                 <button
                   type="button"
-                  onClick={() => setShowTimers(false)}
-                  aria-label="Hide timer presets"
-                  className="min-h-[40px] px-2 text-xs font-medium text-[var(--briefing-muted)] hover:text-text-1 cursor-pointer"
+                  onClick={handleDelete}
+                  aria-label="Delete recipe"
+                  className="inline-flex items-center justify-center min-w-[48px] min-h-[48px] rounded-[14px] bg-[#242427] border border-white/[0.06] text-[#f2a65a] hover:bg-[#3f261e] transition-colors cursor-pointer"
                 >
-                  Hide
+                  <Trash2 className="w-4 h-4" aria-hidden="true" />
                 </button>
               )}
             </div>
-          </div>
+          ) : (
+            <div className="w-[74px] shrink-0" aria-hidden="true" />
+          )}
+        </div>
+      </div>
 
-          {showTimers && (
-            <div className="space-y-3">
-              <div className="flex flex-wrap gap-2">
-                {[1, 3, 5, 10].map((mins) => (
-                  <button
-                    key={mins}
-                    type="button"
-                    onClick={() => startLineTimer(`${mins}m Timer`, mins * 60)}
-                    className="min-h-[44px] px-3.5 rounded-[8px] bg-[var(--briefing-row-bg)] border border-[var(--briefing-row-border)] text-sm font-medium text-text-1 hover:bg-elevated transition-colors cursor-pointer"
-                  >
-                    {mins} min
-                  </button>
-                ))}
-                {holdTotalSecs > 0 && (
-                  <button
-                    type="button"
-                    onClick={() => startLineTimer(`Hold (${holdDisplay})`, holdTotalSecs)}
-                    className="min-h-[44px] px-3.5 rounded-[8px] bg-[var(--briefing-row-bg)] border border-[var(--briefing-row-border)] text-sm font-medium text-text-1 hover:bg-elevated transition-colors cursor-pointer inline-flex items-center gap-1.5"
-                  >
-                    <Clock className="w-3.5 h-3.5 text-[var(--briefing-muted)]" />
-                    <span>Hold {holdDisplay}</span>
-                  </button>
-                )}
-              </div>
+      {/* Scrollable Recipe Content */}
+      <div className="flex-1 overflow-y-auto">
+        <div className="max-w-[640px] lg:max-w-[820px] mx-auto px-4 sm:px-6 pt-5 pb-10 space-y-6">
+          {/* Dish Photo (only shown when real photo URL exists) */}
+          {recipe.platingPhotoUrl && (
+            <div className="overflow-hidden rounded-[22px] bg-[#242427] border border-white/[0.06]">
+              <img
+                src={recipe.platingPhotoUrl}
+                alt={`${recipe.name} dish photo`}
+                className="w-full max-h-[280px] object-cover block"
+              />
+            </div>
+          )}
 
-              <div className="flex items-center gap-2">
-                <input
-                  type="number"
-                  min="1"
-                  max="480"
-                  value={customTimerMins}
-                  onChange={(e) => setCustomTimerMins(e.target.value)}
-                  aria-label="Custom timer minutes"
-                  className="w-20 min-h-[44px] rounded-[8px] bg-[var(--briefing-row-bg)] border border-[var(--briefing-border)] px-3 text-center font-mono text-sm font-semibold text-text-1 outline-none focus:border-[var(--briefing-muted)]"
-                />
-                <span className="text-sm text-[var(--briefing-muted)]">min</span>
+          {/* Title, Optional Description & Real Safety Facts */}
+          <section className="space-y-2.5">
+            <h1 className="font-display text-[38px] sm:text-[42px] font-extrabold text-[#f7f5f0] leading-[1.04] tracking-[0.01em]">
+              {recipe.name}
+            </h1>
+
+            {recipe.description && (
+              <p className="text-[15px] text-[#a9a59d] leading-relaxed">
+                {recipe.description}
+              </p>
+            )}
+
+            <div className="flex flex-wrap items-center gap-2 pt-1">
+              <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-[10px] bg-[#242427] border border-white/[0.06] text-[13px] font-mono font-semibold text-[#f2a65a]">
+                <Thermometer className="w-4 h-4 shrink-0" aria-hidden="true" />
+                <span>Min {recipe.food_safety_metadata.min_temp}°F</span>
+              </span>
+              <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-[10px] bg-[#242427] border border-white/[0.06] text-[13px] font-mono font-semibold text-[#f7f5f0]">
+                <Clock className="w-4 h-4 shrink-0 text-[#c5c1b8]" aria-hidden="true" />
+                <span>Hold {holdDisplay}</span>
+              </span>
+              {isBatch && (
+                <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-[10px] bg-[#242427] border border-white/[0.06] text-[13px] font-semibold text-[#f2a65a] uppercase tracking-[0.04em]">
+                  Batch
+                </span>
+              )}
+              {isBatch && recipe.storage && (
+                <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-[10px] bg-[#242427] border border-white/[0.06] text-[13px] font-medium text-[#f7f5f0] capitalize">
+                  {recipe.storage}
+                </span>
+              )}
+            </div>
+          </section>
+
+          {/* Allergen Warning Banner (only shown when real allergens exist) */}
+          {allergens.length > 0 && (
+            <div
+              role="note"
+              aria-label="Allergens"
+              className="rounded-[14px] bg-[#3f261e] border border-[#f2a65a]/25 px-4 py-3.5 text-[15px] font-semibold text-[#f7f5f0]"
+            >
+              Allergens: {allergens.map(formatLabel).join(", ")}
+            </div>
+          )}
+
+          {/* Ingredients Grid */}
+          <section className="space-y-4">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <h2 className="font-display text-[26px] font-extrabold text-[#f7f5f0] leading-none">
+                Ingredients
+              </h2>
+
+              <div className="inline-flex p-1 rounded-[12px] bg-[#242427] border border-white/[0.06]">
                 <button
                   type="button"
                   onClick={() => {
-                    const mins = Math.max(1, parseInt(customTimerMins, 10) || 1);
-                    startLineTimer(`${mins}m Custom`, mins * 60);
+                    setScalingMode("portion");
+                    setYieldMultiplier(1);
                   }}
-                  className="min-h-[44px] px-4 rounded-[8px] bg-[var(--kitchen-accent)] text-white text-sm font-semibold hover:opacity-90 transition-opacity inline-flex items-center gap-1.5 cursor-pointer"
+                  className={cn(
+                    "min-h-[40px] px-3.5 rounded-[9px] text-[14px] font-medium transition-colors cursor-pointer",
+                    scalingMode === "portion"
+                      ? "bg-[#f2a65a] text-[#161618]"
+                      : "text-[#c5c1b8] hover:text-[#f7f5f0]"
+                  )}
                 >
-                  <Play className="w-3.5 h-3.5" />
-                  <span>Start</span>
+                  Portion
                 </button>
-              </div>
-            </div>
-          )}
-
-          {timers.length > 0 && (
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              {timers.map((t) => {
-                const isDone = t.remainingSec === 0;
-                return (
-                  <div
-                    key={t.id}
-                    className={cn(
-                      "rounded-[10px] p-3.5 border space-y-2",
-                      isDone
-                        ? "border-red bg-red/10"
-                        : "border-[var(--briefing-border)] bg-[var(--briefing-row-bg)]"
-                    )}
-                  >
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="text-xs font-medium text-[var(--briefing-muted)] truncate">
-                        {isDone ? `${t.label} — Done` : t.label}
-                      </span>
-                      <button
-                        type="button"
-                        onClick={() => setTimers((prev) => prev.filter((item) => item.id !== t.id))}
-                        aria-label={`Dismiss ${t.label}`}
-                        className="min-w-[40px] min-h-[40px] -my-2 -mr-2 flex items-center justify-center text-[var(--briefing-muted)] hover:text-red cursor-pointer"
-                      >
-                        <X className="w-4 h-4" />
-                      </button>
-                    </div>
-                    <div className="font-mono text-2xl font-bold text-text-1 tabular-nums">
-                      {formatTimerClock(t.remainingSec)}
-                    </div>
-                    <div className="flex items-center gap-2">
-                      <button
-                        type="button"
-                        onClick={() =>
-                          setTimers((prev) =>
-                            prev.map((item) =>
-                              item.id === t.id
-                                ? item.remainingSec === 0
-                                  ? { ...item, remainingSec: item.durationSec, running: true }
-                                  : { ...item, running: !item.running }
-                                : item
-                            )
-                          )
-                        }
-                        className="flex-1 min-h-[40px] px-3 rounded-[8px] bg-surface border border-[var(--briefing-border)] text-xs font-medium text-text-1 inline-flex items-center justify-center gap-1.5 cursor-pointer"
-                      >
-                        {t.running ? <Pause className="w-3.5 h-3.5" /> : <Play className="w-3.5 h-3.5" />}
-                        <span>{t.remainingSec === 0 ? "Restart" : t.running ? "Pause" : "Resume"}</span>
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() =>
-                          setTimers((prev) =>
-                            prev.map((item) =>
-                              item.id === t.id ? { ...item, remainingSec: item.remainingSec + 60 } : item
-                            )
-                          )
-                        }
-                        className="min-h-[40px] px-3 rounded-[8px] bg-surface border border-[var(--briefing-border)] text-xs font-medium text-text-1 cursor-pointer"
-                      >
-                        +1m
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() =>
-                          setTimers((prev) =>
-                            prev.map((item) =>
-                              item.id === t.id
-                                ? { ...item, remainingSec: item.durationSec, running: false }
-                                : item
-                            )
-                          )
-                        }
-                        aria-label={`Reset ${t.label}`}
-                        className="min-w-[40px] min-h-[40px] rounded-[8px] bg-surface border border-[var(--briefing-border)] text-text-1 flex items-center justify-center cursor-pointer"
-                      >
-                        <RotateCcw className="w-3.5 h-3.5" />
-                      </button>
-                    </div>
-                  </div>
-                );
-              })}
-            </div>
-          )}
-        </section>
-      )}
-
-      <div className={cn("recipe-detail-split space-y-4", recipe.steps.length > 0 && "has-steps")}>
-      {/* Ingredients Card (with built-in clean scaler) */}
-      <section className="bg-surface border border-[var(--briefing-border)] rounded-[14px] overflow-hidden min-w-0">
-        <div className="p-5 space-y-4 border-b border-[var(--briefing-border)]">
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <h2 className="text-lg font-semibold text-text-1">Ingredients</h2>
-            <div className="inline-flex p-1 rounded-[10px] bg-[var(--briefing-row-bg)] border border-[var(--briefing-row-border)]">
-              <button
-                type="button"
-                onClick={() => {
-                  setScalingMode("portion");
-                  setYieldMultiplier(1);
-                }}
-                className={cn(
-                  "min-h-[36px] px-3.5 rounded-[7px] text-sm font-medium transition-colors cursor-pointer",
-                  scalingMode === "portion"
-                    ? "bg-[var(--briefing-vault-bg)] text-[var(--briefing-vault-text)]"
-                    : "text-[var(--briefing-muted)] hover:text-text-1"
-                )}
-              >
-                Portion
-              </button>
-              <button
-                type="button"
-                onClick={() => setScalingMode("batch")}
-                className={cn(
-                  "min-h-[36px] px-3.5 rounded-[7px] text-sm font-medium transition-colors cursor-pointer",
-                  scalingMode === "batch"
-                    ? "bg-[var(--briefing-vault-bg)] text-[var(--briefing-vault-text)]"
-                    : "text-[var(--briefing-muted)] hover:text-text-1"
-                )}
-              >
-                Batch
-              </button>
-            </div>
-          </div>
-
-          {scalingMode === "portion" ? (
-            <div className="flex flex-wrap items-center justify-between gap-3">
-              <div className="min-w-0">
-                <p className="text-sm text-[var(--briefing-muted)]">
-                  Makes <span className="font-semibold text-text-1">{targetYieldText}</span>
-                </p>
-              </div>
-              <div className="inline-flex items-center gap-2 shrink-0">
                 <button
                   type="button"
-                  onClick={() => setYieldMultiplier(Math.max(0.25, yieldMultiplier - 0.25))}
-                  aria-label="Decrease yield"
-                  className="w-11 h-11 rounded-[10px] bg-[var(--briefing-row-bg)] border border-[var(--briefing-border)] text-lg font-semibold text-text-1 hover:bg-elevated flex items-center justify-center cursor-pointer"
+                  onClick={() => setScalingMode("batch")}
+                  className={cn(
+                    "min-h-[40px] px-3.5 rounded-[9px] text-[14px] font-medium transition-colors cursor-pointer",
+                    scalingMode === "batch"
+                      ? "bg-[#f2a65a] text-[#161618]"
+                      : "text-[#c5c1b8] hover:text-[#f7f5f0]"
+                  )}
                 >
-                  −
-                </button>
-                <span className="font-mono text-sm font-semibold text-text-1 w-14 text-center tabular-nums">
-                  ×{Number.isInteger(yieldMultiplier) ? yieldMultiplier : yieldMultiplier.toFixed(2).replace(/0$/, "")}
-                </span>
-                <button
-                  type="button"
-                  onClick={() => setYieldMultiplier(yieldMultiplier + 0.25)}
-                  aria-label="Increase yield"
-                  className="w-11 h-11 rounded-[10px] bg-[var(--briefing-row-bg)] border border-[var(--briefing-border)] text-lg font-semibold text-text-1 hover:bg-elevated flex items-center justify-center cursor-pointer"
-                >
-                  +
+                  Batch
                 </button>
               </div>
             </div>
-          ) : (
-            <div className="space-y-3">
-              <div className="flex flex-wrap items-center justify-between gap-3">
-                <div className="flex items-center gap-2">
-                  <label htmlFor="recipe-batch-mult" className="text-sm text-[var(--briefing-muted)]">
-                    Multiply by
-                  </label>
-                  <input
-                    id="recipe-batch-mult"
-                    type="number"
-                    min="1"
-                    value={yieldMultiplier}
-                    onChange={(e) => setYieldMultiplier(Math.max(1, parseFloat(e.target.value) || 1))}
-                    className="w-20 min-h-[44px] rounded-[8px] bg-[var(--briefing-row-bg)] border border-[var(--briefing-border)] px-3 text-center font-mono text-sm font-semibold text-text-1 outline-none"
-                  />
-                </div>
-                <p className="text-sm text-[var(--briefing-muted)]">
-                  Makes <span className="font-semibold text-text-1">{targetYieldText}</span>
+
+            {scalingMode === "portion" ? (
+              <div className="flex flex-wrap items-center justify-between gap-3 rounded-[14px] bg-[#242427] border border-white/[0.06] px-4 py-2.5">
+                <p className="text-[14px] text-[#c5c1b8]">
+                  Makes <span className="font-semibold text-[#f7f5f0]">{targetYieldText}</span>
                 </p>
-              </div>
-              <div className="flex flex-wrap gap-2">
-                {[5, 10, 20, 50, 100].map((val) => (
+                <div className="inline-flex items-center gap-2 shrink-0">
                   <button
-                    key={val}
                     type="button"
-                    onClick={() => setYieldMultiplier(val)}
-                    className={cn(
-                      "min-h-[40px] px-3 rounded-[8px] border text-sm font-mono font-semibold transition-colors cursor-pointer",
-                      yieldMultiplier === val
-                        ? "bg-[var(--briefing-vault-bg)] text-[var(--briefing-vault-text)] border-transparent"
-                        : "bg-[var(--briefing-row-bg)] text-text-1 border-[var(--briefing-row-border)] hover:bg-elevated"
-                    )}
+                    onClick={() => setYieldMultiplier(Math.max(0.25, yieldMultiplier - 0.25))}
+                    aria-label="Decrease yield"
+                    className="w-12 h-12 rounded-[12px] bg-[#161618] border border-white/[0.08] text-xl font-semibold text-[#f7f5f0] hover:bg-white/[0.06] flex items-center justify-center cursor-pointer"
                   >
-                    ×{val}
+                    −
                   </button>
+                  <span className="font-mono text-[15px] font-semibold text-[#f7f5f0] w-14 text-center tabular-nums">
+                    ×{Number.isInteger(yieldMultiplier) ? yieldMultiplier : yieldMultiplier.toFixed(2).replace(/0$/, "")}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => setYieldMultiplier(yieldMultiplier + 0.25)}
+                    aria-label="Increase yield"
+                    className="w-12 h-12 rounded-[12px] bg-[#161618] border border-white/[0.08] text-xl font-semibold text-[#f7f5f0] hover:bg-white/[0.06] flex items-center justify-center cursor-pointer"
+                  >
+                    +
+                  </button>
+                </div>
+              </div>
+            ) : (
+              <div className="space-y-3 rounded-[14px] bg-[#242427] border border-white/[0.06] p-4">
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <div className="flex items-center gap-2">
+                    <label htmlFor="recipe-batch-mult" className="text-[14px] text-[#c5c1b8]">
+                      Multiply by
+                    </label>
+                    <input
+                      id="recipe-batch-mult"
+                      type="number"
+                      min="1"
+                      value={yieldMultiplier}
+                      onChange={(e) => setYieldMultiplier(Math.max(1, parseFloat(e.target.value) || 1))}
+                      className="w-20 min-h-[48px] rounded-[12px] bg-[#161618] border border-white/[0.10] px-3 text-center font-mono text-[15px] font-semibold text-[#f7f5f0] outline-none focus:border-[#f2a65a]"
+                    />
+                  </div>
+                  <p className="text-[14px] text-[#c5c1b8]">
+                    Makes <span className="font-semibold text-[#f7f5f0]">{targetYieldText}</span>
+                  </p>
+                </div>
+                <div className="flex flex-wrap gap-2">
+                  {[5, 10, 20, 50, 100].map((val) => (
+                    <button
+                      key={val}
+                      type="button"
+                      onClick={() => setYieldMultiplier(val)}
+                      className={cn(
+                        "min-h-[48px] px-4 rounded-[12px] border text-[14px] font-mono font-semibold transition-colors cursor-pointer",
+                        yieldMultiplier === val
+                          ? "bg-[#f2a65a] text-[#161618] border-transparent"
+                          : "bg-[#161618] text-[#f7f5f0] border-white/[0.08] hover:bg-white/[0.06]"
+                      )}
+                    >
+                      ×{val}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            {hasCupMeasureUnits(recipe.ingredients) && (
+              <p className="text-[12.5px] text-[#a9a59d]">
+                {CUP_MEASURE_LEGEND.map((item) => `${item.code} = ${item.label}`).join(" · ")}
+              </p>
+            )}
+
+            <IngredientTiles
+              ingredients={recipe.ingredients}
+              scaleFactor={yieldMultiplier}
+              formatQuantity={formatQty}
+            />
+
+            {batchReferenceLines.length > 0 && (
+              <div className="space-y-1 pt-1">
+                {batchReferenceLines.map((ref) => (
+                  <p key={ref.id} className="text-[13px] text-[#a9a59d]">
+                    <span className="text-[#f2a65a] font-semibold">Batch:</span> {ref.name} — {ref.label}
+                  </p>
                 ))}
               </div>
-            </div>
-          )}
-
-          {hasCupMeasureUnits(recipe.ingredients) && (
-            <p className="text-xs text-[var(--briefing-muted)]">
-              {CUP_MEASURE_LEGEND.map((item) => `${item.code} = ${item.label}`).join(" · ")}
-            </p>
-          )}
-        </div>
-
-        <ul className="divide-y divide-[var(--briefing-border)]">
-          {recipe.ingredients.map((ing) => {
-            const scaledQty = ing.quantity * yieldMultiplier;
-            const isBatchIng = ing.type === 'batch_recipe';
-            let batchRefLabel = "";
-            if (isBatchIng && ing.batchFraction) {
-              const scaledFraction = ing.batchFraction * yieldMultiplier;
-              batchRefLabel = scaledFraction < 1
-                ? `${formatQty(scaledFraction)} of batch`
-                : `${formatQty(scaledFraction)} batches`;
-            }
-
-            return (
-              <li
-                key={ing.id}
-                className="px-5 py-3.5 flex items-center justify-between gap-4"
-              >
-                <div className="min-w-0">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <span className="text-[15px] font-medium text-text-1">{ing.name}</span>
-                    {isBatchIng && (
-                      <span className="text-[11px] font-mono font-medium uppercase px-1.5 py-0.5 rounded bg-amber/10 text-[var(--briefing-temp-text)]">
-                        Batch
-                      </span>
-                    )}
-                  </div>
-                  {isBatchIng && batchRefLabel && (
-                    <span className="block text-xs text-[var(--briefing-muted)] mt-0.5">
-                      {batchRefLabel}
-                    </span>
-                  )}
-                </div>
-                <div className="text-right shrink-0">
-                  <span
-                    className={cn(
-                      "font-mono text-[15px] font-semibold tabular-nums",
-                      scalingMode === "batch" && yieldMultiplier > 1 ? "text-green" : "text-text-1"
-                    )}
-                  >
-                    {formatQty(scaledQty)}
-                  </span>
-                  <span className="text-[13px] text-[var(--briefing-muted)] ml-1">{ing.unit}</span>
-                </div>
-              </li>
-            );
-          })}
-        </ul>
-      </section>
-
-      {/* Steps Card */}
-      {recipe.steps.length > 0 && (
-        <section className="bg-surface border border-[var(--briefing-border)] rounded-[14px] overflow-hidden">
-          <div className="px-5 py-4 border-b border-[var(--briefing-border)] flex items-center justify-between gap-2">
-            <div className="flex items-center gap-2.5">
-              <h2 className="text-lg font-semibold text-text-1">Steps</h2>
-              <span className="text-xs font-mono text-[var(--briefing-muted)]">
-                {checkedSteps.size}/{recipe.steps.length} done
-              </span>
-            </div>
-            {checkedSteps.size > 0 && (
-              <button
-                type="button"
-                onClick={resetCheckedSteps}
-                className="min-h-[40px] px-2.5 inline-flex items-center gap-1 text-xs font-medium text-[var(--briefing-muted)] hover:text-text-1 cursor-pointer"
-              >
-                <RotateCcw className="w-3.5 h-3.5" />
-                <span>Reset</span>
-              </button>
             )}
-          </div>
+          </section>
 
-          <ol className="divide-y divide-[var(--briefing-border)]">
-            {recipe.steps.map((step, idx) => {
-              const isChecked = checkedSteps.has(idx);
-              const detectedTimer = extractStepTimerSeconds(step);
-              return (
-                <li
-                  key={idx}
-                  className={cn(
-                    "px-4 py-3.5 flex items-start gap-3 transition-colors",
-                    isChecked && "bg-[var(--color-green-bg)]"
-                  )}
-                >
+          {/* Numbered Method (18px text) */}
+          {recipe.steps.length > 0 && (
+            <section id="recipe-method" className="space-y-4 pt-1">
+              <div className="flex items-center justify-between gap-2">
+                <div className="flex items-baseline gap-3">
+                  <h2 className="font-display text-[26px] font-extrabold text-[#f7f5f0] leading-none">
+                    Method
+                  </h2>
+                  <span className="text-[13px] font-mono text-[#a9a59d]">
+                    {checkedSteps.size}/{recipe.steps.length} done
+                  </span>
+                </div>
+                {checkedSteps.size > 0 && (
                   <button
                     type="button"
-                    onClick={() => toggleStepCheck(idx)}
-                    aria-pressed={isChecked}
-                    aria-label={`Mark step ${idx + 1} ${isChecked ? "incomplete" : "complete"}`}
-                    className="min-w-[44px] min-h-[44px] -ml-2 -my-2 flex items-center justify-center shrink-0 cursor-pointer"
+                    onClick={resetCheckedSteps}
+                    className="min-h-[48px] px-3 inline-flex items-center gap-1.5 rounded-[12px] text-[13px] font-medium text-[#c5c1b8] hover:text-[#f7f5f0] hover:bg-[#242427] cursor-pointer"
                   >
-                    <span
-                      className={cn(
-                        "w-5 h-5 rounded-[5px] border-[1.5px] flex items-center justify-center transition-colors",
-                        isChecked
-                          ? "bg-[var(--teal)] border-[var(--teal)] text-white"
-                          : "border-[var(--briefing-muted)] bg-transparent text-transparent"
-                      )}
-                    >
-                      <Check className="w-3.5 h-3.5" />
-                    </span>
+                    <RotateCcw className="w-3.5 h-3.5" aria-hidden="true" />
+                    <span>Reset</span>
                   </button>
-                  <div className="flex-1 min-w-0 pt-0.5 space-y-2">
-                    <p
+                )}
+              </div>
+
+              <ol className="space-y-4">
+                {recipe.steps.map((step, idx) => {
+                  const isChecked = checkedSteps.has(idx);
+                  const detectedTimer = extractStepTimerSeconds(step);
+                  return (
+                    <li
+                      key={idx}
                       className={cn(
-                        "text-[15px] leading-relaxed text-text-1",
-                        isChecked && "line-through opacity-65"
+                        "flex items-start gap-3.5 rounded-[14px] px-2 py-1 transition-colors",
+                        isChecked && "opacity-65"
                       )}
                     >
-                      <span
-                        className="font-mono font-semibold mr-2"
-                        style={{ color: stationTextColor }}
-                      >
-                        {idx + 1}.
-                      </span>
-                      {step}
-                    </p>
-                    {detectedTimer && (
                       <button
                         type="button"
-                        onClick={() => {
-                          startLineTimer(`Step ${idx + 1} (${detectedTimer.label})`, detectedTimer.seconds);
-                          setShowTimers(true);
-                        }}
-                        className="inline-flex items-center gap-1.5 min-h-[36px] px-3 rounded-full bg-[var(--briefing-row-bg)] border border-[var(--briefing-row-border)] text-xs font-medium text-text-1 hover:bg-elevated cursor-pointer"
+                        onClick={() => toggleStepCheck(idx)}
+                        aria-pressed={isChecked}
+                        aria-label={`Mark step ${idx + 1} ${isChecked ? "incomplete" : "complete"}`}
+                        className="min-w-[48px] min-h-[48px] -ml-2 -mt-2 flex items-center justify-center shrink-0 rounded-[12px] hover:bg-[#242427] cursor-pointer"
                       >
-                        <Timer className="w-3.5 h-3.5 text-[var(--kitchen-accent)]" />
-                        <span>Start {detectedTimer.label}</span>
+                        {isChecked ? (
+                          <span className="w-7 h-7 rounded-full bg-[#f2a65a] text-[#161618] flex items-center justify-center">
+                            <Check className="w-4 h-4 stroke-[2.5]" aria-hidden="true" />
+                          </span>
+                        ) : (
+                          <span className="font-display text-[24px] font-extrabold text-[#f2a65a] leading-none tabular-nums">
+                            {idx + 1}
+                          </span>
+                        )}
+                      </button>
+
+                      <div className="flex-1 min-w-0 space-y-2.5">
+                        <p
+                          className={cn(
+                            "text-[18px] leading-[1.45] text-[#f7f5f0] font-body",
+                            isChecked && "line-through"
+                          )}
+                        >
+                          {step}
+                        </p>
+
+                        {detectedTimer && (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              startLineTimer(`Step ${idx + 1} (${detectedTimer.label})`, detectedTimer.seconds);
+                              setShowTimers(true);
+                            }}
+                            className="inline-flex items-center gap-2 min-h-[48px] px-4 rounded-[12px] bg-[#242427] border border-white/[0.08] text-[14px] font-medium text-[#f7f5f0] hover:bg-[#2e2e32] cursor-pointer"
+                          >
+                            <Timer className="w-4 h-4 text-[#f2a65a]" aria-hidden="true" />
+                            <span>Start {detectedTimer.label}</span>
+                          </button>
+                        )}
+                      </div>
+                    </li>
+                  );
+                })}
+              </ol>
+            </section>
+          )}
+
+          {/* Expandable Timers Drawer (existing action opened by Start cooking or step timer) */}
+          {(showTimers || timers.length > 0) && (
+            <section
+              className="bg-[#242427] border border-white/[0.06] rounded-[16px] p-5 space-y-4"
+              aria-label="Line prep timers"
+            >
+              <div className="flex items-center justify-between gap-2">
+                <h2 className="text-[17px] font-semibold text-[#f7f5f0]">Timers</h2>
+                <div className="flex items-center gap-2">
+                  {timers.length > 0 && (
+                    <button
+                      type="button"
+                      onClick={() => setTimers([])}
+                      className="min-h-[48px] px-3 text-[13px] font-medium text-[#f2a65a] hover:underline cursor-pointer"
+                    >
+                      Clear all
+                    </button>
+                  )}
+                  {showTimers && (
+                    <button
+                      type="button"
+                      onClick={() => setShowTimers(false)}
+                      aria-label="Hide timer presets"
+                      className="min-h-[48px] px-3 text-[13px] font-medium text-[#c5c1b8] hover:text-[#f7f5f0] cursor-pointer"
+                    >
+                      Hide
+                    </button>
+                  )}
+                </div>
+              </div>
+
+              {showTimers && (
+                <div className="space-y-3">
+                  <div className="flex flex-wrap gap-2">
+                    {[1, 3, 5, 10].map((mins) => (
+                      <button
+                        key={mins}
+                        type="button"
+                        onClick={() => startLineTimer(`${mins}m Timer`, mins * 60)}
+                        className="min-h-[48px] px-4 rounded-[12px] bg-[#161618] border border-white/[0.08] text-[14px] font-medium text-[#f7f5f0] hover:bg-white/[0.06] transition-colors cursor-pointer"
+                      >
+                        {mins} min
+                      </button>
+                    ))}
+                    {holdTotalSecs > 0 && (
+                      <button
+                        type="button"
+                        onClick={() => startLineTimer(`Hold (${holdDisplay})`, holdTotalSecs)}
+                        className="min-h-[48px] px-4 rounded-[12px] bg-[#161618] border border-white/[0.08] text-[14px] font-medium text-[#f7f5f0] hover:bg-white/[0.06] transition-colors cursor-pointer inline-flex items-center gap-1.5"
+                      >
+                        <Clock className="w-4 h-4 text-[#f2a65a]" aria-hidden="true" />
+                        <span>Hold {holdDisplay}</span>
                       </button>
                     )}
                   </div>
-                </li>
-              );
-            })}
-          </ol>
-        </section>
-      )}
+
+                  <div className="flex items-center gap-2">
+                    <input
+                      type="number"
+                      min="1"
+                      max="480"
+                      value={customTimerMins}
+                      onChange={(e) => setCustomTimerMins(e.target.value)}
+                      aria-label="Custom timer minutes"
+                      className="w-20 min-h-[48px] rounded-[12px] bg-[#161618] border border-white/[0.10] px-3 text-center font-mono text-[15px] font-semibold text-[#f7f5f0] outline-none focus:border-[#f2a65a]"
+                    />
+                    <span className="text-[14px] text-[#c5c1b8]">min</span>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const mins = Math.max(1, parseInt(customTimerMins, 10) || 1);
+                        startLineTimer(`${mins}m Custom`, mins * 60);
+                      }}
+                      className="min-h-[48px] px-5 rounded-[12px] bg-[#f2a65a] text-[#161618] text-[15px] font-semibold hover:opacity-90 transition-opacity inline-flex items-center gap-1.5 cursor-pointer"
+                    >
+                      <Play className="w-4 h-4" aria-hidden="true" />
+                      <span>Start</span>
+                    </button>
+                  </div>
+                </div>
+              )}
+
+              {timers.length > 0 && (
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  {timers.map((t) => {
+                    const isDone = t.remainingSec === 0;
+                    return (
+                      <div
+                        key={t.id}
+                        className={cn(
+                          "rounded-[14px] p-4 border space-y-2.5",
+                          isDone
+                            ? "border-[#f2a65a] bg-[#3f261e]"
+                            : "border-white/[0.08] bg-[#161618]"
+                        )}
+                      >
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="text-[13px] font-medium text-[#c5c1b8] truncate">
+                            {isDone ? `${t.label} — Done` : t.label}
+                          </span>
+                          <button
+                            type="button"
+                            onClick={() => setTimers((prev) => prev.filter((item) => item.id !== t.id))}
+                            aria-label={`Dismiss ${t.label}`}
+                            className="min-w-[48px] min-h-[48px] -my-3 -mr-3 flex items-center justify-center text-[#c5c1b8] hover:text-[#f2a65a] cursor-pointer"
+                          >
+                            <X className="w-4 h-4" aria-hidden="true" />
+                          </button>
+                        </div>
+                        <div className="font-mono text-[26px] font-bold text-[#f7f5f0] tabular-nums">
+                          {formatTimerClock(t.remainingSec)}
+                        </div>
+                        <div className="flex items-center gap-2">
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setTimers((prev) =>
+                                prev.map((item) =>
+                                  item.id === t.id
+                                    ? item.remainingSec === 0
+                                      ? { ...item, remainingSec: item.durationSec, running: true }
+                                      : { ...item, running: !item.running }
+                                    : item
+                                )
+                              )
+                            }
+                            className="flex-1 min-h-[48px] px-3 rounded-[12px] bg-[#242427] border border-white/[0.08] text-[13px] font-medium text-[#f7f5f0] inline-flex items-center justify-center gap-1.5 cursor-pointer"
+                          >
+                            {t.running ? <Pause className="w-4 h-4" aria-hidden="true" /> : <Play className="w-4 h-4" aria-hidden="true" />}
+                            <span>{t.remainingSec === 0 ? "Restart" : t.running ? "Pause" : "Resume"}</span>
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setTimers((prev) =>
+                                prev.map((item) =>
+                                  item.id === t.id ? { ...item, remainingSec: item.remainingSec + 60 } : item
+                                )
+                              )
+                            }
+                            className="min-h-[48px] px-3.5 rounded-[12px] bg-[#242427] border border-white/[0.08] text-[13px] font-medium text-[#f7f5f0] cursor-pointer"
+                          >
+                            +1m
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setTimers((prev) =>
+                                prev.map((item) =>
+                                  item.id === t.id
+                                    ? { ...item, remainingSec: item.durationSec, running: false }
+                                    : item
+                                )
+                              )
+                            }
+                            aria-label={`Reset ${t.label}`}
+                            className="min-w-[48px] min-h-[48px] rounded-[12px] bg-[#242427] border border-white/[0.08] text-[#f7f5f0] flex items-center justify-center cursor-pointer"
+                          >
+                            <RotateCcw className="w-4 h-4" aria-hidden="true" />
+                          </button>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+            </section>
+          )}
+
+          {/* Private Managerial Note (existing authorized note) */}
+          {recipe.private_notes && canSeePrivateNotes && (
+            <section className="rounded-[14px] p-4 border border-[#f2a65a]/30 bg-[#3f261e]/60 flex items-start gap-3">
+              <Info className="w-5 h-5 text-[#f2a65a] shrink-0 mt-0.5" aria-hidden="true" />
+              <div className="min-w-0">
+                <h3 className="text-[12px] font-mono font-semibold uppercase tracking-[0.06em] text-[#f2a65a] mb-1">
+                  Manager Note (Private)
+                </h3>
+                <p className="text-[14px] text-[#f7f5f0] leading-relaxed">{recipe.private_notes}</p>
+              </div>
+            </section>
+          )}
+        </div>
       </div>
 
-      {/* Private Managerial Note */}
-      {recipe.private_notes && canSeePrivateNotes && (
-        <section className="rounded-[14px] p-4 border border-[var(--warning)] bg-[rgba(163,95,0,0.08)] flex items-start gap-3">
-          <Info className="w-5 h-5 text-[var(--briefing-temp-text)] shrink-0 mt-0.5" />
-          <div className="min-w-0">
-            <h3 className="text-xs font-mono font-semibold uppercase tracking-[0.06em] text-[var(--briefing-temp-text)] mb-1">
-              Manager Note (Private)
-            </h3>
-            <p className="text-sm text-text-1 leading-relaxed">{recipe.private_notes}</p>
+      {/* Bottom Start Cooking Action */}
+      {recipe.steps.length > 0 && (
+        <div className="shrink-0 bg-[#161618]/95 backdrop-blur-sm border-t border-white/[0.06] px-4 py-3 pb-[calc(env(safe-area-inset-bottom)+12px)]">
+          <div className="max-w-[640px] lg:max-w-[820px] mx-auto">
+            <button
+              type="button"
+              onClick={() => {
+                setShowTimers(true);
+                document.getElementById("recipe-method")?.scrollIntoView({ behavior: "smooth", block: "start" });
+              }}
+              className="w-full min-h-[54px] rounded-[16px] bg-[#f2a65a] text-[#161618] font-body text-[17px] font-semibold hover:opacity-95 active:scale-[0.99] transition-all cursor-pointer"
+            >
+              Start cooking
+            </button>
           </div>
-        </section>
+        </div>
       )}
     </div>
   );
@@ -4665,9 +4525,9 @@ const AISearch = () => {
   ];
 
   return (
-    <div className="max-w-4xl sm:max-w-[720px] mx-auto px-4 sm:px-6 py-6 flex flex-col h-[calc(100dvh-164px)] lg:h-[calc(100dvh-108px)] lg:my-6 lg:bg-surface lg:border lg:border-[var(--color-border)] lg:rounded-[12px] lg:shadow-sm">
+    <div className="max-w-4xl sm:max-w-[720px] mx-auto px-4 sm:px-6 py-6 flex flex-col h-[calc(100dvh-164px)] lg:h-[calc(100dvh-108px)] lg:my-6 lg:bg-surface lg:border lg:border-white/[0.08] lg:rounded-[20px]">
       <div className="flex items-center gap-3.5 mb-6">
-        <div className="w-[44px] h-[44px] bg-[var(--kitchen-accent)] text-[var(--kitchen-ink)] rounded-[6px] flex items-center justify-center shrink-0">
+        <div className="w-[48px] h-[48px] bg-[#f2a65a] text-[#161618] rounded-[14px] flex items-center justify-center shrink-0">
           <Sparkles className="w-5 h-5" />
         </div>
         <div>
@@ -4685,13 +4545,13 @@ const AISearch = () => {
                 <button 
                   key={i}
                   onClick={() => handleSearch(q.text)}
-                  className="flex items-center justify-between w-full bg-surface border-[1.5px] border-text-1 rounded-[6px] p-[10px_14px] min-h-[44px] hover:bg-elevated transition-colors text-left cursor-pointer"
+                  className="flex items-center justify-between w-full bg-surface border border-white/[0.08] rounded-[14px] p-[12px_16px] min-h-[48px] hover:bg-[#303034] transition-colors text-left cursor-pointer"
                 >
                   <div className="flex items-center gap-3">
                     <span className="text-base">{q.emoji}</span>
                     <span className="ai-chip-text font-semibold text-text-1">{q.text}</span>
                   </div>
-                  <ArrowRight className="w-4 h-4 text-text-1 shrink-0" />
+                  <ArrowRight className="w-4 h-4 text-[#f2a65a] shrink-0" />
                 </button>
               ))}
             </div>
@@ -4708,10 +4568,10 @@ const AISearch = () => {
             )}
           >
             <div className={cn(
-              "px-4 py-3 rounded-[8px] text-sm leading-relaxed",
+              "px-4 py-3 rounded-[16px] text-sm leading-relaxed",
               msg.role === "user" 
-                ? "bg-[var(--kitchen-ink)] text-white rounded-tr-none" 
-                : "bg-surface border-[1.5px] border-text-1 text-text-1 rounded-tl-none"
+                ? "bg-[#f2a65a] text-[#161618] rounded-tr-none font-medium" 
+                : "bg-surface border border-white/[0.08] text-text-1 rounded-tl-none"
             )}>
               <div className="markdown-body text-sm max-w-none">
                 <ReactMarkdown>
@@ -4730,7 +4590,7 @@ const AISearch = () => {
         ))}
         {loading && (
           <div className="flex items-center gap-2 text-text-2 font-mono text-[10px] uppercase tracking-widest">
-            <Loader2 className="w-3.5 h-3.5 animate-spin" />
+            <Loader2 className="w-3.5 h-3.5 animate-spin text-[#f2a65a]" />
             <span>Retrieving Recipe Specs...</span>
           </div>
         )}
@@ -4749,7 +4609,7 @@ const AISearch = () => {
           type="submit"
           disabled={loading}
           aria-label="Send question"
-          className="absolute right-1.5 top-1/2 -translate-y-1/2 w-11 h-11 bg-[var(--kitchen-accent)] hover:opacity-92 disabled:opacity-50 text-[var(--kitchen-ink)] rounded-[4px] flex items-center justify-center transition-opacity cursor-pointer"
+          className="absolute right-1.5 top-1/2 -translate-y-1/2 w-11 h-11 bg-[#f2a65a] hover:opacity-92 disabled:opacity-50 text-[#161618] rounded-[10px] flex items-center justify-center transition-opacity cursor-pointer"
         >
           <ArrowRight className="w-5 h-5" />
         </button>
@@ -4798,9 +4658,9 @@ const Login = () => {
   if (loading) return <LoadingSpinner />;
 
   return (
-    <div className="min-h-[calc(100vh-64px)] flex items-center justify-center px-4">
-      <div className="max-w-md w-full bg-surface border-[1.5px] border-text-1 rounded-[8px] p-8 text-center">
-        <div className="w-16 h-16 bg-[var(--kitchen-ink)] text-[var(--kitchen-accent)] rounded-[8px] flex items-center justify-center mx-auto mb-6">
+    <div className="min-h-[calc(100vh-64px)] flex items-center justify-center px-4 bg-[#161618]">
+      <div className="max-w-md w-full bg-[#242427] border border-white/[0.08] rounded-[20px] p-8 text-center">
+        <div className="w-16 h-16 bg-[#3f261e] border border-[#f2a65a]/30 text-[#f2a65a] rounded-[16px] flex items-center justify-center mx-auto mb-6">
           <ChefHat className="w-10 h-10" />
         </div>
         <h2 className="text-3xl font-extrabold tracking-tight text-text-1 font-display uppercase mb-2">Vault Access</h2>
@@ -4815,12 +4675,12 @@ const Login = () => {
         </button>
 
         {error && (
-          <div className="mt-4 p-4 bg-red/10 border-[1.5px] border-red/40 rounded-[6px] text-red text-xs font-mono text-left break-words">
+          <div className="mt-4 p-4 bg-red/10 border border-red/40 rounded-[12px] text-red text-xs font-mono text-left break-words">
             {error}
           </div>
         )}
         
-        <div className="mt-8 pt-6 border-t border-border">
+        <div className="mt-8 pt-6 border-t border-white/[0.08]">
           <p className="text-[10px] font-mono text-text-2 uppercase tracking-widest leading-relaxed">
             Access to the Recipe Vault is restricted to franchise operators and verified kitchen staff.
           </p>
@@ -4855,10 +4715,10 @@ const AuthorizationGuard = ({ children }: { children: React.ReactNode }) => {
     const isUnsynced = !userProfile;
 
     return (
-      <div className="min-h-screen flex items-center justify-center p-6 bg-base">
-        <div className="max-w-md w-full bg-surface border-[1.5px] border-text-1 rounded-[8px] p-8 text-center">
-          <div className="w-16 h-16 bg-[rgba(163,95,0,0.12)] border-[1.5px] border-amber rounded-[8px] flex items-center justify-center mx-auto mb-6">
-            <Clock className="w-10 h-10 text-amber" />
+      <div className="min-h-screen flex items-center justify-center p-6 bg-[#161618]">
+        <div className="max-w-md w-full bg-[#242427] border border-white/[0.08] rounded-[20px] p-8 text-center">
+          <div className="w-16 h-16 bg-[#3f261e] border border-[#f2a65a]/35 rounded-[16px] flex items-center justify-center mx-auto mb-6">
+            <Clock className="w-10 h-10 text-[#f2a65a]" />
           </div>
           <h2 className="font-display text-3xl font-extrabold text-text-1 mb-3 uppercase tracking-tight">
             {isRejected ? "Access Removed" : "Pending Approval"}
@@ -4874,7 +4734,7 @@ const AuthorizationGuard = ({ children }: { children: React.ReactNode }) => {
           {(profileSyncError || isUnsynced) && !isRejected && (
             <div className="mt-4 space-y-3">
               {profileSyncError && (
-                <p role="alert" className="text-xs font-medium text-[var(--danger)] bg-[rgba(200,50,63,0.08)] border border-[rgba(200,50,63,0.3)] rounded-[6px] px-3 py-2">
+                <p role="alert" className="text-xs font-medium text-[var(--danger)] bg-red/10 border border-red/30 rounded-[12px] px-3 py-2">
                   {profileSyncError}
                 </p>
               )}
@@ -4889,7 +4749,7 @@ const AuthorizationGuard = ({ children }: { children: React.ReactNode }) => {
                     setRetrying(false);
                   }
                 }}
-                className="w-full min-h-[44px] px-4 rounded-[6px] border-[1.5px] border-text-1 bg-[var(--kitchen-accent)] text-[var(--kitchen-ink)] font-display text-base font-extrabold uppercase tracking-[0.06em] inline-flex items-center justify-center gap-2 disabled:opacity-60 cursor-pointer"
+                className="w-full min-h-[48px] px-4 rounded-[14px] bg-[#f2a65a] text-[#161618] font-body text-[15px] font-bold inline-flex items-center justify-center gap-2 disabled:opacity-60 cursor-pointer"
               >
                 {retrying && <Loader2 className="w-4 h-4 animate-spin" />}
                 <span>{retrying ? "Submitting..." : "Retry submitting request"}</span>
@@ -5220,7 +5080,7 @@ const VoiceLookupScreen = () => {
               if (historyIdx > 0) navigate(-1);
               else navigate(ROUTES.HOME, { replace: true });
             }}
-            className="min-w-[44px] min-h-[44px] w-11 h-11 rounded-[6px] flex items-center justify-center border-[1.5px] border-[var(--color-text-1)] bg-[var(--color-surface)] text-[var(--color-text-1)] cursor-pointer"
+            className="min-w-[48px] min-h-[48px] w-12 h-12 rounded-[14px] flex items-center justify-center border border-white/[0.08] bg-[#161618] text-[#f7f5f0] hover:bg-white/[0.06] transition-colors cursor-pointer"
             aria-label="Close voice lookup"
           >
             <X className="w-5 h-5" />
@@ -5235,14 +5095,14 @@ const VoiceLookupScreen = () => {
           }}
           className="flex items-center gap-2 mb-3"
         >
-          <div className="flex-1 flex items-center bg-white border-2 border-[var(--kitchen-ink)] rounded-[6px] pl-3.5 pr-1 min-h-[48px]">
+          <div className="flex-1 flex items-center bg-[#161618] border border-white/[0.10] focus-within:border-[#f2a65a] rounded-[14px] pl-3.5 pr-1 min-h-[48px] transition-colors">
             <input
               ref={inputRef}
               type="text"
               value={voiceQuery}
               onChange={(e) => setVoiceQuery(e.target.value)}
               placeholder={isListening ? "Listening… speak now" : "Ask a recipe question or name"}
-              className="flex-1 min-w-0 bg-transparent border-none outline-none text-base text-[var(--kitchen-ink)] placeholder:text-[var(--kitchen-muted)]"
+              className="flex-1 min-w-0 bg-transparent border-none outline-none text-base text-[#f7f5f0] placeholder:text-[#8f8b83]"
               aria-label="Voice transcript"
             />
             {voiceQuery.length > 0 && (
@@ -5253,7 +5113,7 @@ const VoiceLookupScreen = () => {
                   setAiAnswer(null);
                   setAiError(null);
                 }}
-                className="min-w-[44px] min-h-[44px] w-11 h-11 rounded-[4px] flex items-center justify-center text-[var(--kitchen-muted)] hover:text-[var(--kitchen-ink)] cursor-pointer"
+                className="min-w-[44px] min-h-[44px] w-11 h-11 rounded-[10px] flex items-center justify-center text-[#a9a59d] hover:text-[#f7f5f0] cursor-pointer"
                 aria-label="Clear voice text"
               >
                 <X className="w-4 h-4" />
@@ -5281,27 +5141,27 @@ const VoiceLookupScreen = () => {
         </form>
 
         {isListening && (
-          <div className="mb-3 flex items-center gap-2 px-3 py-2.5 rounded-[6px] bg-[var(--kitchen-ink)] text-xs font-semibold text-white">
+          <div className="mb-3 flex items-center gap-2 px-3.5 py-2.5 rounded-[12px] bg-[#161618] border border-[#f2a65a]/40 text-xs font-semibold text-[#f7f5f0]">
             <span className="w-2 h-2 rounded-full bg-[var(--danger)] animate-pulse shrink-0" />
             <span>Listening… ask your recipe question, then pause for an answer.</span>
           </div>
         )}
 
         {voiceError && !isListening && (
-          <div className="mb-3 px-3 py-2.5 rounded-[6px] bg-[var(--color-base)] border-[1.5px] border-[var(--warning)] text-xs font-medium text-[var(--color-text-1)]">
+          <div className="mb-3 px-3.5 py-2.5 rounded-[12px] bg-[#3f261e] border border-[#f2a65a]/30 text-xs font-medium text-[#f7f5f0]">
             {voiceError}
           </div>
         )}
 
         {aiLoading && (
-          <div className="mb-4 flex items-center gap-2.5 px-3.5 py-3 rounded-[6px] bg-[var(--color-base)] border-[1.5px] border-[var(--color-text-1)] text-xs font-semibold text-[var(--color-text-1)]">
-            <Loader2 className="w-4 h-4 animate-spin text-[var(--teal)] shrink-0" />
+          <div className="mb-4 flex items-center gap-2.5 px-3.5 py-3 rounded-[12px] bg-[#161618] border border-white/[0.10] text-xs font-semibold text-[#f7f5f0]">
+            <Loader2 className="w-4 h-4 animate-spin text-[#f2a65a] shrink-0" />
             <span>Checking recipe vault…</span>
           </div>
         )}
 
         {aiError && !aiLoading && (
-          <div className="mb-4 px-3 py-2.5 rounded-[6px] bg-[var(--color-base)] border-[1.5px] border-[var(--danger)] text-xs font-medium text-[var(--color-text-1)]">
+          <div className="mb-4 px-3.5 py-2.5 rounded-[12px] bg-red/10 border border-red/40 text-xs font-medium text-[#f7f5f0]">
             {aiError}
           </div>
         )}
@@ -5429,7 +5289,7 @@ const BriefingScreen = () => {
             <h2 className="font-display text-[26px] font-extrabold uppercase tracking-[0.02em] leading-none text-[var(--color-text-1)]">Station Briefing</h2>
             <p className="text-sm text-[var(--color-text-2)] mt-1">Choose a station to start its shift briefing deck</p>
           </div>
-          <span className="w-11 h-11 rounded-[6px] bg-[var(--kitchen-accent)] text-[var(--kitchen-ink)] flex items-center justify-center shrink-0">
+          <span className="w-12 h-12 rounded-[14px] bg-[#f2a65a] text-[#161618] flex items-center justify-center shrink-0">
             <Zap className="w-5 h-5" />
           </span>
         </div>
@@ -5615,7 +5475,6 @@ const BottomNav = () => {
           aria-label="Home"
           aria-current={isHomeActive ? "page" : undefined}
         >
-          <Home className="w-5 h-5" />
           <span>Home</span>
         </button>
 
@@ -5633,12 +5492,11 @@ const BottomNav = () => {
           aria-current={isVoiceActive ? "page" : undefined}
           aria-pressed={isVoiceListening}
         >
-          <span
-            className="bottom-nav-ask-circle"
-            style={isVoiceListening ? { background: "#ef4444", color: "#ffffff" } : undefined}
-          >
-            {isVoiceListening ? <MicOff className="w-6 h-6" /> : <Mic className="w-6 h-6" />}
-          </span>
+          {isVoiceListening && (
+            <span className="bottom-nav-ask-circle listening" aria-hidden="true">
+              <MicOff className="w-3.5 h-3.5" />
+            </span>
+          )}
           <span className="bottom-nav-ask-label">{isVoiceListening ? "Listening" : "Voice"}</span>
         </button>
 
@@ -5655,7 +5513,6 @@ const BottomNav = () => {
           aria-label="Briefing"
           aria-current={isBriefingActive ? "page" : undefined}
         >
-          <Zap className="w-5 h-5" />
           <span>Briefing</span>
         </button>
       </div>
@@ -5665,9 +5522,11 @@ const BottomNav = () => {
 
 const MainShell = ({ children }: { children: React.ReactNode }) => {
   const showBottomNav = useShowBottomNav();
+  const { pathname } = useLocation();
+  const isHomeRoute = pathname === ROUTES.HOME;
   return (
-    <main className={cn(showBottomNav && "has-bottom-nav")}>
-      <div className="app-shell-container">{children}</div>
+    <main className={cn(isHomeRoute ? "pb-28 !pt-0" : showBottomNav && "has-bottom-nav")}>
+      <div className={cn(!isHomeRoute && "app-shell-container")}>{children}</div>
     </main>
   );
 };
@@ -5675,7 +5534,7 @@ const MainShell = ({ children }: { children: React.ReactNode }) => {
 const AppFrame = ({ children }: { children: React.ReactNode }) => {
   const showBottomNav = useShowBottomNav();
   return (
-    <div className={cn("app-shell", showBottomNav && "app-shell-with-sidebar")}>
+    <div className={cn("app-shell min-h-screen bg-[#161618] text-[#f7f5f0]", showBottomNav && "app-shell-with-sidebar")}>
       {children}
     </div>
   );
@@ -5687,16 +5546,16 @@ export default function App() {
 
   if (!isFirebaseConfigured) {
     return (
-      <div className="min-h-screen flex items-center justify-center p-6 bg-base">
-        <div className="max-w-md w-full bg-surface border-[1.5px] border-red rounded-[8px] p-8 text-center">
-          <div className="w-16 h-16 bg-red/10 border-[1.5px] border-red/30 rounded-[8px] flex items-center justify-center mx-auto mb-6">
+      <div className="min-h-screen flex items-center justify-center p-6 bg-[#161618]">
+        <div className="max-w-md w-full bg-[#242427] border border-red/40 rounded-[20px] p-8 text-center">
+          <div className="w-16 h-16 bg-red/10 border border-red/30 rounded-[16px] flex items-center justify-center mx-auto mb-6">
             <Info className="w-10 h-10 text-red" />
           </div>
           <h2 className="text-3xl font-extrabold tracking-tight text-text-1 font-display uppercase mb-2">Configuration Required</h2>
           <p className="text-text-2 font-mono text-xs uppercase tracking-widest mb-8">Firebase setup incomplete</p>
           <div className="text-sm text-text-2 mb-8 leading-relaxed">
             The application is missing critical Firebase credentials. Please configure the following in the <strong>Secrets Panel</strong> (Settings menu):
-            <ul className="mt-4 text-left space-y-1 font-mono text-[10px] bg-base p-4 rounded-[6px] border border-border">
+            <ul className="mt-4 text-left space-y-1 font-mono text-[10px] bg-[#161618] p-4 rounded-[12px] border border-white/[0.08]">
               <li>VITE_FIREBASE_API_KEY</li>
               <li>VITE_FIREBASE_PROJECT_ID</li>
               <li>VITE_FIREBASE_AUTH_DOMAIN</li>

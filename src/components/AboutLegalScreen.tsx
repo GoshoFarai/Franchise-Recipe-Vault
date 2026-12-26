@@ -27,7 +27,7 @@ export const AboutLegalScreen: React.FC = () => {
           <span>{LEGAL_COPY.backLabel}</span>
         </button>
 
-        <article className="bg-[var(--color-surface)] border-[1.5px] border-[var(--color-text-1)] rounded-[8px] p-6 md:p-8 space-y-6">
+        <article className="bg-[#242427] border border-white/[0.08] rounded-[20px] p-6 md:p-8 space-y-6">
           <h1 className="font-display text-3xl font-extrabold uppercase tracking-tight text-[var(--color-text-1)] border-b border-[var(--color-border)] pb-4">
             {LEGAL_COPY.pageTitle}
           </h1>

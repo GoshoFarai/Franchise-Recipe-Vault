@@ -74,9 +74,9 @@ export function SwUpdateBanner() {
     <div
       role="status"
       aria-live="polite"
-      className="sw-update-banner fixed left-4 right-4 z-[115] max-w-md mx-auto flex items-center justify-between gap-3 px-4 py-2 rounded-[8px] bg-[#2A2F34] text-[#FFFFFF] border border-[#3E454C] shadow-lg"
+      className="sw-update-banner fixed left-4 right-4 z-[115] max-w-md mx-auto flex items-center justify-between gap-3 px-4 py-2.5 rounded-[16px] bg-[#242427] text-[#f7f5f0] border border-white/[0.10] shadow-2xl"
       style={{
-        bottom: 'calc(76px + env(safe-area-inset-bottom))',
+        bottom: 'calc(84px + env(safe-area-inset-bottom))',
       }}
     >
       <span className="text-sm font-medium leading-tight">
@@ -85,7 +85,7 @@ export function SwUpdateBanner() {
       <button
         type="button"
         onClick={handleReload}
-        className="min-h-[44px] px-4 rounded-[6px] bg-[#E0703A] text-[#1F2428] font-display text-sm font-extrabold uppercase tracking-[0.06em] inline-flex items-center gap-1.5 shrink-0 cursor-pointer hover:opacity-92 transition-opacity"
+        className="min-h-[48px] px-4 rounded-[12px] bg-[#f2a65a] text-[#161618] font-body text-[14px] font-bold inline-flex items-center gap-1.5 shrink-0 cursor-pointer hover:opacity-92 transition-opacity"
       >
         <RefreshCw className="w-4 h-4 shrink-0" aria-hidden="true" />
         <span>Reload</span>

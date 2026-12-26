@@ -230,7 +230,7 @@ export function HomeFilterSheet({
               type="button"
               onClick={onClose}
               aria-label="Close filter sheet"
-              className="min-w-[44px] min-h-[44px] w-[44px] h-[44px] rounded-[6px] border border-[var(--sheet-chip-border)] bg-transparent text-[var(--sheet-ink)] inline-flex items-center justify-center shrink-0 cursor-pointer hover:bg-black/5 dark:hover:bg-white/10 transition-colors"
+              className="min-w-[48px] min-h-[48px] w-12 h-12 rounded-[12px] border border-[var(--sheet-chip-border)] bg-transparent text-[var(--sheet-ink)] inline-flex items-center justify-center shrink-0 cursor-pointer hover:bg-white/[0.06] transition-colors"
             >
               <X className="w-5 h-5" aria-hidden="true" />
             </button>
@@ -254,14 +254,14 @@ export function HomeFilterSheet({
             type="button"
             onClick={onClearAll}
             disabled={!hasActiveFilters}
-            className="min-h-[48px] px-4 rounded-[6px] border border-[var(--sheet-chip-border)] bg-transparent text-[var(--sheet-ink)] font-display text-base font-bold uppercase tracking-[0.06em] cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed hover:bg-black/5 dark:hover:bg-white/10 transition-colors shrink-0"
+            className="min-h-[48px] px-4 rounded-[12px] border border-[var(--sheet-chip-border)] bg-transparent text-[var(--sheet-ink)] font-body text-[15px] font-semibold cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed hover:bg-white/[0.06] transition-colors shrink-0"
           >
             Clear
           </button>
           <button
             type="button"
             onClick={onClose}
-            className="flex-1 min-h-[48px] px-4 rounded-[6px] bg-[var(--sheet-ink)] text-[var(--sheet-ink-contrast)] font-display text-base font-extrabold uppercase tracking-[0.06em] cursor-pointer hover:opacity-92 transition-opacity"
+            className="flex-1 min-h-[48px] px-4 rounded-[12px] bg-[#f2a65a] text-[#161618] font-body text-[15px] font-bold cursor-pointer hover:opacity-92 transition-opacity"
           >
             {primaryLabel}
           </button>

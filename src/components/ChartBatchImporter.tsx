@@ -405,9 +405,9 @@ export const ChartBatchImporter: React.FC<ChartBatchImporterProps> = ({
       aria-modal="true"
       aria-label="Bulk Chart Importer"
     >
-      <div className="bg-surface border-[1.5px] border-text-1 rounded-[10px] w-full max-w-5xl max-h-[92vh] flex flex-col overflow-hidden shadow-2xl">
+      <div className="bg-[#242427] border border-white/[0.10] rounded-[20px] w-full max-w-5xl max-h-[92vh] flex flex-col overflow-hidden shadow-2xl">
         {/* Header */}
-        <div className="flex items-start justify-between gap-4 p-5 md:p-6 border-b border-border bg-elevated/40">
+        <div className="flex items-start justify-between gap-4 p-5 md:p-6 border-b border-border bg-elevated/30">
           <div>
             <h3 className="font-display text-2xl md:text-3xl font-extrabold uppercase tracking-tight text-text-1">
               Bulk Chart Importer
@@ -420,7 +420,7 @@ export const ChartBatchImporter: React.FC<ChartBatchImporterProps> = ({
             type="button"
             onClick={onClose}
             aria-label="Close importer"
-            className="min-w-[44px] min-h-[44px] flex items-center justify-center rounded-[6px] border border-border text-text-2 hover:text-text-1 hover:border-text-1 cursor-pointer"
+            className="min-w-[48px] min-h-[48px] flex items-center justify-center rounded-[12px] border border-white/[0.10] text-text-2 hover:text-[#f7f5f0] hover:bg-white/[0.06] cursor-pointer"
           >
             <X className="w-5 h-5" />
           </button>
@@ -940,7 +940,7 @@ export const ChartBatchImporter: React.FC<ChartBatchImporterProps> = ({
             <button
               type="button"
               onClick={onClose}
-              className="min-h-[48px] px-4 rounded-[6px] border border-border bg-surface font-mono text-xs font-bold uppercase text-text-1 hover:border-text-1 cursor-pointer"
+              className="min-h-[48px] px-4 rounded-[12px] border border-white/[0.10] bg-[#161618] font-mono text-xs font-bold uppercase text-[#f7f5f0] hover:bg-white/[0.06] cursor-pointer"
             >
               Close
             </button>
@@ -948,7 +948,7 @@ export const ChartBatchImporter: React.FC<ChartBatchImporterProps> = ({
               type="button"
               disabled={selectedDrafts.length === 0 || importing}
               onClick={handleBulkImport}
-              className="min-h-[48px] px-6 rounded-[6px] border-[1.5px] border-text-1 bg-[var(--kitchen-accent)] text-[var(--kitchen-ink)] font-display text-base font-extrabold uppercase tracking-[0.06em] inline-flex items-center gap-2 disabled:opacity-50 cursor-pointer"
+              className="min-h-[48px] px-6 rounded-[12px] bg-[#f2a65a] text-[#161618] font-body text-[15px] font-bold inline-flex items-center gap-2 disabled:opacity-50 cursor-pointer"
             >
               {importing ? (
                 <>
