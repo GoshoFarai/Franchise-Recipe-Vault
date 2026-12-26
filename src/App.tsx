@@ -3257,9 +3257,7 @@ const RecipeForm = () => {
         </div>
 
         {fetching ? (
-          <div className="p-20 flex justify-center">
-            <Loader2 className="w-8 h-8 animate-spin text-green" />
-          </div>
+          <LoadingSpinner />
         ) : (
           <>
             <div className="p-8 space-y-10 recipe-form-body">
@@ -3972,7 +3970,7 @@ const RecipeDetail = () => {
     }
   };
 
-  if (loading) return <div className="flex justify-center py-20"><Loader2 className="w-8 h-8 animate-spin text-green" /></div>;
+  if (loading) return <LoadingSpinner />;
   if (!recipe) {
     return (
       <div className="max-w-4xl mx-auto px-4 py-12">
@@ -5329,9 +5327,7 @@ const VoiceLookupScreen = () => {
         )}
 
         {loading ? (
-          <div className="py-10 flex justify-center">
-            <Loader2 className="w-6 h-6 animate-spin text-[var(--color-text-2)]" />
-          </div>
+          <LoadingSpinner />
         ) : matches.length === 0 ? (
           <div className="py-8 text-center text-xs text-[var(--color-text-2)]">
             {voiceQuery.trim()
@@ -5439,9 +5435,7 @@ const BriefingScreen = () => {
         </div>
 
         {loading ? (
-          <div className="py-12 flex justify-center">
-            <Loader2 className="w-6 h-6 animate-spin text-[var(--color-text-2)]" />
-          </div>
+          <LoadingSpinner />
         ) : error ? (
           <div className="py-8 text-center text-xs text-[var(--color-text-2)]">{error}</div>
         ) : stations.length === 0 ? (
@@ -5529,11 +5523,7 @@ const BriefingDeckScreen = () => {
   }, [decodedStation]);
 
   if (loading) {
-    return (
-      <div className="min-h-[60vh] flex items-center justify-center">
-        <Loader2 className="w-7 h-7 animate-spin text-[var(--color-text-2)]" />
-      </div>
-    );
+    return <LoadingSpinner />;
   }
 
   if (recipes.length === 0) {

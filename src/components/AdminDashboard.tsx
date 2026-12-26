@@ -3,6 +3,7 @@ import { collection, onSnapshot, doc, updateDoc } from 'firebase/firestore';
 import { auth, db } from '../firebase';
 import { TERMS_VERSION } from '../constants/legal';
 import { Loader2, CheckCircle, XCircle, ShieldCheck, Edit3, Eye, Trash2, FileCheck2, Clock } from 'lucide-react';
+import { VaultLoadingScreen } from './VaultLoadingScreen';
 
 interface User {
   uid: string;
@@ -218,9 +219,7 @@ export const AdminDashboard = () => {
   const pendingCount = users.filter(u => String(u.status || 'pending').toLowerCase() === 'pending').length;
 
   if (loading) return (
-    <div style={{ display: 'flex', justifyContent: 'center', padding: '80px 0' }}>
-      <Loader2 style={{ width: 24, height: 24, color: 'var(--teal)', animation: 'spin 1s linear infinite' }} />
-    </div>
+    <VaultLoadingScreen userName={auth.currentUser?.displayName || auth.currentUser?.email || null} />
   );
 
   return (
