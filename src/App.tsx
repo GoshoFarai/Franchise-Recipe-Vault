@@ -1169,7 +1169,7 @@ const Header = () => {
 
   return (
     <>
-    <header className="app-header bg-[#161618] border-b border-white/[0.06] pt-[env(safe-area-inset-top)]">
+    <header className="app-header bg-[#161618] border-b border-white/[0.06] dark:border-white/[0.10] shadow-[0_4px_14px_rgba(27,26,24,0.06)] dark:shadow-[0_8px_22px_rgba(0,0,0,0.55)] pt-[env(safe-area-inset-top)]">
       <div className="header-bar-inner !max-w-[640px] lg:!max-w-[1200px] !px-4 sm:!px-6 lg:!px-8">
         <div className="header-row-1 !h-[68px] !min-h-[68px]">
           <Link to="/" className="header-identity">
@@ -1186,7 +1186,7 @@ const Header = () => {
               onClick={toggleTheme}
               aria-label={theme === "dark" ? "Switch to light mode" : "Switch to dark mode"}
               title={theme === "dark" ? "Switch to light mode" : "Switch to dark mode"}
-              className="min-w-[48px] min-h-[48px] w-12 h-12 rounded-[14px] bg-[#242427] border border-white/[0.06] text-[#f7f5f0] flex items-center justify-center hover:bg-[#2e2e32] transition-colors shrink-0 cursor-pointer"
+              className="min-w-[48px] min-h-[48px] w-12 h-12 rounded-[14px] bg-[#242427] dark:bg-[#2a2a2f] border border-white/[0.10] dark:border-white/[0.15] text-[#f7f5f0] flex items-center justify-center shadow-[0_4px_12px_rgba(27,26,24,0.08),0_1px_3px_rgba(27,26,24,0.04)] dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.14),0_8px_18px_-2px_rgba(0,0,0,0.85),0_2px_6px_rgba(0,0,0,0.68)] hover:bg-[#2e2e32] dark:hover:bg-[#323238] transition-[background-color,box-shadow] duration-200 shrink-0 cursor-pointer"
             >
               {theme === "dark" ? (
                 <Sun className="w-5 h-5 text-[#f2a65a]" aria-hidden="true" />
@@ -1205,7 +1205,7 @@ const Header = () => {
                 aria-expanded={isDropdownOpen}
                 aria-label={isAdmin && pendingUsersCount > 0 ? `${userTriggerLabel}, ${pendingUsersCount} pending approvals` : userTriggerLabel}
                 title={userTriggerLabel}
-                className="relative min-w-[48px] min-h-[48px] px-3 rounded-[14px] bg-[#242427] border border-white/[0.06] text-[#f7f5f0] font-body text-[15px] font-semibold flex items-center justify-center hover:bg-[#2e2e32] transition-colors cursor-pointer"
+                className="relative min-w-[48px] min-h-[48px] px-3 rounded-[14px] bg-[#242427] dark:bg-[#2a2a2f] border border-white/[0.10] dark:border-white/[0.15] text-[#f7f5f0] font-body text-[15px] font-semibold flex items-center justify-center shadow-[0_4px_12px_rgba(27,26,24,0.08),0_1px_3px_rgba(27,26,24,0.04)] dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.14),0_8px_18px_-2px_rgba(0,0,0,0.85),0_2px_6px_rgba(0,0,0,0.68)] hover:bg-[#2e2e32] dark:hover:bg-[#323238] transition-[background-color,box-shadow] duration-200 cursor-pointer"
               >
                 <span>{userInitials}</span>
                 {isAdmin && pendingUsersCount > 0 && (
@@ -1811,11 +1811,11 @@ const QuickAISearch = ({ recipes = [], externalSearch = null, cardRef }: QuickAI
       <form
         onSubmit={handleSearch}
         className={cn(
-          "w-full min-h-[56px] rounded-[16px] bg-[#242427] border transition-colors",
+          "w-full min-h-[56px] rounded-[16px] bg-[#242427] dark:bg-[#2a2a2f] border transition-[border-color,box-shadow,background-color] duration-200",
           "flex flex-row items-end gap-1 pl-4 pr-1 py-[3px]",
           isListening
-            ? "border-[#f2a65a] shadow-[0_0_0_2px_rgba(242,166,90,0.22)]"
-            : "border-white/[0.08] focus-within:border-[#f2a65a] focus-within:shadow-[0_0_0_2px_rgba(242,166,90,0.18)]"
+            ? "border-[#f2a65a] shadow-[0_0_0_2px_rgba(242,166,90,0.22),0_6px_18px_rgba(27,26,24,0.08)] dark:shadow-[0_0_0_2px_rgba(242,166,90,0.28),0_12px_26px_-2px_rgba(0,0,0,0.90)]"
+            : "border-white/[0.08] dark:border-white/[0.15] shadow-[0_6px_18px_rgba(27,26,24,0.08),0_2px_5px_rgba(27,26,24,0.04)] dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.15),0_12px_26px_-2px_rgba(0,0,0,0.90),0_4px_10px_rgba(0,0,0,0.72)] focus-within:border-[#f2a65a] focus-within:shadow-[0_0_0_2px_rgba(242,166,90,0.18),0_8px_22px_rgba(27,26,24,0.10)] dark:focus-within:shadow-[0_0_0_2px_rgba(242,166,90,0.24),0_14px_30px_-2px_rgba(0,0,0,0.95)]"
         )}
       >
         <textarea
@@ -1860,7 +1860,7 @@ const QuickAISearch = ({ recipes = [], externalSearch = null, cardRef }: QuickAI
         <button
           type="submit"
           disabled={loading || !queryText.trim()}
-          className="w-[56px] h-[48px] min-w-[56px] min-h-[48px] px-0 rounded-[12px] bg-[#f2a65a] text-[#161618] font-body text-[15px] font-semibold flex items-center justify-center shrink-0 hover:opacity-95 active:scale-[0.98] transition-all disabled:opacity-55 cursor-pointer"
+          className="w-[56px] h-[48px] min-w-[56px] min-h-[48px] px-0 rounded-[12px] bg-[#f2a65a] text-[#161618] font-body text-[15px] font-semibold flex items-center justify-center shrink-0 shadow-[0_3px_10px_rgba(27,26,24,0.14)] dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.38),0_6px_14px_-2px_rgba(0,0,0,0.65)] hover:opacity-95 active:scale-[0.98] transition-[opacity,transform,box-shadow] duration-150 disabled:opacity-55 cursor-pointer"
           aria-label={loading ? "Searching recipes" : "Ask"}
           title={loading ? "Searching recipes" : "Ask"}
         >
@@ -2816,10 +2816,10 @@ const RecipeList = () => {
       )}
 
       {/* Two-Column Station Recipe Dropdown Grid */}
-      <section className="space-y-3" aria-label="Browse by station">
+      <section className="space-y-3" aria-label="Stations">
         <div className="flex items-center justify-between gap-3">
           <h2 className="font-display text-[22px] sm:text-[24px] font-extrabold text-[#f7f5f0] leading-none">
-            Browse by station
+            Stations
           </h2>
           <button
             ref={filterButtonRef}
@@ -2906,7 +2906,7 @@ const RecipeList = () => {
                         : `${stationLabel} has no recipes yet`
                     }
                     className={cn(
-                      "group rounded-[18px] bg-[#242427] dark:bg-[#2a2a2f] border overflow-hidden flex flex-col min-h-[92px] text-left shadow-[0_6px_16px_rgba(27,26,24,0.07),0_2px_4px_rgba(27,26,24,0.04)] dark:shadow-[0_14px_28px_-2px_rgba(0,0,0,0.92),0_4px_12px_rgba(0,0,0,0.78),0_0_0_1px_rgba(255,255,255,0.06)] hover:shadow-[0_10px_22px_rgba(27,26,24,0.10),0_3px_6px_rgba(27,26,24,0.05)] dark:hover:shadow-[0_18px_32px_-2px_rgba(0,0,0,0.96),0_6px_14px_rgba(0,0,0,0.84),0_0_0_1px_rgba(255,255,255,0.12)] transition-[box-shadow,background-color,border-color] duration-200 cursor-pointer disabled:cursor-default disabled:opacity-60",
+                      "group rounded-[18px] bg-[#242427] dark:bg-[#2a2a2f] border overflow-hidden flex flex-col min-h-[80px] text-left shadow-[0_6px_16px_rgba(27,26,24,0.07),0_2px_4px_rgba(27,26,24,0.04)] dark:shadow-[0_14px_28px_-2px_rgba(0,0,0,0.92),0_4px_12px_rgba(0,0,0,0.78),0_0_0_1px_rgba(255,255,255,0.06)] hover:shadow-[0_10px_22px_rgba(27,26,24,0.10),0_3px_6px_rgba(27,26,24,0.05)] dark:hover:shadow-[0_18px_32px_-2px_rgba(0,0,0,0.96),0_6px_14px_rgba(0,0,0,0.84),0_0_0_1px_rgba(255,255,255,0.12)] transition-[box-shadow,background-color,border-color] duration-200 cursor-pointer disabled:cursor-default disabled:opacity-60",
                       !isCollapsed && stationRecipes.length > 0
                         ? "border-[#f2a65a]"
                         : "border-white/[0.08] dark:border-white/[0.15]"
@@ -2917,30 +2917,24 @@ const RecipeList = () => {
                       style={{ backgroundColor: stationColor }}
                       aria-hidden="true"
                     />
-                    <span className="flex-1 w-full flex items-center pl-3.5 pr-3 py-2 gap-2">
-                      <span className="flex-1 min-w-0 min-h-[68px] flex items-baseline gap-2">
-                        <span className="font-display text-[36px] font-extrabold text-[#f7f5f0] leading-none tabular-nums shrink-0">
-                          {stationRecipes.length}
-                        </span>
-                        <span className="font-body text-[15px] font-medium text-[#f7f5f0] truncate">
+                    <span className="flex-1 w-full flex items-center justify-between px-4 py-3 gap-2">
+                      <span className="min-w-0 flex flex-col">
+                        <span className="font-display text-[26px] font-bold text-[#f7f5f0] leading-[1.08] truncate">
                           {stationLabel}
+                        </span>
+                        <span className="font-body text-[14px] text-[#a9a59d] leading-tight mt-0.5 tabular-nums truncate">
+                          {stationRecipes.length} {stationRecipes.length === 1 ? "recipe" : "recipes"}
                         </span>
                       </span>
 
                       {stationRecipes.length > 0 && (
-                        <span
+                        <ChevronDown
                           className={cn(
-                            "w-9 h-9 rounded-[10px] border flex items-center justify-center shrink-0 transition-colors",
-                            !isCollapsed
-                              ? "bg-[#303034] border-[#f2a65a] text-[#f2a65a]"
-                              : "bg-[#303034] border-white/[0.14] text-[#f7f5f0] group-hover:opacity-80"
+                            "w-4 h-4 shrink-0 transition-transform duration-200",
+                            !isCollapsed ? "rotate-180 text-[#f2a65a]" : "text-[#a9a59d]"
                           )}
                           aria-hidden="true"
-                        >
-                          <ChevronDown
-                            className={cn("w-5 h-5 stroke-[2.5] transition-transform duration-200", !isCollapsed && "rotate-180")}
-                          />
-                        </span>
+                        />
                       )}
                     </span>
                   </button>

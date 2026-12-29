@@ -1,5 +1,5 @@
-import { useEffect, useRef } from "react";
-import { Check, Info, X } from "lucide-react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { Check, Info, Search, X } from "lucide-react";
 
 const SAFETY_NOTE_TEXT =
   "Based on recipe data. Confirm with the kitchen before serving a guest with an allergy.";
@@ -12,6 +12,7 @@ export interface HomeFilterContentProps {
   excludedAllergens: string[];
   onToggleAllergen: (allergen: string) => void;
   headingIdPrefix?: string;
+  resetSearchKey?: boolean;
 }
 
 interface HomeFilterSheetProps extends HomeFilterContentProps {
@@ -28,6 +29,149 @@ const capitalize = (value: string) => {
   return trimmed.charAt(0).toUpperCase() + trimmed.slice(1);
 };
 
+type CategoryGroupName = "Station" | "Protein" | "Dish type" | "Other";
+
+const CATEGORY_GROUP_ORDER: CategoryGroupName[] = [
+  "Station",
+  "Protein",
+  "Dish type",
+  "Other",
+];
+
+const STATION_TERMS = new Set([
+  "grill",
+  "saute",
+  "sauté",
+  "fryer",
+  "prep",
+  "salad",
+  "salads",
+  "pizza",
+  "pizzas",
+  "bar",
+  "bakery",
+  "pastry",
+  "pass",
+  "pantry",
+  "cold",
+  "hot",
+]);
+
+const PROTEIN_TERMS = new Set([
+  "beef",
+  "chicken",
+  "lamb",
+  "pork",
+  "poultry",
+  "seafood",
+  "fish",
+  "shellfish",
+  "prawn",
+  "prawns",
+  "calamari",
+  "meat",
+  "steak",
+  "bacon",
+  "chourico",
+  "sausage",
+  "ham",
+  "duck",
+  "turkey",
+  "veal",
+  "salmon",
+  "tuna",
+  "vegetarian",
+  "vegan",
+  "plant based",
+  "plant-based",
+  "veggie",
+  "egg",
+  "eggs",
+]);
+
+const DISH_TYPE_TERMS = new Set([
+  "main",
+  "mains",
+  "main course",
+  "appetizer",
+  "appetizers",
+  "starter",
+  "starters",
+  "side",
+  "sides",
+  "light meal",
+  "light meals",
+  "kiddies meal",
+  "kiddies meals",
+  "kiddies",
+  "kids",
+  "pasta",
+  "pastas",
+  "gnocchi",
+  "burger",
+  "burgers",
+  "roll",
+  "rolls",
+  "sandwich",
+  "sandwiches",
+  "wrap",
+  "wraps",
+  "panuozzo",
+  "panuozzos",
+  "schnitzel",
+  "schnitzels",
+  "trinchado",
+  "dessert",
+  "desserts",
+  "sweet",
+  "sweets",
+  "drink",
+  "drinks",
+  "beverage",
+  "beverages",
+  "cocktail",
+  "cocktails",
+  "soup",
+  "soups",
+  "bread",
+  "breads",
+  "platter",
+  "platters",
+  "sharing",
+  "combo",
+  "breakfast",
+  "lunch",
+  "dinner",
+  "snack",
+  "snacks",
+  "sauce",
+  "sauces",
+  "base",
+  "bases",
+  "batch",
+  "dip",
+  "dips",
+  "dressing",
+  "topping",
+  "fries",
+  "wedges",
+  "wings",
+  "ribs",
+  "flatbread",
+  "risotto",
+]);
+
+function classifyCategoryGroup(tag: string): CategoryGroupName {
+  const key = tag.trim().toLowerCase().replace(/\s+/g, " ");
+  if (STATION_TERMS.has(key)) return "Station";
+  if (PROTEIN_TERMS.has(key)) return "Protein";
+  if (DISH_TYPE_TERMS.has(key)) return "Dish type";
+  if (/\b(station|grill|fryer|saut[eé]|prep|bar|pizza)\b/.test(key)) return "Station";
+  if (/\b(beef|chicken|lamb|pork|poultry|seafood|fish|shellfish|prawn|steak|bacon|veg|vegetarian|vegan)\b/.test(key)) return "Protein";
+  if (/\b(course|meal|starter|appetizer|side|pasta|burger|roll|panuozzo|schnitzel|trinchado|dessert|drink|cocktail|soup|platter|wing|sauce)\b/.test(key)) return "Dish type";
+  return "Other";
+}
+
 const FOCUSABLE_SELECTOR =
   'a[href], button:not([disabled]), textarea:not([disabled]), input:not([disabled]), select:not([disabled]), [tabindex]:not([tabindex="-1"])';
 
@@ -39,55 +183,59 @@ export function HomeFilterContent({
   excludedAllergens,
   onToggleAllergen,
   headingIdPrefix = "filter",
+  resetSearchKey,
 }: HomeFilterContentProps) {
+  const [chipSearch, setChipSearch] = useState("");
   const hasAllergensSection = allergens.length > 0;
+
+  useEffect(() => {
+    if (resetSearchKey === false) {
+      setChipSearch("");
+    }
+  }, [resetSearchKey]);
+
+  const normalizedQuery = chipSearch.trim().toLowerCase();
+
+  const groupedCategories = useMemo(() => {
+    const groups: Record<CategoryGroupName, string[]> = {
+      Station: [],
+      Protein: [],
+      "Dish type": [],
+      Other: [],
+    };
+    for (const tag of categories) {
+      if (normalizedQuery && !tag.toLowerCase().includes(normalizedQuery)) continue;
+      groups[classifyCategoryGroup(tag)].push(tag);
+    }
+    return groups;
+  }, [categories, normalizedQuery]);
+
+  const totalMatchingCategories = useMemo(
+    () => CATEGORY_GROUP_ORDER.reduce((sum, name) => sum + groupedCategories[name].length, 0),
+    [groupedCategories]
+  );
 
   return (
     <>
-      {/* Section 1: Category */}
-      <section aria-labelledby={`${headingIdPrefix}-category-heading`} className="space-y-3">
-        <h3
-          id={`${headingIdPrefix}-category-heading`}
-          className="font-display text-sm font-bold uppercase tracking-[0.08em] text-[var(--sheet-muted)]"
-        >
-          Category
-        </h3>
-        <div className="flex flex-wrap gap-2">
-          <button
-            type="button"
-            aria-pressed={!selectedCategory}
-            onClick={() => onSelectCategory(null)}
-            className={`home-sheet-chip ${!selectedCategory ? "active" : ""}`}
-          >
-            All
-          </button>
-          {categories.map((tag) => {
-            const isSelected = selectedCategory === tag;
-            return (
-              <button
-                key={tag}
-                type="button"
-                aria-pressed={isSelected}
-                onClick={() => onSelectCategory(isSelected ? null : tag)}
-                className={`home-sheet-chip ${isSelected ? "active" : ""}`}
-              >
-                {tag}
-              </button>
-            );
-          })}
-        </div>
-      </section>
-
-      {/* Section 2: Hide recipes containing */}
+      {/* Section 1: Hide recipes containing (moved to top for kitchen allergy safety) */}
       {hasAllergensSection && (
-        <section aria-labelledby={`${headingIdPrefix}-allergen-heading`} className="space-y-3">
+        <section aria-labelledby={`${headingIdPrefix}-allergen-heading`} className="space-y-2.5">
           <h3
             id={`${headingIdPrefix}-allergen-heading`}
             className="font-display text-sm font-bold uppercase tracking-[0.08em] text-[var(--sheet-muted)]"
           >
             Hide recipes containing
           </h3>
-          <div className="flex flex-wrap gap-2">
+          <div className="p-3 rounded-[8px] border border-[var(--sheet-divider)] bg-[var(--sheet-note-bg)] flex items-start gap-2.5">
+            <Info
+              className="w-4 h-4 text-[var(--sheet-muted)] shrink-0 mt-0.5"
+              aria-hidden="true"
+            />
+            <p className="text-[12.5px] leading-snug text-[var(--sheet-muted)]">
+              {SAFETY_NOTE_TEXT}
+            </p>
+          </div>
+          <div className="flex flex-wrap gap-1.5">
             {allergens.map((allergen) => {
               const isExcluded = excludedAllergens.includes(allergen);
               return (
@@ -106,18 +254,95 @@ export function HomeFilterContent({
               );
             })}
           </div>
-
-          <div className="mt-3 p-3 rounded-[6px] border border-[var(--sheet-divider)] bg-[var(--sheet-note-bg)] flex items-start gap-2.5">
-            <Info
-              className="w-4 h-4 text-[var(--sheet-muted)] shrink-0 mt-0.5"
-              aria-hidden="true"
-            />
-            <p className="text-[12.5px] leading-snug text-[var(--sheet-muted)]">
-              {SAFETY_NOTE_TEXT}
-            </p>
-          </div>
         </section>
       )}
+
+      {/* Section 2: Search + Grouped Category Chips */}
+      <section aria-labelledby={`${headingIdPrefix}-category-heading`} className="space-y-4">
+        <div className="space-y-2.5">
+          <div className="flex items-center justify-between gap-2">
+            <h3
+              id={`${headingIdPrefix}-category-heading`}
+              className="font-display text-sm font-bold uppercase tracking-[0.08em] text-[var(--sheet-muted)]"
+            >
+              Categories
+            </h3>
+            <button
+              type="button"
+              aria-pressed={!selectedCategory}
+              onClick={() => onSelectCategory(null)}
+              className={`home-sheet-chip ${!selectedCategory ? "active" : ""}`}
+            >
+              All
+            </button>
+          </div>
+
+          <div className="relative">
+            <Search
+              className="w-4 h-4 text-[var(--sheet-muted)] absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none"
+              aria-hidden="true"
+            />
+            <input
+              type="search"
+              value={chipSearch}
+              onChange={(e) => setChipSearch(e.target.value)}
+              placeholder="Search categories"
+              aria-label="Search category chips"
+              className="w-full min-h-[48px] pl-10 pr-12 rounded-[12px] border border-[var(--sheet-chip-border)] bg-[var(--sheet-note-bg)] text-[var(--sheet-ink)] placeholder:text-[var(--sheet-muted)] text-[14px] outline-none focus:border-[#f2a65a]"
+            />
+            {chipSearch && (
+              <button
+                type="button"
+                onClick={() => setChipSearch("")}
+                aria-label="Clear category search"
+                className="min-w-[48px] min-h-[48px] w-12 h-12 absolute right-0 top-1/2 -translate-y-1/2 inline-flex items-center justify-center text-[var(--sheet-muted)] hover:text-[var(--sheet-ink)] cursor-pointer"
+              >
+                <X className="w-4 h-4" aria-hidden="true" />
+              </button>
+            )}
+          </div>
+        </div>
+
+        {totalMatchingCategories === 0 ? (
+          <p className="text-[13.5px] text-[var(--sheet-muted)] py-2">
+            No categories match &ldquo;{chipSearch.trim()}&rdquo;.
+          </p>
+        ) : (
+          <div className="space-y-4">
+            {CATEGORY_GROUP_ORDER.map((groupName) => {
+              const items = groupedCategories[groupName];
+              if (items.length === 0) return null;
+              const groupId = `${headingIdPrefix}-group-${groupName.toLowerCase().replace(/\s+/g, "-")}`;
+              return (
+                <div key={groupName} role="group" aria-labelledby={groupId} className="space-y-2">
+                  <h4
+                    id={groupId}
+                    className="font-mono text-[11px] font-semibold uppercase tracking-[0.08em] text-[var(--sheet-muted)]"
+                  >
+                    {groupName}
+                  </h4>
+                  <div className="flex flex-wrap gap-1.5">
+                    {items.map((tag) => {
+                      const isSelected = selectedCategory === tag;
+                      return (
+                        <button
+                          key={tag}
+                          type="button"
+                          aria-pressed={isSelected}
+                          onClick={() => onSelectCategory(isSelected ? null : tag)}
+                          className={`home-sheet-chip ${isSelected ? "active" : ""}`}
+                        >
+                          {tag}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        )}
+      </section>
     </>
   );
 }
