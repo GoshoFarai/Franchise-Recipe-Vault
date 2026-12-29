@@ -1,63 +1,12 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useState } from "react";
 import { ChevronDown } from "lucide-react";
 
 const STATUS_MESSAGES = [
-  "Connecting to vault core (1/4)",
-  "Syncing station recipes (2/4)",
-  "Decrypting pantry notes (3/4)",
-  "Verifying allergen tags (4/4)",
+  "SIMMERING DATA...",
+  "UNSEALING PANTRY...",
+  "PREPARING RECIPES...",
+  "VERIFYING ALLERGENS...",
 ];
-
-function buildGearPath(
-  cx: number,
-  cy: number,
-  teeth: number,
-  outerR: number,
-  rootR: number,
-  toothWidthRatio = 0.44
-): string {
-  const step = (Math.PI * 2) / teeth;
-  const halfRoot = step * ((1 - toothWidthRatio) * 0.42);
-  const halfTip = step * (toothWidthRatio * 0.34);
-  const points: string[] = [];
-
-  for (let i = 0; i < teeth; i++) {
-    const a = i * step - Math.PI / 2;
-    const p1x = cx + rootR * Math.cos(a - step * 0.5 + halfRoot);
-    const p1y = cy + rootR * Math.sin(a - step * 0.5 + halfRoot);
-    const p2x = cx + outerR * Math.cos(a - halfTip);
-    const p2y = cy + outerR * Math.sin(a - halfTip);
-    const p3x = cx + outerR * Math.cos(a + halfTip);
-    const p3y = cy + outerR * Math.sin(a + halfTip);
-    const p4x = cx + rootR * Math.cos(a + step * 0.5 - halfRoot);
-    const p4y = cy + rootR * Math.sin(a + step * 0.5 - halfRoot);
-
-    points.push(
-      `${i === 0 ? "M" : "L"}${p1x.toFixed(2)},${p1y.toFixed(2)}`,
-      `L${p2x.toFixed(2)},${p2y.toFixed(2)}`,
-      `L${p3x.toFixed(2)},${p3y.toFixed(2)}`,
-      `L${p4x.toFixed(2)},${p4y.toFixed(2)}`
-    );
-  }
-
-  return `${points.join(" ")} Z`;
-}
-
-function buildDialTicks(cx: number, cy: number, radius: number, count: number) {
-  return Array.from({ length: count }, (_, i) => {
-    const angle = (i / count) * Math.PI * 2 - Math.PI / 2;
-    const isMajor = i % 3 === 0;
-    const innerR = isMajor ? radius - 9 : radius - 5;
-    return {
-      key: i,
-      x1: cx + radius * Math.cos(angle),
-      y1: cy + radius * Math.sin(angle),
-      x2: cx + innerR * Math.cos(angle),
-      y2: cy + innerR * Math.sin(angle),
-      isMajor,
-    };
-  });
-}
 
 interface VaultLoadingScreenProps {
   userName?: string | null;
@@ -78,407 +27,509 @@ export function VaultLoadingScreen({
     if (statusMessages.length <= 1) return;
     const interval = window.setInterval(() => {
       setStatusIndex((prev) => (prev + 1) % statusMessages.length);
-    }, 2200);
+    }, 2800);
     return () => window.clearInterval(interval);
   }, [statusMessages.length]);
-
-  const geometry = useMemo(
-    () => ({
-      topLeftGear: buildGearPath(109, 108, 10, 23, 17, 0.5),
-      bottomRightGear: buildGearPath(209, 209, 11, 28, 21.5, 0.5),
-      centerGear: buildGearPath(160, 160, 10, 21.5, 17.5, 0.48),
-      dialTicks: buildDialTicks(160, 160, 62, 36),
-    }),
-    []
-  );
 
   const activeMessage = statusMessages[statusIndex] || statusMessages[0];
 
   return (
     <div
-      className={`fixed inset-0 z-50 flex flex-col bg-[#121314] text-[#EAECEF] select-none ${className}`}
+      className={`rv-loader fixed inset-0 z-50 flex flex-col select-none ${className}`}
       role="status"
       aria-live="polite"
-      aria-label="Syncing Recipe Vault"
+      aria-label="Preparing your Recipe Vault"
     >
       <style>{`
-        @keyframes rv-orbit-cw {
+        .rv-loader {
+          --rv-bg: #f4f1ea;
+          --rv-header: #f4f1ea;
+          --rv-header-border: rgba(27, 26, 24, 0.08);
+          --rv-ink: #1b1a18;
+          --rv-muted: #59544b;
+          --rv-accent-light: #f2a65a;
+          --rv-accent: #d97c2b;
+          --rv-accent-mid: #c2661a;
+          --rv-accent-deep: #8f4310;
+          --rv-glow: rgba(217, 124, 43, 0.20);
+          --rv-glow-soft: rgba(242, 166, 90, 0.09);
+          --rv-steam: rgba(194, 102, 26, 0.30);
+          --rv-sub: #c2661a;
+          background-color: var(--rv-bg);
+          color: var(--rv-ink);
+        }
+        .dark .rv-loader {
+          --rv-bg: #161618;
+          --rv-header: #161618;
+          --rv-header-border: rgba(255, 255, 255, 0.06);
+          --rv-ink: #f7f5f0;
+          --rv-muted: #a9a59d;
+          --rv-accent-light: #fde2bd;
+          --rv-accent: #f2a65a;
+          --rv-accent-mid: #e08d3c;
+          --rv-accent-deep: #b85d19;
+          --rv-glow: rgba(242, 166, 90, 0.26);
+          --rv-glow-soft: rgba(242, 166, 90, 0.10);
+          --rv-steam: rgba(242, 166, 90, 0.34);
+          --rv-sub: rgba(242, 166, 90, 0.85);
+        }
+        @keyframes rv-cloche-breath {
+          0%, 100% { transform: scale(1); }
+          50% { transform: scale(1.018); }
+        }
+        @keyframes rv-wheel-spin {
           from { transform: rotate(0deg); }
           to { transform: rotate(360deg); }
         }
-        @keyframes rv-orbit-ccw {
-          from { transform: rotate(360deg); }
-          to { transform: rotate(0deg); }
+        @keyframes rv-steam-drift {
+          0% {
+            transform: translateY(10px) scaleY(0.82);
+            opacity: 0;
+          }
+          28% {
+            opacity: 0.48;
+          }
+          65% {
+            transform: translateY(-10px) scaleY(1.04);
+            opacity: 0.30;
+          }
+          100% {
+            transform: translateY(-24px) scaleY(0.92);
+            opacity: 0;
+          }
         }
-        @keyframes rv-whisk-rock {
-          0%, 100% { transform: rotate(-6deg); }
-          50% { transform: rotate(7deg); }
+        @keyframes rv-halo-pulse {
+          0%, 100% {
+            opacity: 0.72;
+            transform: scale(0.96);
+          }
+          50% {
+            opacity: 1;
+            transform: scale(1.04);
+          }
+        }
+        @keyframes rv-orbit-float-a {
+          0%, 100% {
+            transform: translate(0, 0);
+            opacity: 0.55;
+          }
+          50% {
+            transform: translate(3px, -5px);
+            opacity: 1;
+          }
+        }
+        @keyframes rv-orbit-float-b {
+          0%, 100% {
+            transform: translate(0, 0);
+            opacity: 0.45;
+          }
+          50% {
+            transform: translate(-4px, -4px);
+            opacity: 0.95;
+          }
         }
         @keyframes rv-dot-pulse {
           0%, 100% {
-            opacity: 1;
-            transform: scale(1);
-            box-shadow: 0 0 8px rgba(16, 185, 129, 0.95), 0 0 16px rgba(16, 185, 129, 0.45);
+            opacity: 0.45;
+            transform: scale(0.85);
           }
           50% {
-            opacity: 0.42;
-            transform: scale(0.84);
-            box-shadow: 0 0 4px rgba(16, 185, 129, 0.45);
+            opacity: 1;
+            transform: scale(1.3);
           }
         }
-        @keyframes rv-status-fade {
+        @keyframes rv-swoosh-pulse {
+          0%, 100% { opacity: 0.45; }
+          50% { opacity: 0.9; }
+        }
+        @keyframes rv-status-in {
           from {
             opacity: 0;
             transform: translateY(3px);
           }
           to {
-            opacity: 1;
+            opacity: 0.9;
             transform: translateY(0);
           }
         }
-        @keyframes rv-halo-breathe {
-          0%, 100% { opacity: 0.78; transform: scale(0.98); }
-          50% { opacity: 1; transform: scale(1.03); }
+        .rv-cloche-body {
+          transform-origin: 150px 158px;
+          animation: rv-cloche-breath 4.4s ease-in-out infinite;
         }
-        .rv-anim-orbit-outer {
-          transform-origin: 160px 160px;
-          animation: rv-orbit-cw 14s linear infinite;
+        .rv-vault-wheel {
+          transform-origin: 150px 146px;
+          animation: rv-wheel-spin 16s linear infinite;
         }
-        .rv-anim-orbit-mid {
-          transform-origin: 160px 160px;
-          animation: rv-orbit-cw 22s linear infinite;
+        .rv-steam-1 {
+          transform-origin: 186px 104px;
+          animation: rv-steam-drift 3.4s ease-in-out infinite;
         }
-        .rv-anim-orbit-inner {
-          transform-origin: 160px 160px;
-          animation: rv-orbit-ccw 26s linear infinite;
+        .rv-steam-2 {
+          transform-origin: 204px 106px;
+          animation: rv-steam-drift 3.9s ease-in-out infinite 1.1s;
         }
-        .rv-anim-gear-tl {
-          transform-origin: 109px 108px;
-          animation: rv-orbit-ccw 12s linear infinite;
+        .rv-halo {
+          animation: rv-halo-pulse 4.2s ease-in-out infinite;
         }
-        .rv-anim-gear-br {
-          transform-origin: 209px 209px;
-          animation: rv-orbit-cw 16s linear infinite;
+        .rv-particle-a {
+          animation: rv-orbit-float-a 3.2s ease-in-out infinite;
         }
-        .rv-anim-gear-center {
-          transform-origin: 160px 160px;
-          animation: rv-orbit-cw 18s linear infinite;
+        .rv-particle-b {
+          animation: rv-orbit-float-b 3.8s ease-in-out infinite 0.9s;
         }
-        .rv-anim-whisk {
-          transform-origin: 160px 160px;
-          animation: rv-whisk-rock 3.2s ease-in-out infinite;
+        .rv-particle-c {
+          animation: rv-orbit-float-a 4.1s ease-in-out infinite 1.6s;
         }
-        .rv-anim-dot {
+        .rv-swoosh {
+          animation: rv-swoosh-pulse 3.6s ease-in-out infinite;
+        }
+        .rv-status-sub {
+          animation: rv-status-in 340ms ease-out;
+        }
+        .rv-dot {
           animation: rv-dot-pulse 1.6s ease-in-out infinite;
         }
-        .rv-anim-status {
-          animation: rv-status-fade 320ms ease-out;
-        }
-        .rv-anim-halo {
-          animation: rv-halo-breathe 4s ease-in-out infinite;
-        }
         @media (prefers-reduced-motion: reduce) {
-          .rv-anim-orbit-outer,
-          .rv-anim-orbit-mid,
-          .rv-anim-orbit-inner,
-          .rv-anim-gear-tl,
-          .rv-anim-gear-br,
-          .rv-anim-gear-center,
-          .rv-anim-whisk,
-          .rv-anim-dot,
-          .rv-anim-status,
-          .rv-anim-halo {
-            animation: none;
+          .rv-cloche-body,
+          .rv-vault-wheel,
+          .rv-steam-1,
+          .rv-steam-2,
+          .rv-halo,
+          .rv-particle-a,
+          .rv-particle-b,
+          .rv-particle-c,
+          .rv-swoosh,
+          .rv-status-sub,
+          .rv-dot {
+            animation: none !important;
           }
         }
       `}</style>
 
-      {/* Anchored Top App Bar */}
+      {/* Top App Bar */}
       <header
         className="w-full shrink-0 border-b pt-[env(safe-area-inset-top)]"
-        style={{ backgroundColor: "#161618", borderBottomColor: "rgba(255, 255, 255, 0.06)" }}
+        style={{
+          backgroundColor: "var(--rv-header)",
+          borderBottomColor: "var(--rv-header-border)",
+        }}
       >
         <div className="header-bar-inner">
           <div className="header-row-1">
-            <span className="header-title" style={{ color: "#ffffff" }}>RECIPE VAULT</span>
+            <span className="header-title" style={{ color: "var(--rv-ink)" }}>
+              RECIPE VAULT
+            </span>
             {userName && (
               <div className="flex items-center gap-1.5 min-w-0 max-w-[55%]">
                 <div className="flex flex-col items-end min-w-0">
-                  <span className="font-body text-[15px] font-semibold leading-[1.2] text-white truncate max-w-full">
+                  <span
+                    className="font-body text-[15px] font-semibold leading-[1.2] truncate max-w-full"
+                    style={{ color: "var(--rv-ink)" }}
+                  >
                     {userName}
                   </span>
                   {userRole && (
-                    <span className="font-body text-[12px] font-medium leading-[1.2] text-[#AEB6BE] truncate max-w-full">
+                    <span
+                      className="font-body text-[12px] font-medium leading-[1.2] truncate max-w-full"
+                      style={{ color: "var(--rv-muted)" }}
+                    >
                       {userRole}
                     </span>
                   )}
                 </div>
-                <ChevronDown className="w-[18px] h-[18px] shrink-0" style={{ color: "rgba(255, 255, 255, 0.9)" }} aria-hidden="true" />
+                <ChevronDown
+                  className="w-[18px] h-[18px] shrink-0"
+                  style={{ color: "var(--rv-ink)" }}
+                  aria-hidden="true"
+                />
               </div>
             )}
           </div>
         </div>
       </header>
 
-      {/* Centered Emblem & Status */}
-      <div className="flex-1 flex flex-col items-center justify-center px-6 pb-[calc(env(safe-area-inset-bottom)+24px)]">
-        <div className="relative flex items-center justify-center w-[280px] h-[280px] sm:w-[310px] sm:h-[310px]">
-          {/* Soft ambient emerald radial glow */}
+      {/* Centered Cloche-Vault Graphic & Status */}
+      <div className="flex-1 flex flex-col items-center justify-center px-6 pb-[calc(env(safe-area-inset-bottom)+32px)]">
+        <div className="relative flex items-center justify-center w-[168px] h-[148px] sm:w-[192px] sm:h-[170px]">
+          {/* Soft ambient theme-matched amber glow behind dome */}
           <div
-            className="rv-anim-halo pointer-events-none absolute inset-[-18px] rounded-full"
+            className="rv-halo pointer-events-none absolute inset-[-18px] rounded-full"
             style={{
               background:
-                "radial-gradient(circle, rgba(16, 185, 129, 0.24) 0%, rgba(16, 185, 129, 0.10) 36%, rgba(20, 184, 166, 0.04) 58%, transparent 74%)",
+                "radial-gradient(ellipse 68% 58% at 50% 54%, var(--rv-glow) 0%, var(--rv-glow-soft) 44%, transparent 76%)",
             }}
             aria-hidden="true"
           />
 
           <svg
-            viewBox="0 0 320 320"
+            viewBox="0 0 300 260"
             className="relative z-10 w-full h-full overflow-visible"
+            fill="none"
+            xmlns="http://www.w3.org/2000/svg"
             aria-hidden="true"
           >
             <defs>
-              <filter id="rv-emerald-glow" x="-40%" y="-40%" width="180%" height="180%">
+              <filter id="rv-cloche-glow" x="-35%" y="-35%" width="170%" height="170%">
                 <feGaussianBlur stdDeviation="2.6" result="blur" />
                 <feMerge>
                   <feMergeNode in="blur" />
                   <feMergeNode in="SourceGraphic" />
                 </feMerge>
               </filter>
-              <filter id="rv-node-glow" x="-120%" y="-120%" width="340%" height="340%">
-                <feGaussianBlur stdDeviation="4.5" result="blur" />
+
+              <filter id="rv-dot-glow" x="-150%" y="-150%" width="400%" height="400%">
+                <feGaussianBlur stdDeviation="3" result="blur" />
                 <feMerge>
-                  <feMergeNode in="blur" />
                   <feMergeNode in="blur" />
                   <feMergeNode in="SourceGraphic" />
                 </feMerge>
               </filter>
-              <linearGradient id="rv-whisk-grad" x1="0%" y1="100%" x2="100%" y2="0%">
-                <stop offset="0%" stopColor="#10b981" />
-                <stop offset="60%" stopColor="#34d399" />
-                <stop offset="100%" stopColor="#5eead4" />
+
+              {/* Warm amber-to-copper gradients matching app theme */}
+              <linearGradient id="rv-dome-stroke" x1="18%" y1="15%" x2="88%" y2="85%">
+                <stop offset="0%" style={{ stopColor: "var(--rv-accent-light)" }} />
+                <stop offset="38%" style={{ stopColor: "var(--rv-accent)" }} />
+                <stop offset="76%" style={{ stopColor: "var(--rv-accent-mid)" }} />
+                <stop offset="100%" style={{ stopColor: "var(--rv-accent-deep)" }} />
               </linearGradient>
-              <linearGradient id="rv-arc-grad" x1="0%" y1="0%" x2="100%" y2="100%">
-                <stop offset="0%" stopColor="#34d399" stopOpacity="0.95" />
-                <stop offset="100%" stopColor="#10b981" stopOpacity="0.2" />
+
+              <linearGradient id="rv-tray-stroke" x1="8%" y1="50%" x2="92%" y2="50%">
+                <stop offset="0%" style={{ stopColor: "var(--rv-accent-light)" }} />
+                <stop offset="40%" style={{ stopColor: "var(--rv-accent)" }} />
+                <stop offset="78%" style={{ stopColor: "var(--rv-accent-mid)" }} />
+                <stop offset="100%" style={{ stopColor: "var(--rv-accent-deep)" }} />
+              </linearGradient>
+
+              <linearGradient id="rv-wheel-stroke" x1="20%" y1="10%" x2="85%" y2="90%">
+                <stop offset="0%" style={{ stopColor: "var(--rv-accent-light)" }} />
+                <stop offset="52%" style={{ stopColor: "var(--rv-accent)" }} />
+                <stop offset="100%" style={{ stopColor: "var(--rv-accent-deep)" }} />
+              </linearGradient>
+
+              <linearGradient id="rv-dome-fill" x1="50%" y1="10%" x2="50%" y2="100%">
+                <stop offset="0%" style={{ stopColor: "var(--rv-accent)", stopOpacity: 0.14 }} />
+                <stop offset="55%" style={{ stopColor: "var(--rv-accent)", stopOpacity: 0.06 }} />
+                <stop offset="100%" style={{ stopColor: "var(--rv-accent-deep)", stopOpacity: 0.16 }} />
+              </linearGradient>
+
+              <linearGradient id="rv-steam-fill" x1="50%" y1="100%" x2="50%" y2="0%">
+                <stop offset="0%" style={{ stopColor: "var(--rv-accent)", stopOpacity: 0.36 }} />
+                <stop offset="65%" style={{ stopColor: "var(--rv-accent-light)", stopOpacity: 0.16 }} />
+                <stop offset="100%" style={{ stopColor: "var(--rv-accent-light)", stopOpacity: 0 }} />
+              </linearGradient>
+
+              <linearGradient id="rv-swoosh-left" x1="0%" y1="0%" x2="100%" y2="100%">
+                <stop offset="0%" style={{ stopColor: "var(--rv-accent-light)", stopOpacity: 0 }} />
+                <stop offset="50%" style={{ stopColor: "var(--rv-accent)", stopOpacity: 0.58 }} />
+                <stop offset="100%" style={{ stopColor: "var(--rv-accent-mid)", stopOpacity: 0.1 }} />
+              </linearGradient>
+
+              <linearGradient id="rv-swoosh-right" x1="0%" y1="100%" x2="100%" y2="0%">
+                <stop offset="0%" style={{ stopColor: "var(--rv-accent-mid)", stopOpacity: 0.08 }} />
+                <stop offset="55%" style={{ stopColor: "var(--rv-accent)", stopOpacity: 0.58 }} />
+                <stop offset="100%" style={{ stopColor: "var(--rv-accent-light)", stopOpacity: 0 }} />
               </linearGradient>
             </defs>
 
-            {/* Static faint orbital tracks */}
-            <circle cx="160" cy="160" r="126" fill="none" stroke="#10b981" strokeOpacity="0.28" strokeWidth="1.25" />
-            <circle cx="160" cy="160" r="102" fill="none" stroke="#10b981" strokeOpacity="0.22" strokeWidth="1.2" />
-
-            {/* Outer clockwise orbit with bright teal/emerald nodes & glowing arc */}
-            <g className="rv-anim-orbit-outer" filter="url(#rv-emerald-glow)">
+            {/* Delicate wispy steam tendrils rising from right shoulder */}
+            <g>
               <path
-                d="M 249.1 70.9 A 126 126 0 0 1 286 160"
-                fill="none"
-                stroke="#2dd4bf"
-                strokeWidth="1.75"
-                strokeLinecap="round"
-                strokeOpacity="0.82"
+                className="rv-steam-1"
+                d="M188 106 C181 88, 195 72, 187 52 C185 45, 190 36, 193 29 C194 37, 191 45, 194 54 C202 72, 190 89, 193 106 Z"
+                fill="url(#rv-steam-fill)"
               />
               <path
-                d="M 70.9 249.1 A 126 126 0 0 1 34 160"
-                fill="none"
-                stroke="#10b981"
-                strokeWidth="1.6"
-                strokeLinecap="round"
-                strokeOpacity="0.7"
+                className="rv-steam-2"
+                d="M206 112 C202 96, 214 82, 207 65 C205 59, 210 52, 212 46 C213 53, 210 60, 213 67 C220 84, 209 98, 210 112 Z"
+                fill="url(#rv-steam-fill)"
               />
-              {/* Top-right bright node */}
-              <circle cx="249.1" cy="70.9" r="7.5" fill="#2dd4bf" filter="url(#rv-node-glow)" />
-              <circle cx="249.1" cy="70.9" r="3.4" fill="#ccfbf1" />
-              {/* Bottom-left bright node */}
-              <circle cx="70.9" cy="249.1" r="7.2" fill="#10b981" filter="url(#rv-node-glow)" />
-              <circle cx="70.9" cy="249.1" r="3.1" fill="#d1fae5" />
-              {/* Subtle dim counter-node */}
-              <circle cx="56" cy="196" r="3.5" fill="#10b981" fillOpacity="0.5" />
             </g>
 
-            {/* Middle clockwise orbit with smaller teal data nodes */}
-            <g className="rv-anim-orbit-mid" filter="url(#rv-emerald-glow)">
+            {/* Faint tilted particle orbital swoosh arcs encircling the tray */}
+            <g className="rv-swoosh">
               <path
-                d="M 160 58 A 102 102 0 0 1 262 160"
-                fill="none"
-                stroke="url(#rv-arc-grad)"
-                strokeWidth="1.8"
+                d="M 52 154 C 34 166, 38 180, 62 190"
+                stroke="url(#rv-swoosh-left)"
+                strokeWidth="2.6"
                 strokeLinecap="round"
               />
               <path
-                d="M 160 262 A 102 102 0 0 1 58 160"
-                fill="none"
-                stroke="#10b981"
+                d="M 48 164 C 39 171, 44 181, 66 188"
+                stroke="url(#rv-swoosh-left)"
                 strokeWidth="1.4"
-                strokeOpacity="0.6"
+                strokeLinecap="round"
+                opacity="0.7"
+              />
+              <path
+                d="M 248 156 C 266 168, 261 182, 236 192"
+                stroke="url(#rv-swoosh-right)"
+                strokeWidth="2.6"
                 strokeLinecap="round"
               />
-              <circle cx="262" cy="160" r="5" fill="#34d399" filter="url(#rv-node-glow)" />
-              <circle cx="160" cy="262" r="5" fill="#2dd4bf" filter="url(#rv-node-glow)" />
-              <circle cx="196" cy="64.5" r="3.2" fill="#10b981" fillOpacity="0.72" />
+              <path
+                d="M 252 166 C 260 173, 255 182, 232 189"
+                stroke="url(#rv-swoosh-right)"
+                strokeWidth="1.4"
+                strokeLinecap="round"
+                opacity="0.7"
+              />
             </g>
 
-            {/* Inner counter-clockwise partial data arcs */}
-            <g className="rv-anim-orbit-inner" filter="url(#rv-emerald-glow)">
-              <path
-                d="M 118 85 A 86 86 0 0 1 206 87"
-                fill="none"
-                stroke="#34d399"
-                strokeWidth="1.8"
-                strokeLinecap="round"
-                strokeOpacity="0.88"
-              />
-              <circle cx="206" cy="87" r="4.2" fill="#34d399" filter="url(#rv-node-glow)" />
-              <path
-                d="M 79 189 A 86 86 0 0 1 83 122"
-                fill="none"
-                stroke="#10b981"
-                strokeWidth="1.5"
-                strokeLinecap="round"
-                strokeOpacity="0.7"
-              />
-              <circle cx="83" cy="122" r="3.2" fill="#2dd4bf" />
+            {/* Floating glowing accent dots */}
+            <g filter="url(#rv-dot-glow)">
+              <circle className="rv-particle-a" cx="50" cy="148" r="2.8" style={{ fill: "var(--rv-accent-light)" }} />
+              <circle className="rv-particle-b" cx="43" cy="160" r="1.8" style={{ fill: "var(--rv-accent)" }} />
+              <circle className="rv-particle-c" cx="250" cy="154" r="2.4" style={{ fill: "var(--rv-accent)" }} />
+              <circle className="rv-particle-a" cx="256" cy="168" r="3.2" style={{ fill: "var(--rv-accent-light)" }} />
+              <circle className="rv-particle-b" cx="244" cy="182" r="1.7" style={{ fill: "var(--rv-accent-mid)" }} />
+              <circle className="rv-particle-c" cx="188" cy="176" r="1.9" style={{ fill: "var(--rv-accent-light)" }} />
             </g>
 
-            {/* Flanking small rotating cogs (tucked behind central dial) */}
-            <g className="rv-anim-gear-tl" opacity="0.78" filter="url(#rv-emerald-glow)">
+            {/* Cloche + Vault Combination Wheel Assembly */}
+            <g className="rv-cloche-body" filter="url(#rv-cloche-glow)">
+              {/* Top Handle Knob + Collar Stem */}
               <path
-                d={geometry.topLeftGear}
-                fill="#121314"
-                stroke="#10b981"
+                d="M144 92 L145 81 H155 L156 92"
+                stroke="url(#rv-dome-stroke)"
+                strokeWidth="2.6"
+                strokeLinejoin="round"
+                style={{ fill: "var(--rv-bg)" }}
+              />
+              <rect
+                x="136"
+                y="69"
+                width="28"
+                height="11.5"
+                rx="5.75"
+                stroke="url(#rv-dome-stroke)"
+                strokeWidth="2.8"
+                style={{ fill: "var(--rv-bg)" }}
+              />
+              <path
+                d="M140.5 72.5 H152"
+                style={{ stroke: "var(--rv-accent-light)" }}
+                strokeWidth="1.4"
+                strokeLinecap="round"
+                opacity="0.65"
+              />
+
+              {/* Rear rim curve of serving tray (sits behind dome) */}
+              <path
+                d="M 54 186 C 54 179, 96 175, 150 175 C 204 175, 246 179, 246 186"
+                stroke="url(#rv-tray-stroke)"
+                strokeWidth="2.8"
+                strokeLinecap="round"
+                fill="none"
+              />
+
+              {/* Main Cloche Dome */}
+              <path
+                d="M 66 184 C 66 126, 102 91, 150 91 C 198 91, 234 126, 234 184"
+                fill="url(#rv-dome-fill)"
+                stroke="url(#rv-dome-stroke)"
+                strokeWidth="3.2"
+                strokeLinecap="round"
+              />
+
+              {/* Specular reflection highlight strokes on dome surface */}
+              <path
+                d="M 90 144 C 95 123, 110 107, 130 101"
+                style={{ stroke: "var(--rv-accent-light)" }}
                 strokeWidth="1.7"
-                strokeLinejoin="round"
+                strokeLinecap="round"
+                opacity="0.58"
               />
-              <circle cx="109" cy="108" r="10.5" fill="none" stroke="#10b981" strokeWidth="1.4" />
-            </g>
-
-            <g className="rv-anim-gear-br" opacity="0.78" filter="url(#rv-emerald-glow)">
               <path
-                d={geometry.bottomRightGear}
-                fill="#121314"
-                stroke="#10b981"
-                strokeWidth="1.8"
-                strokeLinejoin="round"
+                d="M 190 174 C 204 170, 214 162, 221 151"
+                style={{ stroke: "var(--rv-accent)" }}
+                strokeWidth="1.4"
+                strokeLinecap="round"
+                opacity="0.38"
               />
-              <circle cx="209" cy="209" r="13.5" fill="none" stroke="#10b981" strokeWidth="1.4" />
-              <circle cx="209" cy="209" r="6" fill="none" stroke="#10b981" strokeOpacity="0.65" strokeWidth="1.2" />
-            </g>
 
-            {/* Central dial / vault ring */}
-            <g filter="url(#rv-emerald-glow)">
-              <circle cx="160" cy="160" r="68" fill="#121314" stroke="#10b981" strokeWidth="2.4" />
-              <circle cx="160" cy="160" r="62.5" fill="none" stroke="#10b981" strokeOpacity="0.55" strokeWidth="1" />
-              {geometry.dialTicks.map((tick) => (
-                <line
-                  key={tick.key}
-                  x1={tick.x1}
-                  y1={tick.y1}
-                  x2={tick.x2}
-                  y2={tick.y2}
-                  stroke={tick.isMajor ? "#34d399" : "#10b981"}
-                  strokeOpacity={tick.isMajor ? 0.9 : 0.45}
-                  strokeWidth={tick.isMajor ? 1.5 : 1}
-                  strokeLinecap="round"
-                />
-              ))}
-
-              {/* Subtle kitchen beater / utensil line-art inside left side of dial */}
-              <g stroke="#10b981" strokeOpacity="0.82" fill="none" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
-                <path d="M 122 146 L 128 135 Q 130 132 134 134 L 138 136 Q 141 138 139 142 L 133 152 Q 131 155 127 153 L 123 151 Q 120 149 122 146 Z" fill="#121314" />
-                <circle cx="131" cy="143.5" r="1.4" fill="#34d399" stroke="none" />
-                <path d="M 124 154 C 118 164 119 175 125 182" />
-                <rect x="115" y="177" width="8.5" height="9" rx="2" transform="rotate(-24 119 181.5)" fill="#121314" />
-                <line x1="121.5" y1="184" x2="125" y2="188" />
-              </g>
-            </g>
-
-            {/* Tilted kitchen whisk — rocks smoothly around the center hub */}
-            <g className="rv-anim-whisk" filter="url(#rv-emerald-glow)">
-              <g transform="rotate(44 160 160)">
-                {/* Handle */}
-                <rect
-                  x="153.5"
-                  y="175"
-                  width="13"
-                  height="52"
-                  rx="6.5"
-                  fill="#121314"
-                  stroke="url(#rv-whisk-grad)"
-                  strokeWidth="2.1"
-                />
-                {/* Subtle grip groove */}
-                <line x1="160" y1="214" x2="160" y2="220" stroke="#10b981" strokeOpacity="0.6" strokeWidth="1.4" strokeLinecap="round" />
-
-                {/* Whisk balloon wires (fanning upward from ferrule at y=144 to tip at y=74) */}
-                <path
-                  d="M 155.5 144 C 139 122 137 88 160 72 C 183 88 181 122 164.5 144"
-                  fill="#121314"
-                  fillOpacity="0.88"
-                  stroke="url(#rv-whisk-grad)"
-                  strokeWidth="2"
-                  strokeLinecap="round"
-                />
-                <path
-                  d="M 156.5 144 C 145 120 144 90 160 72 C 176 90 175 120 163.5 144"
+              {/* Rotating Vault Combination Dial Wheel */}
+              <g className="rv-vault-wheel" stroke="url(#rv-wheel-stroke)" strokeWidth="2.7">
+                {[0, 45, 90, 135, 180, 225, 270, 315].map((angle) => (
+                  <g key={angle} transform={`rotate(${angle} 150 146)`}>
+                    <rect
+                      x="147.2"
+                      y="108.5"
+                      width="5.6"
+                      height="14.5"
+                      rx="2.8"
+                      style={{ fill: "var(--rv-bg)" }}
+                    />
+                    <line
+                      x1="150"
+                      y1="130"
+                      x2="150"
+                      y2="136.5"
+                      strokeWidth="2.6"
+                      strokeLinecap="round"
+                    />
+                  </g>
+                ))}
+                <circle
+                  cx="150"
+                  cy="146"
+                  r="22"
                   fill="none"
-                  stroke="#34d399"
-                  strokeWidth="1.5"
-                  strokeOpacity="0.92"
+                  strokeWidth="6"
+                  style={{ stroke: "var(--rv-accent)", strokeOpacity: 0.14 }}
                 />
-                <path
-                  d="M 158 144 C 151.5 120 151.5 92 160 72 C 168.5 92 168.5 120 162 144"
-                  fill="none"
-                  stroke="#5eead4"
-                  strokeWidth="1.25"
-                  strokeOpacity="0.82"
-                />
-                <line x1="160" y1="144" x2="160" y2="73" stroke="#34d399" strokeWidth="1.25" strokeOpacity="0.85" />
-                {/* Ferrule collar */}
-                <rect
-                  x="154"
-                  y="140"
-                  width="12"
-                  height="9"
-                  rx="2.5"
-                  fill="#121314"
-                  stroke="#34d399"
-                  strokeWidth="1.6"
-                />
+                <circle cx="150" cy="146" r="23" fill="none" strokeWidth="2.6" />
+                <circle cx="150" cy="146" r="16.5" fill="none" strokeWidth="2.2" />
+                <circle cx="150" cy="146" r="9" style={{ fill: "var(--rv-bg)" }} strokeWidth="2.6" />
               </g>
-            </g>
 
-            {/* Center hub gear */}
-            <g className="rv-anim-gear-center" filter="url(#rv-emerald-glow)">
+              {/* Base Serving Tray Plate */}
               <path
-                d={geometry.centerGear}
-                fill="#121314"
-                stroke="#34d399"
-                strokeWidth="1.9"
-                strokeLinejoin="round"
+                d="M 52 186 C 52 200, 96 208, 150 208 C 204 208, 248 200, 248 186"
+                stroke="url(#rv-tray-stroke)"
+                strokeWidth="3.1"
+                strokeLinecap="round"
+                style={{ fill: "var(--rv-bg)", fillOpacity: 0.72 }}
               />
-              <circle cx="160" cy="160" r="10.5" fill="#121314" stroke="#10b981" strokeWidth="1.8" />
+              <path
+                d="M 62 184 C 76 196, 224 196, 238 184"
+                stroke="url(#rv-tray-stroke)"
+                strokeWidth="2.2"
+                strokeLinecap="round"
+                opacity="0.9"
+              />
+              <path
+                d="M 76 203 C 96 218, 204 218, 224 203"
+                stroke="url(#rv-tray-stroke)"
+                strokeWidth="2.5"
+                strokeLinecap="round"
+                opacity="0.85"
+              />
             </g>
           </svg>
         </div>
 
         {/* Status Copy */}
-        <div className="mt-6 flex flex-col items-center text-center">
-          <p className="font-mono text-[13.5px] sm:text-[14px] font-semibold uppercase tracking-[0.2em] text-[#F1F3F5]">
-            SYNCING RECIPE VAULT...
+        <div className="mt-4 flex flex-col items-center text-center gap-2.5">
+          <p
+            className="font-mono text-[13.5px] sm:text-[14px] font-medium uppercase tracking-[0.22em]"
+            style={{ color: "var(--rv-ink)" }}
+          >
+            PREPARING YOUR VAULT...
           </p>
 
-          <div className="mt-3 min-h-[22px] flex items-center justify-center gap-2.5">
-            <span
-              className="rv-anim-dot inline-block w-2 h-2 rounded-full bg-[#10b981] shrink-0"
-              aria-hidden="true"
-            />
+          <div className="min-h-[20px] flex items-center justify-center gap-2">
             <span
               key={activeMessage}
-              className="rv-anim-status font-body text-[13.5px] font-normal text-[#9BA3AC] tracking-[0.01em]"
+              className="rv-status-sub font-mono text-[11.5px] sm:text-[12px] uppercase tracking-[0.18em]"
+              style={{ color: "var(--rv-sub)" }}
             >
               {activeMessage}
             </span>
+            <span
+              className="rv-dot inline-block w-[4px] h-[4px] rounded-full shrink-0"
+              style={{ backgroundColor: "var(--rv-accent)" }}
+              aria-hidden="true"
+            />
           </div>
         </div>
       </div>
