@@ -553,7 +553,7 @@ export const ChartBatchImporter: React.FC<ChartBatchImporterProps> = ({
                   <select
                     value={defaultStation}
                     onChange={(e) => setDefaultStation(e.target.value)}
-                    className="min-h-[44px] bg-surface border-[1.5px] border-border rounded-[6px] px-3 font-mono text-sm text-text-1 outline-none focus:border-text-1"
+                    className="min-h-[48px] bg-surface border-[1.5px] border-border rounded-[6px] px-3 font-mono text-sm text-text-1 outline-none focus:border-text-1"
                   >
                     {STATIONS.map((s) => (
                       <option key={s} value={s}>
@@ -667,18 +667,18 @@ export const ChartBatchImporter: React.FC<ChartBatchImporterProps> = ({
                         }))
                       )
                     }
-                    className="min-h-[44px] px-3 rounded-[6px] border border-border bg-base font-mono text-[11px] font-bold uppercase text-text-1 hover:border-text-1 cursor-pointer"
+                    className="min-h-[48px] px-3 rounded-[6px] border border-border bg-base font-mono text-[11px] font-bold uppercase text-text-1 hover:border-text-1 cursor-pointer"
                   >
                     Select All
                   </button>
                   <button
                     type="button"
                     onClick={() => setDrafts((prev) => prev.map((d) => ({ ...d, selected: false })))}
-                    className="min-h-[44px] px-3 rounded-[6px] border border-border bg-base font-mono text-[11px] font-bold uppercase text-text-2 hover:border-text-1 cursor-pointer"
+                    className="min-h-[48px] px-3 rounded-[6px] border border-border bg-base font-mono text-[11px] font-bold uppercase text-text-2 hover:border-text-1 cursor-pointer"
                   >
                     Clear
                   </button>
-                  <label className="min-h-[44px] px-2 inline-flex items-center gap-2 font-mono text-[11px] uppercase text-text-2 cursor-pointer select-none">
+                  <label className="min-h-[48px] px-2 inline-flex items-center gap-2 font-mono text-[11px] uppercase text-text-2 cursor-pointer select-none">
                     <input
                       type="checkbox"
                       checked={skipDuplicates}
@@ -715,7 +715,7 @@ export const ChartBatchImporter: React.FC<ChartBatchImporterProps> = ({
                           type="button"
                           onClick={() => updateDraft(draft.draftId, { selected: !draft.selected })}
                           aria-label={`Toggle ${draft.name}`}
-                          className="min-w-[44px] min-h-[44px] flex items-center justify-center shrink-0 cursor-pointer"
+                          className="min-w-[48px] min-h-[48px] flex items-center justify-center shrink-0 cursor-pointer"
                         >
                           <span
                             className={`w-5 h-5 rounded-[4px] border-[1.5px] flex items-center justify-center ${
@@ -731,7 +731,7 @@ export const ChartBatchImporter: React.FC<ChartBatchImporterProps> = ({
                         <button
                           type="button"
                           onClick={() => setExpandedId(isExpanded ? null : draft.draftId)}
-                          className="flex-1 min-w-0 text-left min-h-[44px] flex flex-col justify-center cursor-pointer"
+                          className="flex-1 min-w-0 text-left min-h-[48px] flex flex-col justify-center cursor-pointer"
                         >
                           <div className="flex flex-wrap items-center gap-2">
                             <span className="font-display text-lg font-extrabold uppercase text-text-1 leading-tight">
@@ -761,7 +761,7 @@ export const ChartBatchImporter: React.FC<ChartBatchImporterProps> = ({
                           type="button"
                           onClick={() => setExpandedId(isExpanded ? null : draft.draftId)}
                           aria-label={isExpanded ? `Collapse ${draft.name}` : `Expand ${draft.name}`}
-                          className="min-w-[44px] min-h-[44px] flex items-center justify-center text-text-2 hover:text-text-1 cursor-pointer"
+                          className="min-w-[48px] min-h-[48px] flex items-center justify-center text-text-2 hover:text-text-1 cursor-pointer"
                         >
                           {isExpanded ? <ChevronUp className="w-5 h-5" /> : <ChevronDown className="w-5 h-5" />}
                         </button>
@@ -776,7 +776,7 @@ export const ChartBatchImporter: React.FC<ChartBatchImporterProps> = ({
                                 type="text"
                                 value={draft.name}
                                 onChange={(e) => updateDraft(draft.draftId, { name: e.target.value })}
-                                className="w-full min-h-[44px] bg-surface border border-border rounded-[6px] px-3 text-sm text-text-1 outline-none focus:border-text-1"
+                                className="w-full min-h-[48px] bg-surface border border-border rounded-[6px] px-3 text-sm text-text-1 outline-none focus:border-text-1"
                               />
                             </div>
                             <div className="space-y-1">
@@ -784,7 +784,7 @@ export const ChartBatchImporter: React.FC<ChartBatchImporterProps> = ({
                               <select
                                 value={draft.station_assignment}
                                 onChange={(e) => updateDraft(draft.draftId, { station_assignment: e.target.value })}
-                                className="w-full min-h-[44px] bg-surface border border-border rounded-[6px] px-3 font-mono text-sm text-text-1 outline-none focus:border-text-1"
+                                className="w-full min-h-[48px] bg-surface border border-border rounded-[6px] px-3 font-mono text-sm text-text-1 outline-none focus:border-text-1"
                               >
                                 {STATIONS.map((s) => (
                                   <option key={s} value={s}>
@@ -819,7 +819,7 @@ export const ChartBatchImporter: React.FC<ChartBatchImporterProps> = ({
                                     key={allergen}
                                     type="button"
                                     onClick={() => toggleAllergen(draft.draftId, allergen)}
-                                    className={`min-h-[36px] px-2.5 rounded-[4px] border font-mono text-[10px] font-bold uppercase inline-flex items-center gap-1.5 cursor-pointer ${
+                                    className={`min-h-[48px] px-3 rounded-[4px] border font-mono text-[10px] font-bold uppercase inline-flex items-center gap-1.5 cursor-pointer ${
                                       active
                                         ? "border-text-1 bg-surface text-text-1"
                                         : "border-border bg-base/40 text-text-3"
@@ -848,7 +848,7 @@ export const ChartBatchImporter: React.FC<ChartBatchImporterProps> = ({
                                     .filter(Boolean),
                                 })
                               }
-                              className="w-full min-h-[44px] bg-surface border border-border rounded-[6px] px-3 font-mono text-xs text-text-1 outline-none focus:border-text-1"
+                              className="w-full min-h-[48px] bg-surface border border-border rounded-[6px] px-3 font-mono text-xs text-text-1 outline-none focus:border-text-1"
                             />
                           </div>
 

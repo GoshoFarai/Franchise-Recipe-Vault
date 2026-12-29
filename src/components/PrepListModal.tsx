@@ -378,7 +378,7 @@ export const PrepListModal: React.FC<PrepListModalProps> = ({
                     value={searchQuery}
                     onChange={(e) => setSearchQuery(e.target.value)}
                     placeholder="Search recipes by name or station..."
-                    className="w-full min-h-[48px] pl-10 pr-4 rounded-[12px] bg-[#161618] border border-white/[0.10] text-sm text-[#f7f5f0] placeholder:text-[#8f8b83] outline-none focus:border-[#f2a65a]"
+                    className="w-full min-h-[48px] pl-10 pr-4 rounded-[12px] bg-[#161618] border border-white/[0.10] text-sm text-[#f7f5f0] placeholder:text-[#a6a29a] outline-none focus:border-[#f2a65a]"
                   />
                 </div>
                 <div className="flex gap-2 overflow-x-auto scrollbar-hide pb-1">

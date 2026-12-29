@@ -21,7 +21,7 @@ export const AboutLegalScreen: React.FC = () => {
         <button
           type="button"
           onClick={handleBack}
-          className="inline-flex items-center gap-2 min-h-[44px] pr-3 mb-4 text-[var(--color-text-2)] hover:text-[var(--color-text-1)] font-mono text-xs font-semibold uppercase tracking-widest cursor-pointer transition-colors"
+          className="inline-flex items-center gap-2 min-h-[48px] pr-3 mb-4 text-[var(--color-text-2)] hover:text-[var(--color-text-1)] font-mono text-xs font-semibold uppercase tracking-widest cursor-pointer transition-colors"
         >
           <ArrowLeft className="w-4 h-4 shrink-0" aria-hidden="true" />
           <span>{LEGAL_COPY.backLabel}</span>

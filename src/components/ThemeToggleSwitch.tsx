@@ -15,12 +15,12 @@ export function ThemeToggleSwitch({ theme, onToggle }: ThemeToggleSwitchProps) {
       aria-label={label}
       title={label}
       onClick={onToggle}
-      className="group relative min-w-[58px] min-h-[44px] px-0 flex items-center justify-center shrink-0 cursor-pointer bg-transparent border-0 rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--amber-gold)] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--kitchen-header-bg)] active:scale-[0.95] transition-transform duration-150 motion-reduce:transition-none"
+      className="group relative min-w-[58px] min-h-[48px] px-0 flex items-center justify-center shrink-0 cursor-pointer bg-transparent border-0 rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--amber-gold)] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--kitchen-header-bg)] active:scale-[0.95] transition-transform duration-150 motion-reduce:transition-none"
     >
       {/* Pill Sky Track */}
       <span
         aria-hidden="true"
-        className="relative w-[56px] h-[28px] rounded-full overflow-hidden border transition-all duration-500 motion-reduce:transition-none"
+        className="relative w-[56px] h-[28px] rounded-full overflow-hidden border transition-colors duration-200 motion-reduce:transition-none"
         style={{
           background: isDark
             ? "linear-gradient(135deg, #0B1120 0%, #1E1B4B 58%, #312E81 100%)"
@@ -35,7 +35,7 @@ export function ThemeToggleSwitch({ theme, onToggle }: ThemeToggleSwitchProps) {
       >
         {/* Subtle Aurora Glow in Dark / Sun Wash in Light */}
         <span
-          className="absolute inset-0 transition-opacity duration-500 motion-reduce:transition-none"
+          className="absolute inset-0 transition-opacity duration-200 motion-reduce:transition-none"
           style={{
             background:
               "radial-gradient(circle at 24% 35%, rgba(129, 140, 248, 0.38), transparent 62%)",
@@ -43,7 +43,7 @@ export function ThemeToggleSwitch({ theme, onToggle }: ThemeToggleSwitchProps) {
           }}
         />
         <span
-          className="absolute inset-0 transition-opacity duration-500 motion-reduce:transition-none"
+          className="absolute inset-0 transition-opacity duration-200 motion-reduce:transition-none"
           style={{
             background:
               "radial-gradient(circle at 25% 50%, rgba(254, 240, 138, 0.55), transparent 58%)",
@@ -54,7 +54,7 @@ export function ThemeToggleSwitch({ theme, onToggle }: ThemeToggleSwitchProps) {
         {/* Night Sky Stars & 4-Point Sparkle */}
         <svg
           viewBox="0 0 72 36"
-          className="absolute inset-0 w-full h-full pointer-events-none transition-all duration-500 motion-reduce:transition-none"
+          className="absolute inset-0 w-full h-full pointer-events-none transition-[opacity,transform] duration-200 motion-reduce:transition-none"
           style={{
             opacity: isDark ? 1 : 0,
             transform: isDark ? "translateY(0)" : "translateY(6px) scale(0.8)",
@@ -63,7 +63,6 @@ export function ThemeToggleSwitch({ theme, onToggle }: ThemeToggleSwitchProps) {
           <path
             d="M15 8 L16.2 11.4 L19.6 12.6 L16.2 13.8 L15 17.2 L13.8 13.8 L10.4 12.6 L13.8 11.4 Z"
             fill="#FEF9C3"
-            className="transition-transform duration-700 origin-[15px_12.6px] group-hover:scale-125 motion-reduce:transition-none"
           />
           <circle cx="27" cy="9" r="1.4" fill="#E0E7FF" opacity="0.95" />
           <circle cx="23" cy="23" r="1.1" fill="#C7D2FE" opacity="0.85" />
@@ -78,7 +77,7 @@ export function ThemeToggleSwitch({ theme, onToggle }: ThemeToggleSwitchProps) {
         {/* Day Sky Clouds */}
         <svg
           viewBox="0 0 72 36"
-          className="absolute inset-0 w-full h-full pointer-events-none transition-all duration-500 motion-reduce:transition-none"
+          className="absolute inset-0 w-full h-full pointer-events-none transition-[opacity,transform] duration-200 motion-reduce:transition-none"
           style={{
             opacity: isDark ? 0 : 1,
             transform: isDark ? "translateY(8px) translateX(5px)" : "translateY(0) translateX(0)",
@@ -91,13 +90,13 @@ export function ThemeToggleSwitch({ theme, onToggle }: ThemeToggleSwitchProps) {
           <path
             d="M36 16 C36 13.8 37.8 12 40 12.1 C40.8 10 42.9 8.5 45.3 8.5 C48.4 8.5 51 11 51 14.1 C51 14.4 51 14.7 50.9 15 L36 15 Z"
             fill="rgba(255, 255, 255, 0.65)"
-            className="transition-transform duration-700 group-hover:translate-x-[2px] motion-reduce:transition-none"
+            className="transition-transform duration-200 group-hover:translate-x-[2px] motion-reduce:transition-none"
           />
         </svg>
 
         {/* Orbiting Ring Halo Behind Orb */}
         <span
-          className="absolute top-[3px] left-[3px] w-[20px] h-[20px] rounded-full pointer-events-none transition-transform duration-500 motion-reduce:transition-none"
+          className="absolute top-[3px] left-[3px] w-[20px] h-[20px] rounded-full pointer-events-none transition-transform duration-200 motion-reduce:transition-none"
           style={{
             transform: isDark
               ? "translateX(28px) scale(1.25)"
@@ -111,7 +110,7 @@ export function ThemeToggleSwitch({ theme, onToggle }: ThemeToggleSwitchProps) {
 
         {/* Sliding Sun / Eclipse-Moon Orb */}
         <span
-          className="absolute top-[3px] left-[3px] w-[20px] h-[20px] rounded-full overflow-hidden transition-all duration-500 motion-reduce:transition-none"
+          className="absolute top-[3px] left-[3px] w-[20px] h-[20px] rounded-full overflow-hidden transition-transform duration-200 motion-reduce:transition-none"
           style={{
             transform: isDark
               ? "translateX(28px) rotate(-18deg)"
@@ -141,7 +140,7 @@ export function ThemeToggleSwitch({ theme, onToggle }: ThemeToggleSwitchProps) {
 
           {/* Eclipse Shadow Mask — slides in on dark mode to carve a crisp crescent */}
           <span
-            className="absolute -top-[3px] -right-[2px] w-[16px] h-[16px] rounded-full transition-transform duration-500 motion-reduce:transition-none"
+            className="absolute -top-[3px] -right-[2px] w-[16px] h-[16px] rounded-full transition-transform duration-200 motion-reduce:transition-none"
             style={{
               background: "linear-gradient(135deg, #1E1B4B 0%, #26235C 100%)",
               transform: isDark

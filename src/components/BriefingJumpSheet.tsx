@@ -264,7 +264,7 @@ export function BriefingJumpSheet({
               type="button"
               onClick={onClose}
               aria-label="Close jump to sheet"
-              className="min-w-[44px] min-h-[44px] p-2 rounded-[8px] bg-base border border-[var(--briefing-border)] text-text-1 hover:bg-elevated flex items-center justify-center shrink-0 cursor-pointer"
+              className="min-w-[48px] min-h-[48px] p-2 rounded-[8px] bg-base border border-[var(--briefing-border)] text-text-1 hover:bg-elevated flex items-center justify-center shrink-0 cursor-pointer"
             >
               <X className="w-5 h-5" />
             </button>
@@ -282,7 +282,7 @@ export function BriefingJumpSheet({
               onChange={(e) => setQuery(e.target.value)}
               placeholder={`Search ${stationName.toLowerCase()} recipes...`}
               aria-label="Filter recipes by name"
-              className="w-full min-h-[44px] pl-9 pr-11 rounded-[8px] bg-[var(--briefing-row-bg)] border border-[var(--briefing-border)] text-sm text-text-1 placeholder:text-[var(--briefing-muted)] focus:outline-none focus:border-[var(--briefing-muted)]"
+              className="w-full min-h-[48px] pl-9 pr-12 rounded-[8px] bg-[var(--briefing-row-bg)] border border-[var(--briefing-border)] text-sm text-text-1 placeholder:text-[var(--briefing-muted)] focus:outline-none focus:border-[var(--briefing-muted)]"
             />
             {query && (
               <button
@@ -292,7 +292,7 @@ export function BriefingJumpSheet({
                   searchInputRef.current?.focus();
                 }}
                 aria-label="Clear search"
-                className="min-w-[44px] min-h-[44px] absolute right-0 top-1/2 -translate-y-1/2 flex items-center justify-center text-[var(--briefing-muted)] hover:text-text-1 cursor-pointer"
+                className="min-w-[48px] min-h-[48px] absolute right-0 top-1/2 -translate-y-1/2 flex items-center justify-center text-[var(--briefing-muted)] hover:text-text-1 cursor-pointer"
               >
                 <X className="w-4 h-4" />
               </button>
