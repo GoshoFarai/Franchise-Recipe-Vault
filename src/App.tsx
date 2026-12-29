@@ -1181,6 +1181,20 @@ const Header = () => {
           </Link>
 
           <div className="flex-1 min-w-0 flex items-center justify-end gap-2">
+            <button
+              type="button"
+              onClick={toggleTheme}
+              aria-label={theme === "dark" ? "Switch to light mode" : "Switch to dark mode"}
+              title={theme === "dark" ? "Switch to light mode" : "Switch to dark mode"}
+              className="min-w-[48px] min-h-[48px] w-12 h-12 rounded-[14px] bg-[#242427] border border-white/[0.06] text-[#f7f5f0] flex items-center justify-center hover:bg-[#2e2e32] transition-colors shrink-0 cursor-pointer"
+            >
+              {theme === "dark" ? (
+                <Sun className="w-5 h-5 text-[#f2a65a]" aria-hidden="true" />
+              ) : (
+                <Moon className="w-5 h-5" aria-hidden="true" />
+              )}
+            </button>
+
             <div className="header-user-anchor" style={{ maxWidth: "100%" }}>
               <button
                 type="button"
@@ -1229,23 +1243,6 @@ const Header = () => {
                       )}
                     </Link>
                   )}
-
-                  <button
-                    type="button"
-                    onClick={() => {
-                      toggleTheme();
-                      setIsDropdownOpen(false);
-                    }}
-                    className="dropdown-item"
-                  >
-                    <span className="dropdown-item-icon" aria-hidden="true">
-                      {theme === "dark" ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4" />}
-                    </span>
-                    <span>Theme</span>
-                    <span className="ml-auto font-mono text-[11px] font-semibold uppercase tracking-[0.06em] text-[var(--color-text-2)]">
-                      {theme === "dark" ? "Dark" : "Light"}
-                    </span>
-                  </button>
 
                   <ReplayTourMenuItem onAfterClick={() => setIsDropdownOpen(false)} />
 
@@ -2818,11 +2815,11 @@ const RecipeList = () => {
         </Link>
       )}
 
-      {/* Two-Column Station Briefing Grid */}
-      <section className="space-y-3" aria-label="Start a station briefing">
+      {/* Two-Column Station Recipe Dropdown Grid */}
+      <section className="space-y-3" aria-label="Browse by station">
         <div className="flex items-center justify-between gap-3">
           <h2 className="font-display text-[22px] sm:text-[24px] font-extrabold text-[#f7f5f0] leading-none">
-            Start a station briefing
+            Browse by station
           </h2>
           <button
             ref={filterButtonRef}
@@ -2896,53 +2893,57 @@ const RecipeList = () => {
 
               return (
                 <Fragment key={station}>
-                  <div className="rounded-[18px] bg-[#242427] dark:bg-[#2a2a2f] border border-white/[0.08] dark:border-white/[0.15] overflow-hidden flex flex-col min-h-[92px] shadow-[0_6px_16px_rgba(27,26,24,0.07),0_2px_4px_rgba(27,26,24,0.04)] dark:shadow-[0_14px_28px_-2px_rgba(0,0,0,0.92),0_4px_12px_rgba(0,0,0,0.78),0_0_0_1px_rgba(255,255,255,0.06)] hover:shadow-[0_10px_22px_rgba(27,26,24,0.10),0_3px_6px_rgba(27,26,24,0.05)] dark:hover:shadow-[0_18px_32px_-2px_rgba(0,0,0,0.96),0_6px_14px_rgba(0,0,0,0.84),0_0_0_1px_rgba(255,255,255,0.12)] transition-[box-shadow,background-color] duration-200">
-                    <div
-                      className="h-[4px] w-full shrink-0"
+                  <button
+                    type="button"
+                    disabled={stationRecipes.length === 0}
+                    onClick={() => toggleStation(station)}
+                    aria-expanded={stationRecipes.length > 0 ? !isCollapsed : undefined}
+                    aria-label={
+                      stationRecipes.length > 0
+                        ? isCollapsed
+                          ? `Show ${stationLabel} recipes (${stationRecipes.length})`
+                          : `Hide ${stationLabel} recipes (${stationRecipes.length})`
+                        : `${stationLabel} has no recipes yet`
+                    }
+                    className={cn(
+                      "group rounded-[18px] bg-[#242427] dark:bg-[#2a2a2f] border overflow-hidden flex flex-col min-h-[92px] text-left shadow-[0_6px_16px_rgba(27,26,24,0.07),0_2px_4px_rgba(27,26,24,0.04)] dark:shadow-[0_14px_28px_-2px_rgba(0,0,0,0.92),0_4px_12px_rgba(0,0,0,0.78),0_0_0_1px_rgba(255,255,255,0.06)] hover:shadow-[0_10px_22px_rgba(27,26,24,0.10),0_3px_6px_rgba(27,26,24,0.05)] dark:hover:shadow-[0_18px_32px_-2px_rgba(0,0,0,0.96),0_6px_14px_rgba(0,0,0,0.84),0_0_0_1px_rgba(255,255,255,0.12)] transition-[box-shadow,background-color,border-color] duration-200 cursor-pointer disabled:cursor-default disabled:opacity-60",
+                      !isCollapsed && stationRecipes.length > 0
+                        ? "border-[#f2a65a]"
+                        : "border-white/[0.08] dark:border-white/[0.15]"
+                    )}
+                  >
+                    <span
+                      className="h-[4px] w-full shrink-0 block"
                       style={{ backgroundColor: stationColor }}
                       aria-hidden="true"
                     />
-                    <div className="flex-1 flex items-center pl-3.5 pr-1 py-2 gap-1">
-                      <button
-                        type="button"
-                        disabled={stationRecipes.length === 0}
-                        onClick={() => navigate(`${ROUTES.BRIEFING}/${encodeURIComponent(station)}`)}
-                        aria-label={stationRecipes.length > 0 ? `Start ${stationLabel} briefing (${stationRecipes.length} recipes)` : `${stationLabel} has no recipes yet`}
-                        className="flex-1 min-w-0 min-h-[68px] flex items-baseline gap-2 text-left cursor-pointer disabled:cursor-default disabled:opacity-60"
-                      >
+                    <span className="flex-1 w-full flex items-center pl-3.5 pr-3 py-2 gap-2">
+                      <span className="flex-1 min-w-0 min-h-[68px] flex items-baseline gap-2">
                         <span className="font-display text-[36px] font-extrabold text-[#f7f5f0] leading-none tabular-nums shrink-0">
                           {stationRecipes.length}
                         </span>
                         <span className="font-body text-[15px] font-medium text-[#f7f5f0] truncate">
                           {stationLabel}
                         </span>
-                      </button>
+                      </span>
 
                       {stationRecipes.length > 0 && (
-                        <button
-                          type="button"
-                          onClick={() => toggleStation(station)}
-                          aria-expanded={!isCollapsed}
-                          aria-label={isCollapsed ? `Show ${stationLabel} recipes` : `Hide ${stationLabel} recipes`}
-                          className="group min-w-[48px] min-h-[48px] w-12 h-12 rounded-[12px] flex items-center justify-center shrink-0 cursor-pointer"
+                        <span
+                          className={cn(
+                            "w-9 h-9 rounded-[10px] border flex items-center justify-center shrink-0 transition-colors",
+                            !isCollapsed
+                              ? "bg-[#303034] border-[#f2a65a] text-[#f2a65a]"
+                              : "bg-[#303034] border-white/[0.14] text-[#f7f5f0] group-hover:opacity-80"
+                          )}
+                          aria-hidden="true"
                         >
-                          <span
-                            className={cn(
-                              "w-9 h-9 rounded-[10px] border flex items-center justify-center transition-colors",
-                              !isCollapsed
-                                ? "bg-[#303034] border-[#f2a65a] text-[#f2a65a]"
-                                : "bg-[#303034] border-white/[0.14] text-[#f7f5f0] group-hover:opacity-80"
-                            )}
-                          >
-                            <ChevronDown
-                              className={cn("w-5 h-5 stroke-[2.5] transition-transform duration-200", !isCollapsed && "rotate-180")}
-                              aria-hidden="true"
-                            />
-                          </span>
-                        </button>
+                          <ChevronDown
+                            className={cn("w-5 h-5 stroke-[2.5] transition-transform duration-200", !isCollapsed && "rotate-180")}
+                          />
+                        </span>
                       )}
-                    </div>
-                  </div>
+                    </span>
+                  </button>
 
                   {!isCollapsed && stationRecipes.length > 0 && (
                     <div className="col-span-2 rounded-[16px] bg-[#1c1c1f] dark:bg-[#202024] border border-white/[0.08] dark:border-white/[0.12] p-3 space-y-2.5 shadow-[0_6px_18px_rgba(27,26,24,0.06)] dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.08),0_12px_26px_-2px_rgba(0,0,0,0.88)]">
