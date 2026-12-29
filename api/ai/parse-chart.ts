@@ -123,7 +123,8 @@ function normalizeParsedRecipe(raw: any, index: number, defaultStation: string) 
         : "order",
     station_assignment: stationCandidate,
     food_safety_metadata: {
-      min_temp: 165,
+      min_temp: 74,
+      temp_unit: "C",
       hold_time: 0,
       hold_time_minutes: 15,
     },

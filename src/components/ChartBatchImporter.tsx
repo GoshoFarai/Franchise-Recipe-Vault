@@ -358,7 +358,8 @@ export const ChartBatchImporter: React.FC<ChartBatchImporterProps> = ({
           base_yield_unit: cleanYieldUnit,
           station_assignment: cleanStation,
           food_safety_metadata: {
-            min_temp: Number.isFinite(cleanMinTemp) ? cleanMinTemp : 165,
+            min_temp: Number.isFinite(cleanMinTemp) ? cleanMinTemp : 74,
+            temp_unit: draft.food_safety_metadata?.temp_unit || "C",
             hold_time: Number.isFinite(cleanHoldTime) ? cleanHoldTime : 0,
             hold_time_minutes: Number.isFinite(cleanHoldMins) ? cleanHoldMins : 15,
           },
@@ -934,7 +935,7 @@ export const ChartBatchImporter: React.FC<ChartBatchImporterProps> = ({
           <div className="font-mono text-xs text-text-2">
             {importing && importProgress
               ? `Saving ${importProgress.done} / ${importProgress.total} to Firestore...`
-              : "Food safety defaults: 165°F · 15-17m hold (editable anytime after import)"}
+              : "Food safety defaults: 74°C · 15-17m hold (editable anytime after import)"}
           </div>
           <div className="flex items-center gap-2">
             <button

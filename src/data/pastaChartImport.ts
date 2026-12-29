@@ -20,6 +20,7 @@ export interface ImportRecipeDraft {
     min_temp: number;
     hold_time: number;
     hold_time_minutes: number;
+    temp_unit?: "C" | "F";
   };
   ingredients: ImportIngredient[];
   steps: string[];
@@ -35,7 +36,8 @@ export const CUP_MEASURE_LEGEND = [
 ] as const;
 
 export const DEFAULT_FOOD_SAFETY = {
-  min_temp: 165,
+  min_temp: 74,
+  temp_unit: "C" as const,
   hold_time: 0,
   hold_time_minutes: 15,
 };

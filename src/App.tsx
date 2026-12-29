@@ -616,7 +616,28 @@ interface FoodSafety {
   min_temp: number;
   hold_time: number;
   hold_time_minutes: number;
+  temp_unit?: "C" | "F";
 }
+
+const DEFAULT_MIN_TEMP_C = 74;
+
+const toCelsiusTemp = (safety?: FoodSafety | null): number | null => {
+  if (!safety || typeof safety.min_temp !== "number" || !Number.isFinite(safety.min_temp)) {
+    return null;
+  }
+  if (safety.temp_unit === "C") {
+    return Math.round(safety.min_temp);
+  }
+  if (safety.temp_unit === "F" || safety.min_temp >= 100) {
+    return Math.round(((safety.min_temp - 32) * 5) / 9);
+  }
+  return Math.round(safety.min_temp);
+};
+
+const formatMinTempC = (safety?: FoodSafety | null): string => {
+  const value = toCelsiusTemp(safety);
+  return value === null ? "N/A" : `${value}°C`;
+};
 
 const formatHoldTime = (hours: number, minutes: number) => {
   if (hours === 0 && minutes === 15) return "15-17m";
@@ -957,7 +978,7 @@ function answerSpecOffline(question: string, recipes: Recipe[]): { text: string;
     const lines = [`**${r.name}** (${r.station_assignment})`];
 
     if (asksTemp || asksHold || (!asksSteps && !asksIngredients && !asksAllergen)) {
-      lines.push(`- **Safety:** Min ${r.food_safety_metadata?.min_temp ?? "N/A"}°F · Hold ${holdStr}`);
+      lines.push(`- **Safety:** Min ${formatMinTempC(r.food_safety_metadata)} · Hold ${holdStr}`);
     }
     if (asksAllergen || (!asksTemp && !asksHold)) {
       lines.push(`- **Allergens:** ${allergensStr}`);
@@ -1374,7 +1395,7 @@ const RecipeCard = ({ recipe }: { recipe: Recipe }) => {
           <div className="flex gap-3 items-center">
             <div className="flex items-center gap-1 font-mono text-[9px]">
               <Thermometer className="w-3 h-3 text-amber" />
-              <span className="text-amber">{recipe.food_safety_metadata.min_temp}°</span>
+              <span className="text-amber">{formatMinTempC(recipe.food_safety_metadata)}</span>
             </div>
             <div className="flex items-center gap-1 font-mono text-[9px] whitespace-nowrap">
               <Clock className="w-3.5 h-3.5 text-text-2" />
@@ -1598,7 +1619,7 @@ const QuickAISearch = ({ recipes = [], externalSearch = null, cardRef }: QuickAI
 
     try {
       const contextStr = sourceRecipes.map((r) =>
-        `Recipe: ${r.name}\nOrigin/Notes: ${r.description || "N/A"}\nStation: ${r.station_assignment}\nTags: ${r.tags?.join(", ") || "None"}\nAllergens: ${r.allergens?.join(", ") || "None"}\nBase Yield: ${r.base_yield_quantity} ${r.base_yield_unit}\nIngredients:\n${r.ingredients.map((i) => `- ${i.name}: ${i.quantity} ${i.unit}`).join("\n")}\nSteps:\n${r.steps.map((s, idx) => `${idx + 1}. ${s}`).join("\n")}\nFood Safety: Min Temp ${r.food_safety_metadata.min_temp}°F, Hold Time ${formatHoldTime(r.food_safety_metadata.hold_time, r.food_safety_metadata.hold_time_minutes)}`
+        `Recipe: ${r.name}\nOrigin/Notes: ${r.description || "N/A"}\nStation: ${r.station_assignment}\nTags: ${r.tags?.join(", ") || "None"}\nAllergens: ${r.allergens?.join(", ") || "None"}\nBase Yield: ${r.base_yield_quantity} ${r.base_yield_unit}\nIngredients:\n${r.ingredients.map((i) => `- ${i.name}: ${i.quantity} ${i.unit}`).join("\n")}\nSteps:\n${r.steps.map((s, idx) => `${idx + 1}. ${s}`).join("\n")}\nFood Safety: Min Temp ${formatMinTempC(r.food_safety_metadata)}, Hold Time ${formatHoldTime(r.food_safety_metadata.hold_time, r.food_safety_metadata.hold_time_minutes)}`
       ).join("\n\n---\n\n");
 
       const res = await fetch("/api/ai/ask", {
@@ -2102,7 +2123,7 @@ const BriefingCard = memo(({
               Cook to at least
             </p>
             <p className="font-display text-[32px] font-extrabold text-[#f2a65a] leading-none tabular-nums">
-              {recipe.food_safety_metadata.min_temp}°F
+              {formatMinTempC(recipe.food_safety_metadata)}
             </p>
           </div>
           <div>
@@ -2597,13 +2618,13 @@ const RecipeList = () => {
               base_yield_quantity: 1,
               base_yield_unit: "burger",
               station_assignment: "Grill",
-              food_safety_metadata: { min_temp: 160, hold_time: 2, hold_time_minutes: 0 },
+              food_safety_metadata: { min_temp: 71, temp_unit: "C", hold_time: 2, hold_time_minutes: 0 },
               ingredients: [
                 { id: "i1", name: "Beef Patty (80/20)", quantity: 150, unit: "g" },
                 { id: "i2", name: "Brioche Bun", quantity: 1, unit: "count" },
                 { id: "i3", name: "American Cheese", quantity: 1, unit: "slice" }
               ],
-              steps: ["Preheat grill to 450F", "Smash patty for 10 seconds", "Cook until 160F internal"],
+              steps: ["Preheat grill to 230°C", "Smash patty for 10 seconds", "Cook until 71°C internal"],
               tags: ["Main Course", "Signature"],
               allergens: ["gluten", "dairy"],
               private_notes: "Use the heavy press for better crust.",
@@ -2616,13 +2637,13 @@ const RecipeList = () => {
               base_yield_quantity: 1,
               base_yield_unit: "order",
               station_assignment: "Fryer",
-              food_safety_metadata: { min_temp: 140, hold_time: 0, hold_time_minutes: 15 },
+              food_safety_metadata: { min_temp: 60, temp_unit: "C", hold_time: 0, hold_time_minutes: 15 },
               ingredients: [
                 { id: "i4", name: "Russet Fries", quantity: 200, unit: "g" },
                 { id: "i5", name: "Truffle Oil", quantity: 5, unit: "ml" },
                 { id: "i6", name: "Parmesan", quantity: 10, unit: "g" }
               ],
-              steps: ["Fry at 350F for 3.5 mins", "Toss with oil and cheese immediately"],
+              steps: ["Fry at 175°C for 3.5 mins", "Toss with oil and cheese immediately"],
               tags: ["Appetizer", "Vegetarian"],
               allergens: ["dairy"],
               private_notes: "Don't over-oil or they get soggy.",
@@ -2876,7 +2897,7 @@ const RecipeForm = () => {
     base_yield_quantity: 1,
     base_yield_unit: "order",
     station_assignment: preselectedStation || "Grill",
-    food_safety_metadata: { min_temp: 165, hold_time: 0, hold_time_minutes: 15 },
+    food_safety_metadata: { min_temp: DEFAULT_MIN_TEMP_C, temp_unit: "C", hold_time: 0, hold_time_minutes: 15 },
     ingredients: [],
     steps: [""],
     tags: [],
@@ -2905,7 +2926,8 @@ const RecipeForm = () => {
               base_yield_unit: data.base_yield_unit,
               station_assignment: data.station_assignment,
               food_safety_metadata: {
-                min_temp: data.food_safety_metadata.min_temp,
+                min_temp: toCelsiusTemp(data.food_safety_metadata) ?? DEFAULT_MIN_TEMP_C,
+                temp_unit: "C",
                 hold_time: data.food_safety_metadata.hold_time,
                 hold_time_minutes: data.food_safety_metadata.hold_time_minutes || 0
               },
@@ -3338,12 +3360,12 @@ const RecipeForm = () => {
                 </select>
               </div>
               <div className="space-y-2">
-                <label className="text-[9px] font-mono text-text-2 uppercase tracking-widest">Min Internal Temp (°F)</label>
+                <label className="text-[9px] font-mono text-text-2 uppercase tracking-widest">Min Internal Temp (°C)</label>
                 <input 
                   required
                   type="number" 
                   value={formData.food_safety_metadata.min_temp}
-                  onChange={e => setFormData(prev => ({ ...prev, food_safety_metadata: { ...prev.food_safety_metadata, min_temp: Number(e.target.value) } }))}
+                  onChange={e => setFormData(prev => ({ ...prev, food_safety_metadata: { ...prev.food_safety_metadata, min_temp: Number(e.target.value), temp_unit: "C" } }))}
                   className="w-full min-h-[48px] bg-base border border-white/[0.10] rounded-[12px] px-4 py-2.5 text-amber font-mono focus:border-amber transition-colors outline-none"
                 />
               </div>
@@ -3978,7 +4000,7 @@ const RecipeDetail = () => {
             <div className="flex flex-wrap items-center gap-2 pt-1">
               <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-[10px] bg-[#242427] border border-white/[0.06] text-[13px] font-mono font-semibold text-[#f2a65a]">
                 <Thermometer className="w-4 h-4 shrink-0" aria-hidden="true" />
-                <span>Min {recipe.food_safety_metadata.min_temp}°F</span>
+                <span>Min {formatMinTempC(recipe.food_safety_metadata)}</span>
               </span>
               <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-[10px] bg-[#242427] border border-white/[0.06] text-[13px] font-mono font-semibold text-[#f7f5f0]">
                 <Clock className="w-4 h-4 shrink-0 text-[#c5c1b8]" aria-hidden="true" />
@@ -4477,7 +4499,7 @@ const AISearch = () => {
 
     try {
       const contextStr = recipes.map((r) =>
-        `Recipe: ${r.name}\nOrigin/Notes: ${r.description || "N/A"}\nStation: ${r.station_assignment}\nTags: ${r.tags?.join(", ") || "None"}\nAllergens: ${r.allergens?.join(", ") || "None"}\nBase Yield: ${r.base_yield_quantity} ${r.base_yield_unit}\nIngredients:\n${r.ingredients.map((i) => `- ${i.name}: ${i.quantity} ${i.unit}`).join("\n")}\nSteps:\n${r.steps.map((s, idx) => `${idx + 1}. ${s}`).join("\n")}\nFood Safety: Min Temp ${r.food_safety_metadata.min_temp}°F, Hold Time ${formatHoldTime(r.food_safety_metadata.hold_time, r.food_safety_metadata.hold_time_minutes)}`
+        `Recipe: ${r.name}\nOrigin/Notes: ${r.description || "N/A"}\nStation: ${r.station_assignment}\nTags: ${r.tags?.join(", ") || "None"}\nAllergens: ${r.allergens?.join(", ") || "None"}\nBase Yield: ${r.base_yield_quantity} ${r.base_yield_unit}\nIngredients:\n${r.ingredients.map((i) => `- ${i.name}: ${i.quantity} ${i.unit}`).join("\n")}\nSteps:\n${r.steps.map((s, idx) => `${idx + 1}. ${s}`).join("\n")}\nFood Safety: Min Temp ${formatMinTempC(r.food_safety_metadata)}, Hold Time ${formatHoldTime(r.food_safety_metadata.hold_time, r.food_safety_metadata.hold_time_minutes)}`
       ).join("\n\n---\n\n");
 
       const res = await fetch("/api/ai/ask", {
@@ -4835,7 +4857,7 @@ const VoiceLookupScreen = () => {
 
     try {
       const contextStr = sourceRecipes.map((r) =>
-        `Recipe: ${r.name}\nOrigin/Notes: ${r.description || "N/A"}\nStation: ${r.station_assignment}\nTags: ${r.tags?.join(", ") || "None"}\nAllergens: ${r.allergens?.join(", ") || "None"}\nBase Yield: ${r.base_yield_quantity} ${r.base_yield_unit}\nIngredients:\n${r.ingredients.map((i) => `- ${i.name}: ${i.quantity} ${i.unit}`).join("\n")}\nSteps:\n${r.steps.map((s, idx) => `${idx + 1}. ${s}`).join("\n")}\nFood Safety: Min Temp ${r.food_safety_metadata.min_temp}°F, Hold Time ${formatHoldTime(r.food_safety_metadata.hold_time, r.food_safety_metadata.hold_time_minutes)}`
+        `Recipe: ${r.name}\nOrigin/Notes: ${r.description || "N/A"}\nStation: ${r.station_assignment}\nTags: ${r.tags?.join(", ") || "None"}\nAllergens: ${r.allergens?.join(", ") || "None"}\nBase Yield: ${r.base_yield_quantity} ${r.base_yield_unit}\nIngredients:\n${r.ingredients.map((i) => `- ${i.name}: ${i.quantity} ${i.unit}`).join("\n")}\nSteps:\n${r.steps.map((s, idx) => `${idx + 1}. ${s}`).join("\n")}\nFood Safety: Min Temp ${formatMinTempC(r.food_safety_metadata)}, Hold Time ${formatHoldTime(r.food_safety_metadata.hold_time, r.food_safety_metadata.hold_time_minutes)}`
       ).join("\n\n---\n\n");
 
       const res = await fetch("/api/ai/ask", {
