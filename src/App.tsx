@@ -648,6 +648,31 @@ const convertFahrenheitInText = (text: string): string =>
     return `${c}°C`;
   });
 
+const formatRecipeSteps = (steps?: string[] | null): string[] => {
+  if (!Array.isArray(steps) || steps.length === 0) return [];
+  const result: string[] = [];
+  for (const raw of steps) {
+    if (typeof raw !== "string") continue;
+    const normalized = raw
+      .split(/\r?\n+|\s*(?:↔|⇄|→|➜|▸|›|=>|->|\|)\s*|\s+[•·]\s+/g)
+      .flatMap((chunk) =>
+        chunk.split(/(?:^|(?<=[\s.!;]))(?:step\s+\d{1,2}[.):]?|\d{1,2}[.)])\s+(?=[A-Za-z])/i)
+      );
+    for (const piece of normalized) {
+      const cleaned = piece
+        .replace(/^(?:[-–—•·]\s+|step\s+\d{1,2}[.):]?\s+|\d{1,2}[.)]\s+)/i, "")
+        .trim();
+      if (!cleaned) continue;
+      const converted = convertFahrenheitInText(cleaned);
+      const formatted = /^[a-z]/.test(converted)
+        ? converted.charAt(0).toUpperCase() + converted.slice(1)
+        : converted;
+      result.push(formatted);
+    }
+  }
+  return result;
+};
+
 const formatHoldTime = (hours: number, minutes: number) => {
   if (hours === 0 && minutes === 15) return "15-17m";
   if (hours === 0) return `${minutes}m`;
@@ -997,7 +1022,7 @@ function answerSpecOffline(question: string, recipes: Recipe[]): { text: string;
       lines.push(`- **Ingredients:** ${ingSummary}`);
     }
     if (asksSteps || (!asksTemp && !asksHold && !asksAllergen)) {
-      const stepList = (r.steps || []).slice(0, 3).map((s, idx) => `${idx + 1}. ${convertFahrenheitInText(s)}`).join("\n");
+      const stepList = formatRecipeSteps(r.steps).slice(0, 6).map((s, idx) => `${idx + 1}. ${s}`).join("\n");
       if (stepList) {
         lines.push(`**Prep Steps:**\n${stepList}`);
       }
@@ -1358,14 +1383,14 @@ const RecipeCard = ({ recipe }: { recipe: Recipe }) => {
                   <span className="w-4 h-px bg-border" /> Method Preview
                 </p>
                 <ol className="text-[10px] text-text-2 space-y-2">
-                  {recipe.steps.slice(0, 2).map((step, i) => (
+                  {formatRecipeSteps(recipe.steps).slice(0, 2).map((step, i) => (
                     <li key={i} className="flex gap-2">
                       <span className="text-green/50 font-mono">{i + 1}.</span>
                       <span className="line-clamp-2">{step}</span>
                     </li>
                   ))}
-                  {recipe.steps.length > 2 && (
-                    <li className="text-green font-mono text-[9px] pl-5">+ {recipe.steps.length - 2} more steps</li>
+                  {formatRecipeSteps(recipe.steps).length > 2 && (
+                    <li className="text-green font-mono text-[9px] pl-5">+ {formatRecipeSteps(recipe.steps).length - 2} more steps</li>
                   )}
                 </ol>
               </div>
@@ -2085,9 +2110,7 @@ const BriefingCard = memo(({
     (tag) => tag.trim() && tag.trim().toUpperCase() !== normalizedStation
   );
   const allergens = (recipe.allergens || []).filter((a) => a.trim());
-  const highlightSteps = (recipe.steps || [])
-    .map((step) => convertFahrenheitInText(step.trim()))
-    .filter(Boolean);
+  const highlightSteps = formatRecipeSteps(recipe.steps);
   const hasExtraSteps = highlightSteps.length > 3;
   const visibleHighlights = showAllSteps ? highlightSteps : highlightSteps.slice(0, 3);
   const remainingStepsCount = Math.max(0, highlightSteps.length - 3);
@@ -4031,6 +4054,11 @@ const RecipeDetail = () => {
     recipe.food_safety_metadata.hold_time_minutes
   );
   const allergens = (recipe.allergens || []).filter((a) => a.trim());
+  const displaySteps = formatRecipeSteps(recipe.steps);
+  const completedStepsCount = displaySteps.reduce((count, _, idx) => count + (checkedSteps.has(idx) ? 1 : 0), 0);
+  const visibleTags = (recipe.tags || []).filter(
+    (tag) => tag.trim() && tag.trim().toUpperCase() !== stationKey
+  );
   const formatQty = (value: number) => {
     if (!Number.isFinite(value)) return "0";
     const rounded = Math.round(value * 100) / 100;
@@ -4143,6 +4171,18 @@ const RecipeDetail = () => {
                 </span>
               )}
             </div>
+            {visibleTags.length > 0 && (
+              <div className="flex flex-wrap gap-1.5 pt-0.5">
+                {visibleTags.map((tag) => (
+                  <span
+                    key={tag}
+                    className="text-[11px] font-mono font-semibold text-[#a9a59d] border border-white/[0.10] px-2.5 py-1 rounded-[8px] uppercase tracking-[0.06em] leading-none"
+                  >
+                    {tag}
+                  </span>
+                ))}
+              </div>
+            )}
           </section>
 
           {/* Allergen Warning Banner (only shown when real allergens exist) */}
@@ -4285,7 +4325,7 @@ const RecipeDetail = () => {
           </section>
 
           {/* Numbered Method (18px text) */}
-          {recipe.steps.length > 0 && (
+          {displaySteps.length > 0 && (
             <section id="recipe-method" className="space-y-4 pt-1">
               <div className="flex items-center justify-between gap-2">
                 <div className="flex items-baseline gap-3">
@@ -4293,10 +4333,10 @@ const RecipeDetail = () => {
                     Method
                   </h2>
                   <span className="text-[13px] font-mono text-[#a9a59d]">
-                    {checkedSteps.size}/{recipe.steps.length} done
+                    {completedStepsCount}/{displaySteps.length} done
                   </span>
                 </div>
-                {checkedSteps.size > 0 && (
+                {completedStepsCount > 0 && (
                   <button
                     type="button"
                     onClick={resetCheckedSteps}
@@ -4308,8 +4348,8 @@ const RecipeDetail = () => {
                 )}
               </div>
 
-              <ol className="space-y-4">
-                {recipe.steps.map((step, idx) => {
+              <ol className="space-y-3">
+                {displaySteps.map((step, idx) => {
                   const isChecked = checkedSteps.has(idx);
                   const detectedTimer = extractStepTimerSeconds(step);
                   return (
@@ -4345,7 +4385,7 @@ const RecipeDetail = () => {
                             isChecked && "line-through"
                           )}
                         >
-                          {convertFahrenheitInText(step)}
+                          {step}
                         </p>
 
                         {detectedTimer && (
@@ -4554,7 +4594,7 @@ const RecipeDetail = () => {
       </div>
 
       {/* Bottom Start Cooking Action */}
-      {recipe.steps.length > 0 && (
+      {displaySteps.length > 0 && (
         <div className="shrink-0 bg-[#161618]/95 backdrop-blur-sm border-t border-white/[0.06] px-4 py-3 pb-[calc(env(safe-area-inset-bottom)+12px)]">
           <div className="max-w-[640px] lg:max-w-[820px] mx-auto">
             <button
