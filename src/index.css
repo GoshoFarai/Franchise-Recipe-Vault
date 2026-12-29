@@ -3767,6 +3767,7 @@ html:not(.dark) {
 
 /* Hardcoded dark/white rules in index.css */
 html:not(.dark) .app-header {
+  background-color: #f4f1ea;
   border-bottom-color: rgba(27, 26, 24, 0.08);
 }
 html:not(.dark) .header-title,

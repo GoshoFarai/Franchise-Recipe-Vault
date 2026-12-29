@@ -639,6 +639,15 @@ const formatMinTempC = (safety?: FoodSafety | null): string => {
   return value === null ? "N/A" : `${value}°C`;
 };
 
+const convertFahrenheitInText = (text: string): string =>
+  text.replace(/\b(\d{2,3}(?:\.\d+)?)\s*(?:°\s*F|degrees?\s+F(?:ahrenheit)?|F)\b/gi, (match, numStr) => {
+    const f = Number(numStr);
+    if (!Number.isFinite(f) || f < 32 || f > 600) return match;
+    const rawC = ((f - 32) * 5) / 9;
+    const c = f >= 250 ? Math.round(rawC / 5) * 5 : Math.round(rawC);
+    return `${c}°C`;
+  });
+
 const formatHoldTime = (hours: number, minutes: number) => {
   if (hours === 0 && minutes === 15) return "15-17m";
   if (hours === 0) return `${minutes}m`;
@@ -988,7 +997,7 @@ function answerSpecOffline(question: string, recipes: Recipe[]): { text: string;
       lines.push(`- **Ingredients:** ${ingSummary}`);
     }
     if (asksSteps || (!asksTemp && !asksHold && !asksAllergen)) {
-      const stepList = (r.steps || []).slice(0, 3).map((s, idx) => `${idx + 1}. ${s}`).join("\n");
+      const stepList = (r.steps || []).slice(0, 3).map((s, idx) => `${idx + 1}. ${convertFahrenheitInText(s)}`).join("\n");
       if (stepList) {
         lines.push(`**Prep Steps:**\n${stepList}`);
       }
@@ -1135,12 +1144,12 @@ const Header = () => {
 
   return (
     <>
-    <header className="app-header !bg-[#161618] border-b border-white/[0.06] pt-[env(safe-area-inset-top)]">
+    <header className="app-header bg-[#161618] border-b border-white/[0.06] pt-[env(safe-area-inset-top)]">
       <div className="header-bar-inner !max-w-[640px] lg:!max-w-[1200px] !px-4 sm:!px-6 lg:!px-8">
         <div className="header-row-1 !h-[68px] !min-h-[68px]">
           <Link to="/" className="header-identity">
             <div className="header-name-block">
-              <h1 className="header-title !text-[28px] sm:!text-[30px] !tracking-[0.01em] !normal-case !text-[#f7f5f0]">
+              <h1 className="header-title !text-[28px] sm:!text-[30px] !tracking-[0.01em] !normal-case text-[#f7f5f0]">
                 Recipe Vault
               </h1>
             </div>
@@ -1619,7 +1628,7 @@ const QuickAISearch = ({ recipes = [], externalSearch = null, cardRef }: QuickAI
 
     try {
       const contextStr = sourceRecipes.map((r) =>
-        `Recipe: ${r.name}\nOrigin/Notes: ${r.description || "N/A"}\nStation: ${r.station_assignment}\nTags: ${r.tags?.join(", ") || "None"}\nAllergens: ${r.allergens?.join(", ") || "None"}\nBase Yield: ${r.base_yield_quantity} ${r.base_yield_unit}\nIngredients:\n${r.ingredients.map((i) => `- ${i.name}: ${i.quantity} ${i.unit}`).join("\n")}\nSteps:\n${r.steps.map((s, idx) => `${idx + 1}. ${s}`).join("\n")}\nFood Safety: Min Temp ${formatMinTempC(r.food_safety_metadata)}, Hold Time ${formatHoldTime(r.food_safety_metadata.hold_time, r.food_safety_metadata.hold_time_minutes)}`
+        `Recipe: ${r.name}\nOrigin/Notes: ${r.description || "N/A"}\nStation: ${r.station_assignment}\nTags: ${r.tags?.join(", ") || "None"}\nAllergens: ${r.allergens?.join(", ") || "None"}\nBase Yield: ${r.base_yield_quantity} ${r.base_yield_unit}\nIngredients:\n${r.ingredients.map((i) => `- ${i.name}: ${i.quantity} ${i.unit}`).join("\n")}\nSteps:\n${r.steps.map((s, idx) => `${idx + 1}. ${convertFahrenheitInText(s)}`).join("\n")}\nFood Safety: Min Temp ${formatMinTempC(r.food_safety_metadata)}, Hold Time ${formatHoldTime(r.food_safety_metadata.hold_time, r.food_safety_metadata.hold_time_minutes)}`
       ).join("\n\n---\n\n");
 
       const res = await fetch("/api/ai/ask", {
@@ -2070,16 +2079,18 @@ const BriefingCard = memo(({
   recipeChecks,
   onToggleCheck,
 }: BriefingCardProps) => {
+  const [showAllSteps, setShowAllSteps] = useState(false);
   const normalizedStation = stationName.trim().toUpperCase();
   const visibleTags = (recipe.tags || []).filter(
     (tag) => tag.trim() && tag.trim().toUpperCase() !== normalizedStation
   );
   const allergens = (recipe.allergens || []).filter((a) => a.trim());
   const highlightSteps = (recipe.steps || [])
-    .map((step) => step.trim())
+    .map((step) => convertFahrenheitInText(step.trim()))
     .filter(Boolean);
-  const visibleHighlights = highlightSteps.slice(0, 3);
-  const remainingStepsCount = Math.max(0, highlightSteps.length - visibleHighlights.length);
+  const hasExtraSteps = highlightSteps.length > 3;
+  const visibleHighlights = showAllSteps ? highlightSteps : highlightSteps.slice(0, 3);
+  const remainingStepsCount = Math.max(0, highlightSteps.length - 3);
   const holdDisplay = formatHoldTime(
     recipe.food_safety_metadata.hold_time,
     recipe.food_safety_metadata.hold_time_minutes
@@ -2089,9 +2100,20 @@ const BriefingCard = memo(({
     <div className="briefing-deck-card w-full h-full min-h-0 flex flex-col overflow-hidden px-0.5">
       <div className="flex-1 min-h-0 overflow-y-auto scrollbar-hide pb-4 space-y-4">
         <div className="space-y-3">
-          <h3 className="font-display text-[34px] sm:text-[38px] font-extrabold text-[#f7f5f0] leading-[1.06] tracking-[-0.01em]">
-            {recipe.name}
-          </h3>
+          <div className="flex items-start justify-between gap-3">
+            <h3 className="flex-1 min-w-0 font-display text-[32px] sm:text-[36px] font-extrabold text-[#f7f5f0] leading-[1.06] tracking-[-0.01em]">
+              {recipe.name}
+            </h3>
+            {recipe.platingPhotoUrl && (
+              <img
+                src={recipe.platingPhotoUrl}
+                alt={`${recipe.name} plating reference`}
+                className="w-[72px] h-[72px] sm:w-[84px] sm:h-[84px] rounded-[14px] object-cover shrink-0 border border-white/[0.08]"
+                loading="lazy"
+                decoding="async"
+              />
+            )}
+          </div>
 
           {allergens.length > 0 && (
             <div
@@ -2170,22 +2192,25 @@ const BriefingCard = memo(({
                 </button>
               );
             })}
-            {remainingStepsCount > 0 && (
-              <p className="text-[13px] text-[#a9a59d] pl-1">
-                + {remainingStepsCount} more {remainingStepsCount === 1 ? "step" : "steps"} in full recipe
-              </p>
+            {hasExtraSteps && (
+              <button
+                type="button"
+                onClick={() => setShowAllSteps((prev) => !prev)}
+                aria-expanded={showAllSteps}
+                className="w-full min-h-[48px] px-4 rounded-[14px] bg-[#242427] border border-white/[0.10] text-[#f2a65a] font-body text-[14px] font-semibold flex items-center justify-center gap-2 hover:bg-[#2c2c30] transition-colors cursor-pointer"
+              >
+                <span>
+                  {showAllSteps
+                    ? "Show fewer steps"
+                    : `Show all ${highlightSteps.length} steps (+${remainingStepsCount} more)`}
+                </span>
+                <ChevronDown
+                  className={cn("w-4 h-4 transition-transform duration-200", showAllSteps && "rotate-180")}
+                  aria-hidden="true"
+                />
+              </button>
             )}
           </div>
-        )}
-
-        {recipe.platingPhotoUrl && (
-          <img
-            src={recipe.platingPhotoUrl}
-            alt={`${recipe.name} plating reference`}
-            className="briefing-plating-banner rounded-[16px]"
-            loading="lazy"
-            decoding="async"
-          />
         )}
       </div>
     </div>
@@ -2605,12 +2630,16 @@ const RecipeList = () => {
             ...doc.data({ serverTimestamps: "estimate" })
           }) as Recipe)
           .sort((a, b) => getTimestampMs(b.createdAt) - getTimestampMs(a.createdAt));
-        setRecipes(recipeData);
-        saveOfflineRecipesCache(recipeData);
+        if (recipeData.length > 0 || !snapshot.metadata.fromCache) {
+          setRecipes(recipeData);
+          if (recipeData.length > 0) {
+            saveOfflineRecipesCache(recipeData);
+          }
+        }
         setLoading(false);
 
-        // Seed if empty
-        if (recipeData.length === 0 && user) {
+        // Seed only when confirmed empty from the server (never while offline)
+        if (recipeData.length === 0 && !snapshot.metadata.fromCache && user) {
           const seedData = [
             {
               name: "Classic Smash Burger",
@@ -2709,7 +2738,7 @@ const RecipeList = () => {
           to={ROUTES.ADMIN}
           role="status"
           aria-live="polite"
-          className="flex items-center justify-between gap-3 px-4 py-3 min-h-[48px] rounded-[14px] border border-[#f2a65a]/40 bg-[#3f261e] text-[#f7f5f0] hover:opacity-95 transition-opacity"
+          className="flex items-center justify-between gap-3 px-4 py-3 min-h-[48px] rounded-[14px] border border-[#f2a65a]/40 bg-[#3f261e] text-[#f7f5f0] shadow-[0_4px_14px_rgba(27,26,24,0.08)] dark:border-[#f2a65a]/55 dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.14),0_10px_24px_-2px_rgba(0,0,0,0.85),0_4px_10px_rgba(0,0,0,0.65)] hover:opacity-95 transition-opacity"
         >
           <span className="flex items-center gap-2.5 min-w-0 text-[14px] font-semibold">
             <span className="inline-flex items-center justify-center min-w-[24px] h-[24px] px-1.5 rounded-full bg-[#f2a65a] text-[#161618] font-mono text-xs font-bold leading-none shrink-0">
@@ -2743,25 +2772,96 @@ const RecipeList = () => {
         <Link
           to={`/recipe/${latestRecipe.id}`}
           aria-label={`Read before service: ${latestRecipe.name}`}
-          className="block rounded-[20px] bg-[#242427] border border-white/[0.08] p-5 hover:bg-[#2c2c30] transition-colors space-y-1"
+          className="flex items-center justify-between gap-4 rounded-[20px] bg-[#242427] dark:bg-[#2a2a2f] border border-white/[0.08] dark:border-white/[0.15] p-5 shadow-[0_8px_22px_rgba(27,26,24,0.09),0_2px_6px_rgba(27,26,24,0.05)] dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.18),0_16px_34px_-2px_rgba(0,0,0,0.95),0_6px_14px_rgba(0,0,0,0.80)] hover:bg-[#2c2c30] dark:hover:bg-[#313137] hover:shadow-[0_12px_28px_rgba(27,26,24,0.12),0_4px_10px_rgba(27,26,24,0.06)] dark:hover:shadow-[inset_0_1px_0_rgba(255,255,255,0.22),0_20px_38px_-2px_rgba(0,0,0,0.98),0_8px_18px_rgba(0,0,0,0.85)] transition-[background-color,box-shadow] duration-200 min-h-[112px]"
         >
-          <div className="font-body text-[15px] font-semibold text-[#f2a65a] leading-snug">
-            Read before service
+          <div className="min-w-0 flex-1 space-y-1">
+            <div className="font-body text-[15px] font-semibold text-[#f2a65a] leading-snug">
+              Read before service
+            </div>
+            <div className="font-display text-[28px] sm:text-[30px] font-extrabold text-[#f7f5f0] leading-[1.08] truncate">
+              {latestRecipe.name}
+            </div>
+            <div className="font-body text-[15px] text-[#a9a59d] truncate">
+              {latestRecipe.updatedAt ? `${latestStationLabel}, updated` : latestStationLabel}
+            </div>
           </div>
-          <div className="font-display text-[28px] sm:text-[30px] font-extrabold text-[#f7f5f0] leading-[1.08] truncate">
-            {latestRecipe.name}
-          </div>
-          <div className="font-body text-[15px] text-[#a9a59d] truncate">
-            {latestRecipe.updatedAt ? `${latestStationLabel}, updated` : latestStationLabel}
-          </div>
+          {latestRecipe.platingPhotoUrl && (
+            <img
+              src={latestRecipe.platingPhotoUrl}
+              alt={`${latestRecipe.name} dish photo`}
+              className="w-[88px] h-[88px] rounded-full object-cover shrink-0 border border-white/[0.08] dark:border-white/[0.18] shadow-[0_4px_12px_rgba(27,26,24,0.12)] dark:shadow-[0_8px_20px_rgba(0,0,0,0.82)]"
+            />
+          )}
         </Link>
       )}
 
       {/* Two-Column Station Briefing Grid */}
       <section className="space-y-3" aria-label="Start a station briefing">
-        <h2 className="font-display text-[22px] sm:text-[24px] font-extrabold text-[#f7f5f0] leading-none">
-          Start a station briefing
-        </h2>
+        <div className="flex items-center justify-between gap-3">
+          <h2 className="font-display text-[22px] sm:text-[24px] font-extrabold text-[#f7f5f0] leading-none">
+            Start a station briefing
+          </h2>
+          <button
+            ref={filterButtonRef}
+            type="button"
+            onClick={() => setIsFilterSheetOpen(true)}
+            aria-haspopup="dialog"
+            aria-expanded={isFilterSheetOpen}
+            aria-label={activeFilterCount > 0 ? `Filter recipes, ${activeFilterCount} active` : "Filter recipes by category or allergen"}
+            className={cn(
+              "min-h-[48px] px-3.5 rounded-[12px] border font-body text-[14px] font-semibold inline-flex items-center gap-2 shrink-0 shadow-[0_3px_10px_rgba(27,26,24,0.06)] dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.14),0_8px_18px_-2px_rgba(0,0,0,0.85),0_2px_6px_rgba(0,0,0,0.68)] transition-[background-color,border-color,box-shadow] duration-200 cursor-pointer",
+              activeFilterCount > 0
+                ? "bg-[#242427] dark:bg-[#2a2a2f] border-[#f2a65a] text-[#f2a65a]"
+                : "bg-[#242427] dark:bg-[#2a2a2f] border-white/[0.10] dark:border-white/[0.15] text-[#f7f5f0] hover:bg-[#2c2c30] dark:hover:bg-[#323238]"
+            )}
+          >
+            <SlidersHorizontal className="w-4 h-4 shrink-0" aria-hidden="true" />
+            <span>Filter</span>
+            {activeFilterCount > 0 && (
+              <span className="inline-flex items-center justify-center min-w-[22px] h-[22px] px-1.5 rounded-full bg-[#f2a65a] text-[#161618] font-mono text-[11px] font-bold leading-none">
+                {activeFilterCount}
+              </span>
+            )}
+          </button>
+        </div>
+
+        {activeFilterCount > 0 && (
+          <div className="flex flex-wrap items-center gap-2">
+            {selectedTag && (
+              <button
+                type="button"
+                onClick={() => setSelectedTag(null)}
+                className="min-h-[48px] px-3.5 rounded-full bg-[#242427] dark:bg-[#2a2a2f] border border-[#f2a65a] text-[#f2a65a] text-[13px] font-medium inline-flex items-center gap-1.5 shadow-[0_3px_10px_rgba(27,26,24,0.06)] dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.12),0_6px_16px_-2px_rgba(0,0,0,0.82)] cursor-pointer"
+                aria-label={`Clear category filter ${selectedTag}`}
+              >
+                <span>{selectedTag}</span>
+                <X className="w-3.5 h-3.5" aria-hidden="true" />
+              </button>
+            )}
+            {excludedAllergens.map((allergen) => (
+              <button
+                key={allergen}
+                type="button"
+                onClick={() => toggleExcludedAllergen(allergen)}
+                className="min-h-[48px] px-3.5 rounded-full bg-[#242427] dark:bg-[#2a2a2f] border border-[#f2a65a] text-[#f2a65a] text-[13px] font-medium inline-flex items-center gap-1.5 shadow-[0_3px_10px_rgba(27,26,24,0.06)] dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.12),0_6px_16px_-2px_rgba(0,0,0,0.82)] cursor-pointer"
+                aria-label={`Stop hiding ${allergen}`}
+              >
+                <span>No {formatLabel(allergen)}</span>
+                <X className="w-3.5 h-3.5" aria-hidden="true" />
+              </button>
+            ))}
+            <button
+              type="button"
+              onClick={() => {
+                setSelectedTag(null);
+                setExcludedAllergens([]);
+              }}
+              className="min-h-[48px] px-3 text-[13px] font-medium text-[#a9a59d] hover:text-[#f7f5f0] cursor-pointer"
+            >
+              Clear all
+            </button>
+          </div>
+        )}
 
         {stationsToRender.length > 0 ? (
           <div className="grid grid-cols-2 gap-3">
@@ -2773,13 +2873,13 @@ const RecipeList = () => {
 
               return (
                 <Fragment key={station}>
-                  <div className="rounded-[18px] bg-[#242427] border border-white/[0.08] overflow-hidden flex flex-col min-h-[92px]">
+                  <div className="rounded-[18px] bg-[#242427] dark:bg-[#2a2a2f] border border-white/[0.08] dark:border-white/[0.15] overflow-hidden flex flex-col min-h-[92px] shadow-[0_6px_16px_rgba(27,26,24,0.07),0_2px_4px_rgba(27,26,24,0.04)] dark:shadow-[0_14px_28px_-2px_rgba(0,0,0,0.92),0_4px_12px_rgba(0,0,0,0.78),0_0_0_1px_rgba(255,255,255,0.06)] hover:shadow-[0_10px_22px_rgba(27,26,24,0.10),0_3px_6px_rgba(27,26,24,0.05)] dark:hover:shadow-[0_18px_32px_-2px_rgba(0,0,0,0.96),0_6px_14px_rgba(0,0,0,0.84),0_0_0_1px_rgba(255,255,255,0.12)] transition-[box-shadow,background-color] duration-200">
                     <div
                       className="h-[4px] w-full shrink-0"
                       style={{ backgroundColor: stationColor }}
                       aria-hidden="true"
                     />
-                    <div className="flex-1 flex items-center pl-4 pr-0.5 py-2 gap-1">
+                    <div className="flex-1 flex items-center pl-3.5 pr-1 py-2 gap-1">
                       <button
                         type="button"
                         disabled={stationRecipes.length === 0}
@@ -2801,19 +2901,28 @@ const RecipeList = () => {
                           onClick={() => toggleStation(station)}
                           aria-expanded={!isCollapsed}
                           aria-label={isCollapsed ? `Show ${stationLabel} recipes` : `Hide ${stationLabel} recipes`}
-                          className="min-w-[48px] min-h-[48px] w-12 h-12 rounded-[12px] flex items-center justify-center text-[#a9a59d] hover:text-[#f7f5f0] hover:bg-white/[0.06] transition-colors shrink-0 cursor-pointer"
+                          className="group min-w-[48px] min-h-[48px] w-12 h-12 rounded-[12px] flex items-center justify-center shrink-0 cursor-pointer"
                         >
-                          <ChevronDown
-                            className={cn("w-4 h-4 transition-transform duration-200", !isCollapsed && "rotate-180")}
-                            aria-hidden="true"
-                          />
+                          <span
+                            className={cn(
+                              "w-9 h-9 rounded-[10px] border flex items-center justify-center transition-colors",
+                              !isCollapsed
+                                ? "bg-[#303034] border-[#f2a65a] text-[#f2a65a]"
+                                : "bg-[#303034] border-white/[0.14] text-[#f7f5f0] group-hover:opacity-80"
+                            )}
+                          >
+                            <ChevronDown
+                              className={cn("w-5 h-5 stroke-[2.5] transition-transform duration-200", !isCollapsed && "rotate-180")}
+                              aria-hidden="true"
+                            />
+                          </span>
                         </button>
                       )}
                     </div>
                   </div>
 
                   {!isCollapsed && stationRecipes.length > 0 && (
-                    <div className="col-span-2 rounded-[16px] bg-[#1c1c1f] border border-white/[0.08] p-3 space-y-2.5">
+                    <div className="col-span-2 rounded-[16px] bg-[#1c1c1f] dark:bg-[#202024] border border-white/[0.08] dark:border-white/[0.12] p-3 space-y-2.5 shadow-[0_6px_18px_rgba(27,26,24,0.06)] dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.08),0_12px_26px_-2px_rgba(0,0,0,0.88)]">
                       <div className="flex items-center justify-between px-1">
                         <span className="font-body text-[13px] font-semibold text-[#c5c1b8]">
                           {stationLabel} recipes ({stationRecipes.length})
@@ -2838,7 +2947,7 @@ const RecipeList = () => {
             })}
           </div>
         ) : (
-          <div className="py-12 px-4 text-center rounded-[18px] bg-[#242427] border border-white/[0.08]">
+          <div className="py-12 px-4 text-center rounded-[18px] bg-[#242427] dark:bg-[#2a2a2f] border border-white/[0.08] dark:border-white/[0.14] shadow-[0_6px_16px_rgba(27,26,24,0.07),0_2px_4px_rgba(27,26,24,0.04)] dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.14),0_14px_28px_-2px_rgba(0,0,0,0.92),0_4px_10px_rgba(0,0,0,0.78)]">
             <ChefHat className="w-10 h-10 text-[#a9a59d] mx-auto mb-2 opacity-60" aria-hidden="true" />
             <p className="text-[#c5c1b8] text-[14px]">No recipes found in the vault.</p>
           </div>
@@ -2850,7 +2959,7 @@ const RecipeList = () => {
         <button
           type="button"
           onClick={() => setShowPrepList(true)}
-          className="w-full min-h-[56px] rounded-[16px] bg-[#f2a65a] text-[#161618] font-body text-[17px] font-semibold hover:opacity-95 active:scale-[0.99] transition-all cursor-pointer"
+          className="w-full min-h-[56px] rounded-[16px] bg-[#f2a65a] text-[#161618] font-body text-[17px] font-semibold shadow-[0_8px_24px_rgba(27,26,24,0.18)] dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.45),0_12px_28px_-4px_rgba(0,0,0,0.85),0_8px_24px_-4px_rgba(242,166,90,0.30)] hover:opacity-95 active:scale-[0.99] transition-[opacity,transform,box-shadow] duration-150 cursor-pointer"
           aria-label="Open batch prep list"
         >
           Open prep list
@@ -2859,7 +2968,7 @@ const RecipeList = () => {
         {isAdmin && (
           <Link
             to={ROUTES.ADD}
-            className="w-full min-h-[48px] rounded-[14px] bg-[#242427] border border-white/[0.08] text-[#f7f5f0] font-body text-[15px] font-semibold flex items-center justify-center gap-2 hover:bg-[#2e2e32] transition-colors"
+            className="w-full min-h-[48px] rounded-[14px] bg-[#242427] dark:bg-[#2a2a2f] border border-white/[0.08] dark:border-white/[0.15] text-[#f7f5f0] font-body text-[15px] font-semibold flex items-center justify-center gap-2 shadow-[0_4px_14px_rgba(27,26,24,0.06)] dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.14),0_10px_22px_-2px_rgba(0,0,0,0.86),0_4px_10px_rgba(0,0,0,0.70)] hover:bg-[#2e2e32] dark:hover:bg-[#323238] transition-[background-color,box-shadow] duration-200"
           >
             <Plus className="w-4 h-4 text-[#f2a65a]" strokeWidth={2.5} aria-hidden="true" />
             <span>New recipe</span>
@@ -2872,6 +2981,23 @@ const RecipeList = () => {
         onClose={() => setShowPrepList(false)}
         recipes={recipes}
         stationColors={STATION_COLORS}
+      />
+
+      <HomeFilterSheet
+        open={isFilterSheetOpen}
+        onClose={() => setIsFilterSheetOpen(false)}
+        triggerRef={filterButtonRef}
+        categories={allTags}
+        selectedCategory={selectedTag}
+        onSelectCategory={setSelectedTag}
+        allergens={allergenOptions}
+        excludedAllergens={excludedAllergens}
+        onToggleAllergen={toggleExcludedAllergen}
+        onClearAll={() => {
+          setSelectedTag(null);
+          setExcludedAllergens([]);
+        }}
+        matchCount={filteredRecipes.length}
       />
     </div>
   );
@@ -4219,7 +4345,7 @@ const RecipeDetail = () => {
                             isChecked && "line-through"
                           )}
                         >
-                          {step}
+                          {convertFahrenheitInText(step)}
                         </p>
 
                         {detectedTimer && (
@@ -4499,7 +4625,7 @@ const AISearch = () => {
 
     try {
       const contextStr = recipes.map((r) =>
-        `Recipe: ${r.name}\nOrigin/Notes: ${r.description || "N/A"}\nStation: ${r.station_assignment}\nTags: ${r.tags?.join(", ") || "None"}\nAllergens: ${r.allergens?.join(", ") || "None"}\nBase Yield: ${r.base_yield_quantity} ${r.base_yield_unit}\nIngredients:\n${r.ingredients.map((i) => `- ${i.name}: ${i.quantity} ${i.unit}`).join("\n")}\nSteps:\n${r.steps.map((s, idx) => `${idx + 1}. ${s}`).join("\n")}\nFood Safety: Min Temp ${formatMinTempC(r.food_safety_metadata)}, Hold Time ${formatHoldTime(r.food_safety_metadata.hold_time, r.food_safety_metadata.hold_time_minutes)}`
+        `Recipe: ${r.name}\nOrigin/Notes: ${r.description || "N/A"}\nStation: ${r.station_assignment}\nTags: ${r.tags?.join(", ") || "None"}\nAllergens: ${r.allergens?.join(", ") || "None"}\nBase Yield: ${r.base_yield_quantity} ${r.base_yield_unit}\nIngredients:\n${r.ingredients.map((i) => `- ${i.name}: ${i.quantity} ${i.unit}`).join("\n")}\nSteps:\n${r.steps.map((s, idx) => `${idx + 1}. ${convertFahrenheitInText(s)}`).join("\n")}\nFood Safety: Min Temp ${formatMinTempC(r.food_safety_metadata)}, Hold Time ${formatHoldTime(r.food_safety_metadata.hold_time, r.food_safety_metadata.hold_time_minutes)}`
       ).join("\n\n---\n\n");
 
       const res = await fetch("/api/ai/ask", {
@@ -4857,7 +4983,7 @@ const VoiceLookupScreen = () => {
 
     try {
       const contextStr = sourceRecipes.map((r) =>
-        `Recipe: ${r.name}\nOrigin/Notes: ${r.description || "N/A"}\nStation: ${r.station_assignment}\nTags: ${r.tags?.join(", ") || "None"}\nAllergens: ${r.allergens?.join(", ") || "None"}\nBase Yield: ${r.base_yield_quantity} ${r.base_yield_unit}\nIngredients:\n${r.ingredients.map((i) => `- ${i.name}: ${i.quantity} ${i.unit}`).join("\n")}\nSteps:\n${r.steps.map((s, idx) => `${idx + 1}. ${s}`).join("\n")}\nFood Safety: Min Temp ${formatMinTempC(r.food_safety_metadata)}, Hold Time ${formatHoldTime(r.food_safety_metadata.hold_time, r.food_safety_metadata.hold_time_minutes)}`
+        `Recipe: ${r.name}\nOrigin/Notes: ${r.description || "N/A"}\nStation: ${r.station_assignment}\nTags: ${r.tags?.join(", ") || "None"}\nAllergens: ${r.allergens?.join(", ") || "None"}\nBase Yield: ${r.base_yield_quantity} ${r.base_yield_unit}\nIngredients:\n${r.ingredients.map((i) => `- ${i.name}: ${i.quantity} ${i.unit}`).join("\n")}\nSteps:\n${r.steps.map((s, idx) => `${idx + 1}. ${convertFahrenheitInText(s)}`).join("\n")}\nFood Safety: Min Temp ${formatMinTempC(r.food_safety_metadata)}, Hold Time ${formatHoldTime(r.food_safety_metadata.hold_time, r.food_safety_metadata.hold_time_minutes)}`
       ).join("\n\n---\n\n");
 
       const res = await fetch("/api/ai/ask", {
@@ -5119,7 +5245,7 @@ const VoiceLookupScreen = () => {
         ? (voiceError || aiError)
         : aiAnswer
           ? voiceQuery.trim() || "Here is what I found."
-          : "Tap Start listening and ask about a recipe.";
+          : "Tap Start Recording and ask about a recipe.";
 
   return (
     <div className="max-w-[640px] mx-auto px-4 pt-3 pb-44 w-full space-y-5 text-[#f7f5f0]">
@@ -5375,7 +5501,7 @@ const VoiceLookupScreen = () => {
             aria-pressed={isListening}
             className="w-full min-h-[58px] rounded-[16px] bg-[#f2a65a] text-[#161618] font-body text-[17px] font-semibold hover:opacity-95 active:scale-[0.99] transition-opacity shadow-[0_8px_24px_rgba(0,0,0,0.28)] cursor-pointer"
           >
-            {isListening ? "Stop listening" : "Start listening"}
+            {isListening ? "Stop Recording" : "Start Recording"}
           </button>
         </div>
       </div>
