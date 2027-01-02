@@ -4640,30 +4640,37 @@ const RecipeDetail = () => {
   return (
     <div className="fixed inset-0 z-[45] flex flex-col bg-[#161618] text-[#f7f5f0]">
       {/* Sticky Top Bar */}
-      <div className="shrink-0 bg-[#161618]/95 backdrop-blur-sm border-b border-white/[0.06] dark:border-white/[0.10] shadow-[0_4px_14px_rgba(27,26,24,0.06)] dark:shadow-[0_8px_22px_rgba(0,0,0,0.55)] pt-[env(safe-area-inset-top)]">
-        <div className="max-w-[640px] lg:max-w-[820px] mx-auto px-4 sm:px-6 h-[68px] flex items-center justify-between gap-3">
+      <div className="shrink-0 bg-[#161618]/95 backdrop-blur-sm border-b border-white/[0.06] dark:border-white/[0.10] pt-[env(safe-area-inset-top)]">
+        <div className="max-w-[640px] lg:max-w-[820px] mx-auto px-2 sm:px-4 h-[56px] grid grid-cols-[1fr_auto_1fr] items-center gap-2">
           <button
             type="button"
             onClick={handleBack}
-            className="inline-flex items-center justify-center gap-1.5 min-h-[48px] min-w-[74px] px-4 rounded-[14px] bg-[#242427] dark:bg-[#2a2a2f] border border-white/[0.08] dark:border-white/[0.15] text-[15px] font-medium text-[#f7f5f0] shadow-[0_4px_12px_rgba(27,26,24,0.08)] dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.14),0_8px_18px_-2px_rgba(0,0,0,0.85)] hover:bg-[#2e2e32] dark:hover:bg-[#323238] transition-[background-color,box-shadow] cursor-pointer shrink-0"
+            aria-label="Back"
+            title="Back"
+            className="justify-self-start inline-flex items-center justify-center w-12 h-12 rounded-[12px] text-[#f7f5f0] hover:bg-white/[0.06] active:bg-white/[0.08] transition-colors cursor-pointer"
           >
-            <ArrowLeft className="w-4 h-4 shrink-0" aria-hidden="true" />
-            <span>Back</span>
+            <ArrowLeft className="w-5 h-5 shrink-0" aria-hidden="true" />
           </button>
 
-          <span className="text-[14px] font-medium text-[#c5c1b8] truncate text-center">
-            {recipe.station_assignment} station
+          <span className="justify-self-center inline-flex items-center gap-2 min-w-0 max-w-full px-1 text-[13px] font-semibold tracking-[0.01em] text-[#a9a59d]">
+            <span
+              className="w-2 h-2 rounded-full shrink-0"
+              style={{ backgroundColor: stationColor }}
+              aria-hidden="true"
+            />
+            <span className="truncate">{recipe.station_assignment} station</span>
           </span>
 
           {canEditRecipe || canDeleteRecipe ? (
-            <div className="flex items-center gap-2 shrink-0">
+            <div className="justify-self-end flex items-center shrink-0">
               {canEditRecipe && (
                 <Link
                   to={`/edit/${recipe.id}`}
-                  className="inline-flex items-center justify-center gap-1.5 min-h-[48px] px-4 rounded-[14px] bg-[#242427] dark:bg-[#2a2a2f] border border-white/[0.08] dark:border-white/[0.15] text-[15px] font-medium text-[#f7f5f0] shadow-[0_4px_12px_rgba(27,26,24,0.08)] dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.14),0_8px_18px_-2px_rgba(0,0,0,0.85)] hover:bg-[#2e2e32] dark:hover:bg-[#323238] transition-[background-color,box-shadow]"
+                  aria-label="Edit recipe"
+                  title="Edit recipe"
+                  className="inline-flex items-center justify-center w-12 h-12 rounded-[12px] text-[#c5c1b8] hover:text-[#f7f5f0] hover:bg-white/[0.06] active:bg-white/[0.08] transition-colors"
                 >
-                  <Edit3 className="w-4 h-4 shrink-0" aria-hidden="true" />
-                  <span>Edit</span>
+                  <Edit3 className="w-[18px] h-[18px] shrink-0" aria-hidden="true" />
                 </Link>
               )}
               {canDeleteRecipe && (
@@ -4671,14 +4678,15 @@ const RecipeDetail = () => {
                   type="button"
                   onClick={handleDelete}
                   aria-label="Delete recipe"
-                  className="inline-flex items-center justify-center min-w-[48px] min-h-[48px] rounded-[14px] bg-[#242427] dark:bg-[#2a2a2f] border border-white/[0.08] dark:border-white/[0.15] text-[#f2a65a] shadow-[0_4px_12px_rgba(27,26,24,0.08)] dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.14),0_8px_18px_-2px_rgba(0,0,0,0.85)] hover:bg-[#3f261e] transition-[background-color,box-shadow] cursor-pointer"
+                  title="Delete recipe"
+                  className="inline-flex items-center justify-center w-12 h-12 rounded-[12px] text-[#a9a59d] hover:text-red-500 hover:bg-red-500/10 active:bg-red-500/15 transition-colors cursor-pointer"
                 >
-                  <Trash2 className="w-4 h-4" aria-hidden="true" />
+                  <Trash2 className="w-[18px] h-[18px] shrink-0" aria-hidden="true" />
                 </button>
               )}
             </div>
           ) : (
-            <div className="w-[74px] shrink-0" aria-hidden="true" />
+            <div className="justify-self-end" aria-hidden="true" />
           )}
         </div>
       </div>
@@ -4761,33 +4769,47 @@ const RecipeDetail = () => {
                 Ingredients
               </h2>
 
-              <div className="inline-flex p-1 rounded-[12px] bg-[#242427] dark:bg-[#2a2a2f] border border-white/[0.08] dark:border-white/[0.14] shadow-[0_4px_12px_rgba(27,26,24,0.06)] dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.12),0_8px_18px_-2px_rgba(0,0,0,0.82)]">
+              <div
+                role="group"
+                aria-label="Ingredient scaling mode"
+                className="inline-flex items-center h-[36px] px-[3px] rounded-[10px] bg-[#1c1c1f] border border-white/[0.10] dark:border-white/[0.12] shrink-0"
+              >
                 <button
                   type="button"
+                  aria-pressed={scalingMode === "portion"}
                   onClick={() => {
                     setScalingMode("portion");
                     setYieldMultiplier(1);
                   }}
-                  className={cn(
-                    "min-h-[48px] px-4 rounded-[9px] text-[14px] font-medium transition-colors cursor-pointer",
-                    scalingMode === "portion"
-                      ? "bg-[#f2a65a] text-[#161618]"
-                      : "text-[#c5c1b8] hover:text-[#f7f5f0]"
-                  )}
+                  className="inline-flex items-center justify-center min-h-[48px] -my-[6px] cursor-pointer shrink-0"
                 >
-                  Portion
+                  <span
+                    className={cn(
+                      "inline-flex items-center justify-center h-[28px] px-3 rounded-[7px] text-[13px] font-semibold leading-none transition-all",
+                      scalingMode === "portion"
+                        ? "bg-[#242427] dark:bg-[#35353c] text-[#f7f5f0] shadow-[0_1px_4px_rgba(27,26,24,0.14)] dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.14),0_2px_6px_rgba(0,0,0,0.45)]"
+                        : "text-[#8f8b83] hover:text-[#f7f5f0]"
+                    )}
+                  >
+                    Portion
+                  </span>
                 </button>
                 <button
                   type="button"
+                  aria-pressed={scalingMode === "batch"}
                   onClick={() => setScalingMode("batch")}
-                  className={cn(
-                    "min-h-[48px] px-4 rounded-[9px] text-[14px] font-medium transition-colors cursor-pointer",
-                    scalingMode === "batch"
-                      ? "bg-[#f2a65a] text-[#161618]"
-                      : "text-[#c5c1b8] hover:text-[#f7f5f0]"
-                  )}
+                  className="inline-flex items-center justify-center min-h-[48px] -my-[6px] cursor-pointer shrink-0"
                 >
-                  Batch
+                  <span
+                    className={cn(
+                      "inline-flex items-center justify-center h-[28px] px-3 rounded-[7px] text-[13px] font-semibold leading-none transition-all",
+                      scalingMode === "batch"
+                        ? "bg-[#242427] dark:bg-[#35353c] text-[#f7f5f0] shadow-[0_1px_4px_rgba(27,26,24,0.14)] dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.14),0_2px_6px_rgba(0,0,0,0.45)]"
+                        : "text-[#8f8b83] hover:text-[#f7f5f0]"
+                    )}
+                  >
+                    Batch
+                  </span>
                 </button>
               </div>
             </div>
