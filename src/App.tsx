@@ -1611,18 +1611,48 @@ function pickSessionGreetingIndex(storageKey: string, count: number): number {
   return nextIndex;
 }
 
+interface QuickAiMessage {
+  id: string;
+  role: "user" | "assistant";
+  content: string;
+  source?: "ai" | "offline";
+}
+
+function detectScopedRecipes(text: string, recipes: Recipe[]): Recipe[] {
+  const lower = text.toLowerCase();
+  if (!lower.trim()) return [];
+  const exact = recipes
+    .filter((r) => {
+      const name = (r.name || "").trim().toLowerCase();
+      return name.length >= 3 && lower.includes(name);
+    })
+    .sort((a, b) => (b.name || "").length - (a.name || "").length);
+  if (exact.length > 0) {
+    return exact.slice(0, 2);
+  }
+  return [];
+}
+
 const QuickAISearch = ({ recipes = [], externalSearch = null, cardRef }: QuickAISearchProps) => {
   const { user } = useAuth();
   const [queryText, setQueryText] = useState("");
-  const [result, setResult] = useState<string | null>(null);
-  const [answerSource, setAnswerSource] = useState<"ai" | "offline">("ai");
+  const [messages, setMessages] = useState<QuickAiMessage[]>([]);
+  const [scopedRecipes, setScopedRecipes] = useState<Recipe[]>([]);
   const [loading, setLoading] = useState(false);
   const [isListening, setIsListening] = useState(false);
   const [voiceNotice, setVoiceNotice] = useState<string | null>(null);
   const textareaRef = useRef<HTMLTextAreaElement | null>(null);
+  const threadScrollRef = useRef<HTMLDivElement | null>(null);
   const recognitionRef = useRef<SpeechRecognitionInstance | null>(null);
   const voicePrefixRef = useRef<string>("");
   const lastExternalIdRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    const el = threadScrollRef.current;
+    if (el && (messages.length > 0 || loading)) {
+      el.scrollTo({ top: el.scrollHeight, behavior: "smooth" });
+    }
+  }, [messages, loading]);
 
   const firstName = useMemo(
     () => getFirstName(user?.displayName, user?.email),
@@ -1693,8 +1723,15 @@ const QuickAISearch = ({ recipes = [], externalSearch = null, cardRef }: QuickAI
 
     setVoiceNotice(null);
     setLoading(true);
-    setResult(null);
     void recordSearchQuery(trimmed);
+
+    const priorMessages = messages;
+    const userMsg: QuickAiMessage = {
+      id: `u-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+      role: "user",
+      content: trimmed,
+    };
+    setMessages((prev) => [...prev, userMsg]);
 
     let sourceRecipes = recipes;
     if (sourceRecipes.length === 0) {
@@ -1710,10 +1747,38 @@ const QuickAISearch = ({ recipes = [], externalSearch = null, cardRef }: QuickAI
       }
     }
 
+    // Detect if the chef named a new recipe in this turn; otherwise stay scoped to active recipe(s)
+    const mentionedInTurn = detectScopedRecipes(trimmed, sourceRecipes);
+    const activeScope = mentionedInTurn.length > 0 ? mentionedInTurn : scopedRecipes;
+    if (mentionedInTurn.length > 0) {
+      setScopedRecipes(mentionedInTurn);
+    }
+
+    const pushReply = (content: string, source: "ai" | "offline") => {
+      setMessages((prev) => [
+        ...prev,
+        {
+          id: `a-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+          role: "assistant",
+          content,
+          source,
+        },
+      ]);
+      if (activeScope.length === 0) {
+        const mentionedInReply = detectScopedRecipes(content, sourceRecipes);
+        if (mentionedInReply.length > 0) {
+          setScopedRecipes(mentionedInReply);
+        }
+      }
+    };
+
     const useOfflineFallback = () => {
-      const offline = answerSpecOffline(trimmed, sourceRecipes);
-      setAnswerSource("offline");
-      setResult(offline.text);
+      const offlinePool =
+        mentionedInTurn.length === 0 && activeScope.length > 0
+          ? activeScope
+          : sourceRecipes;
+      const offline = answerSpecOffline(trimmed, offlinePool);
+      pushReply(offline.text, "offline");
     };
 
     if (typeof navigator !== "undefined" && !navigator.onLine) {
@@ -1723,13 +1788,39 @@ const QuickAISearch = ({ recipes = [], externalSearch = null, cardRef }: QuickAI
     }
 
     try {
-      const contextStr = buildAiRecipeContext(sourceRecipes);
+      const contextRecipes =
+        activeScope.length > 0
+          ? [
+              ...activeScope,
+              ...sourceRecipes.filter((r) => !activeScope.some((s) => s.id === r.id)),
+            ]
+          : sourceRecipes;
+      const contextStr = buildAiRecipeContext(contextRecipes);
+
+      const recentTurns = priorMessages.slice(-6);
+      let composedQuestion = trimmed;
+      if (recentTurns.length > 0 || activeScope.length > 0) {
+        const historyBlock = recentTurns
+          .map((m) => `${m.role === "user" ? "Chef" : "Vault AI"}: ${m.content}`)
+          .join("\n");
+        const scopeLine =
+          activeScope.length > 0
+            ? `Active recipe scope: ${activeScope.map((r) => r.name).join(", ")}. Stay focused on this scope for follow-up questions unless the user clearly switches to a different dish.`
+            : "Stay consistent with the conversation thread.";
+        composedQuestion = [
+          scopeLine,
+          historyBlock ? `RECENT CONVERSATION:\n${historyBlock}` : "",
+          `FOLLOW-UP QUESTION:\n${trimmed}`,
+        ]
+          .filter(Boolean)
+          .join("\n\n");
+      }
 
       const res = await fetch("/api/ai/ask", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          question: trimmed,
+          question: composedQuestion,
           context: contextStr,
           concise: true,
         }),
@@ -1739,8 +1830,7 @@ const QuickAISearch = ({ recipes = [], externalSearch = null, cardRef }: QuickAI
         useOfflineFallback();
         return;
       }
-      setAnswerSource("ai");
-      setResult(data?.text || "No response generated.");
+      pushReply(data?.text || "No response generated.", "ai");
     } catch (err) {
       console.warn("[AI] Falling back to offline recipe lookup:", err);
       useOfflineFallback();
@@ -1858,14 +1948,18 @@ const QuickAISearch = ({ recipes = [], externalSearch = null, cardRef }: QuickAI
   };
 
   const handleQuickPrompt = async (prompt: string) => {
-    setQueryText(prompt);
-    syncTextareaHeight();
+    if (loading) return;
+    setQueryText("");
+    resetTextareaHeight();
     await runSearch(prompt);
   };
 
+  const hasConversation = messages.length > 0;
+  const primaryScopedName = scopedRecipes[0]?.name || "";
+
   const instantMatches = useMemo(() => {
     const term = queryText.trim().toLowerCase();
-    if (term.length < 2 || loading || result) return [];
+    if (term.length < 2 || loading || hasConversation) return [];
     return recipes
       .filter((r) =>
         r.name.toLowerCase().includes(term) ||
@@ -1873,7 +1967,31 @@ const QuickAISearch = ({ recipes = [], externalSearch = null, cardRef }: QuickAI
         r.tags?.some((t) => t.toLowerCase().includes(term))
       )
       .slice(0, 3);
-  }, [queryText, recipes, loading, result]);
+  }, [queryText, recipes, loading, hasConversation]);
+
+  const followUpPrompts = useMemo(() => {
+    if (!hasConversation) return [];
+    if (scopedRecipes.length === 1) {
+      return [
+        `Allergens?`,
+        `Hold time & min temp?`,
+        `Key prep steps?`,
+        `Scale for ×2?`,
+      ];
+    }
+    return [
+      `Allergens?`,
+      `Hold time & min temp?`,
+      `Compare steps`,
+    ];
+  }, [hasConversation, scopedRecipes.length]);
+
+  const clearConversation = () => {
+    setMessages([]);
+    setScopedRecipes([]);
+    setQueryText("");
+    resetTextareaHeight();
+  };
 
   return (
     <div ref={cardRef} className="w-full space-y-3">
@@ -1907,9 +2025,17 @@ const QuickAISearch = ({ recipes = [], externalSearch = null, cardRef }: QuickAI
               void handleSearch(e);
             }
           }}
-          placeholder={isListening ? "Listening…" : "Ask about a recipe"}
+          placeholder={
+            isListening
+              ? "Listening…"
+              : hasConversation
+                ? primaryScopedName
+                  ? `Follow up on ${primaryScopedName}…`
+                  : "Ask a follow-up…"
+                : "Ask about a recipe"
+          }
           className="vault-command-input flex-1 min-w-0 my-[3px]"
-          aria-label="Ask about a recipe"
+          aria-label={hasConversation ? "Ask a follow-up question" : "Ask about a recipe"}
         />
 
         <button
@@ -1999,53 +2125,108 @@ const QuickAISearch = ({ recipes = [], externalSearch = null, cardRef }: QuickAI
       )}
 
       <AnimatePresence>
-        {loading && !result && (
+        {hasConversation && (
           <motion.div
-            key="thinking"
-            initial={{ opacity: 0, y: 4 }}
+            key="conversation"
+            initial={{ opacity: 0, y: 6 }}
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: -4 }}
-            className="flex items-center gap-2.5 px-4 py-3.5 rounded-[14px] bg-[#242427] border border-white/[0.06] text-[14px] text-[#c5c1b8]"
-            role="status"
-            aria-live="polite"
+            className="rounded-[18px] bg-[#242427] dark:bg-[#2a2a2f] border border-white/[0.08] dark:border-white/[0.15] overflow-hidden shadow-[0_8px_22px_rgba(27,26,24,0.09),0_2px_6px_rgba(27,26,24,0.05)] dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.14),0_14px_30px_-2px_rgba(0,0,0,0.92),0_5px_12px_rgba(0,0,0,0.78)]"
           >
-            <Sparkles className="w-4 h-4 text-[#f2a65a] shrink-0" aria-hidden="true" />
-            <span>Checking your recipes…</span>
-            <span className="ai-thinking-dots ml-auto" aria-hidden="true">
-              <span />
-              <span />
-              <span />
-            </span>
-          </motion.div>
-        )}
-        {result && (
-          <motion.div
-            key="result"
-            initial={{ opacity: 0, height: 0 }}
-            animate={{ opacity: 1, height: "auto" }}
-            exit={{ opacity: 0, height: 0 }}
-            className="rounded-[18px] bg-[#242427] border border-white/[0.08] p-4 space-y-3 overflow-hidden"
-          >
-            <div className="markdown-body text-[14.5px] leading-relaxed text-[#f7f5f0] [&_strong]:text-[#f7f5f0]">
-              <ReactMarkdown>{result}</ReactMarkdown>
-            </div>
-            <div className="pt-3 border-t border-white/[0.08] flex items-center justify-between gap-2">
-              <span className="inline-flex items-center gap-1.5 font-mono text-[11px] font-semibold uppercase tracking-[0.06em] text-[#a9a59d]">
-                <Sparkles className="w-3.5 h-3.5 text-[#f2a65a]" aria-hidden="true" />
-                <span>{answerSource === "offline" ? "Offline Lookup · Saved Recipes" : "Vault AI"}</span>
-              </span>
+            {/* Header with active scope pill & New chat reset */}
+            <div className="px-4 py-2.5 border-b border-white/[0.08] dark:border-white/[0.12] flex items-center justify-between gap-2 flex-wrap">
+              <div className="flex items-center gap-2 min-w-0 flex-wrap">
+                <span className="inline-flex items-center gap-1.5 font-mono text-[11px] font-semibold uppercase tracking-[0.06em] text-[#a9a59d] shrink-0">
+                  <Sparkles className="w-3.5 h-3.5 text-[#f2a65a]" aria-hidden="true" />
+                  <span>Vault AI</span>
+                </span>
+                {scopedRecipes.length > 0 && (
+                  <button
+                    type="button"
+                    onClick={() => setScopedRecipes([])}
+                    title="Clear recipe scope to ask about all recipes"
+                    className="inline-flex items-center gap-1 min-h-[48px] -my-2 px-2.5 rounded-[10px] text-[12px] font-semibold text-[#f2a65a] hover:bg-white/[0.06] cursor-pointer max-w-full"
+                  >
+                    <span className="truncate max-w-[180px]">
+                      Scoped: {scopedRecipes.map((r) => r.name).join(", ")}
+                    </span>
+                    <X className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                  </button>
+                )}
+              </div>
+
               <button
                 type="button"
-                onClick={() => {
-                  setResult(null);
-                  setQueryText("");
-                  resetTextareaHeight();
-                }}
-                className="min-h-[48px] px-4 rounded-[12px] bg-[#161618] text-[13px] font-semibold text-[#f7f5f0] hover:bg-white/[0.06] cursor-pointer"
+                onClick={clearConversation}
+                className="min-h-[48px] -my-2 px-3 rounded-[10px] text-[12.5px] font-semibold text-[#c5c1b8] hover:text-[#f7f5f0] hover:bg-white/[0.06] cursor-pointer shrink-0"
               >
-                Clear
+                New chat
               </button>
             </div>
+
+            {/* Scrollable conversation thread */}
+            <div
+              ref={threadScrollRef}
+              className="px-4 py-3.5 space-y-3 max-h-[340px] overflow-y-auto overscroll-contain"
+              role="log"
+              aria-live="polite"
+            >
+              {messages.map((msg) =>
+                msg.role === "user" ? (
+                  <div key={msg.id} className="flex justify-end">
+                    <div className="max-w-[85%] rounded-[14px] rounded-tr-[4px] bg-[#f2a65a] text-[#161618] px-3.5 py-2 text-[14px] font-medium leading-snug shadow-[0_2px_8px_rgba(217,124,43,0.22)]">
+                      {msg.content}
+                    </div>
+                  </div>
+                ) : (
+                  <div
+                    key={msg.id}
+                    className="rounded-[14px] bg-[#161618] dark:bg-[#1e1e22] border border-white/[0.06] dark:border-white/[0.10] px-3.5 py-3 space-y-2"
+                  >
+                    <div className="markdown-body text-[14.5px] leading-relaxed text-[#f7f5f0] [&_strong]:text-[#f7f5f0]">
+                      <ReactMarkdown>{msg.content}</ReactMarkdown>
+                    </div>
+                    {msg.source === "offline" && (
+                      <div className="inline-flex items-center gap-1.5 font-mono text-[10.5px] font-semibold uppercase tracking-[0.06em] text-[#f2a65a]">
+                        <WifiOff className="w-3 h-3" aria-hidden="true" />
+                        <span>Offline Lookup · Saved Recipes</span>
+                      </div>
+                    )}
+                  </div>
+                )
+              )}
+
+              {loading && (
+                <div
+                  className="flex items-center gap-2.5 px-3.5 py-2.5 rounded-[12px] bg-[#161618] dark:bg-[#1e1e22] border border-white/[0.06] text-[13.5px] text-[#c5c1b8]"
+                  role="status"
+                >
+                  <Sparkles className="w-4 h-4 text-[#f2a65a] shrink-0" aria-hidden="true" />
+                  <span>{primaryScopedName ? `Checking ${primaryScopedName}…` : "Checking your recipes…"}</span>
+                  <span className="ai-thinking-dots ml-auto" aria-hidden="true">
+                    <span />
+                    <span />
+                    <span />
+                  </span>
+                </div>
+              )}
+            </div>
+
+            {/* Scoped follow-up quick chips */}
+            {!loading && followUpPrompts.length > 0 && (
+              <div className="px-4 py-2.5 border-t border-white/[0.08] dark:border-white/[0.12] flex items-center gap-2 overflow-x-auto scrollbar-hide">
+                {followUpPrompts.map((prompt) => (
+                  <button
+                    key={prompt}
+                    type="button"
+                    onClick={() => void handleQuickPrompt(prompt)}
+                    className="min-h-[48px] px-3.5 rounded-[12px] bg-[#161618] dark:bg-[#1e1e22] border border-white/[0.10] dark:border-white/[0.14] text-[13px] font-medium text-[#f7f5f0] whitespace-nowrap shrink-0 hover:border-[#f2a65a] hover:text-[#f2a65a] transition-colors cursor-pointer"
+                  >
+                    {prompt}
+                  </button>
+                ))}
+              </div>
+            )}
           </motion.div>
         )}
       </AnimatePresence>
@@ -4217,7 +4398,7 @@ const RecipeAskAiSheet = ({
               value={question}
               onChange={(e) => setQuestion(e.target.value)}
               placeholder={isListening ? "Recording…" : `Ask about ${recipe.name}`}
-              className="flex-1 min-w-0 bg-transparent border-none outline-none text-[15px] text-[var(--sheet-ink)] placeholder:text-[var(--sheet-muted)]"
+              className="inline-field-input flex-1 min-w-0 bg-transparent border-none outline-none text-[15px] text-[var(--sheet-ink)] placeholder:text-[var(--sheet-muted)]"
               aria-label={`Ask about ${recipe.name}`}
             />
             <button
@@ -5736,7 +5917,7 @@ const VoiceLookupScreen = () => {
               value={voiceQuery}
               onChange={(e) => setVoiceQuery(e.target.value)}
               placeholder={isListening ? "Listening…" : "Or type a recipe question"}
-              className="flex-1 min-w-0 bg-transparent border-none outline-none text-base text-[#f7f5f0] placeholder:text-[#a6a29a]"
+              className="inline-field-input flex-1 min-w-0 bg-transparent border-none outline-none text-base text-[#f7f5f0] placeholder:text-[#a6a29a]"
               aria-label="Voice transcript"
             />
             {voiceQuery.length > 0 && (

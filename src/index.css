@@ -3484,7 +3484,8 @@ select:focus-visible,
   outline: 2px solid var(--kitchen-accent);
   outline-offset: 2px;
 }
-.vault-command-input:focus-visible {
+.vault-command-input:focus-visible,
+.inline-field-input:focus-visible {
   outline: none;
 }
 
