@@ -421,7 +421,7 @@ export const ChartBatchImporter: React.FC<ChartBatchImporterProps> = ({
             type="button"
             onClick={onClose}
             aria-label="Close importer"
-            className="min-w-[48px] min-h-[48px] flex items-center justify-center rounded-[12px] border border-white/[0.10] text-text-2 hover:text-[#f7f5f0] hover:bg-white/[0.06] cursor-pointer"
+            className="min-w-[48px] min-h-[48px] w-12 h-12 -mr-2 -mt-1 flex items-center justify-center rounded-[12px] text-[#a9a59d] hover:text-[#f7f5f0] hover:bg-white/[0.06] cursor-pointer transition-colors"
           >
             <X className="w-5 h-5" />
           </button>

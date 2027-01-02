@@ -455,7 +455,7 @@ export function HomeFilterSheet({
               type="button"
               onClick={onClose}
               aria-label="Close filter sheet"
-              className="min-w-[48px] min-h-[48px] w-12 h-12 rounded-[12px] border border-[var(--sheet-chip-border)] bg-[var(--sheet-note-bg)] text-[var(--sheet-ink)] inline-flex items-center justify-center shrink-0 cursor-pointer shadow-[0_2px_8px_rgba(27,26,24,0.06)] dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.10),0_6px_14px_rgba(0,0,0,0.65)] hover:opacity-90 transition-[opacity,background-color,box-shadow]"
+              className="min-w-[48px] min-h-[48px] w-12 h-12 -mr-2 rounded-[12px] text-[var(--sheet-muted)] hover:text-[var(--sheet-ink)] hover:bg-black/5 dark:hover:bg-white/[0.06] inline-flex items-center justify-center shrink-0 cursor-pointer transition-colors"
             >
               <X className="w-5 h-5" aria-hidden="true" />
             </button>
@@ -479,7 +479,7 @@ export function HomeFilterSheet({
             type="button"
             onClick={onClearAll}
             disabled={!hasActiveFilters}
-            className="min-h-[48px] px-4 rounded-[12px] border border-[var(--sheet-chip-border)] bg-[var(--sheet-note-bg)] text-[var(--sheet-ink)] font-body text-[15px] font-semibold cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed shadow-[0_2px_6px_rgba(27,26,24,0.05)] dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.08),0_4px_10px_rgba(0,0,0,0.55)] hover:opacity-90 transition-opacity shrink-0"
+            className="min-h-[48px] px-4 rounded-[12px] text-[var(--sheet-muted)] hover:text-[var(--sheet-ink)] hover:bg-black/5 dark:hover:bg-white/[0.06] font-body text-[15px] font-semibold cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed transition-colors shrink-0"
           >
             Clear
           </button>

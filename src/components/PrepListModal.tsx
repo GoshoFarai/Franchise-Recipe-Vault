@@ -330,36 +330,54 @@ export const PrepListModal: React.FC<PrepListModalProps> = ({
             type="button"
             onClick={onClose}
             aria-label="Close prep list"
-            className="min-w-[48px] min-h-[48px] flex items-center justify-center rounded-[12px] border border-white/[0.10] text-[var(--color-text-2)] hover:text-[#f7f5f0] hover:bg-white/[0.06] cursor-pointer shrink-0"
+            className="min-w-[48px] min-h-[48px] w-12 h-12 -mr-2 -mt-1 flex items-center justify-center rounded-[12px] text-[var(--color-text-2)] hover:text-[#f7f5f0] hover:bg-white/[0.06] cursor-pointer shrink-0 transition-colors"
           >
             <X className="w-5 h-5" />
           </button>
         </div>
 
         {/* Mode Tabs */}
-        <div className="flex gap-2 px-4 md:px-5 pt-3 pb-2 border-b border-[var(--color-border)] bg-[var(--color-surface)]">
-          <button
-            type="button"
-            onClick={() => setActiveTab("select")}
-            className={`flex-1 min-h-[48px] px-3 rounded-[12px] border font-mono text-xs font-semibold uppercase tracking-[0.06em] cursor-pointer transition-colors ${
-              activeTab === "select"
-                ? "bg-[#f2a65a] text-[#161618] border-[#f2a65a]"
-                : "bg-[#161618] text-[#f7f5f0] border-white/[0.08] hover:bg-white/[0.06]"
-            }`}
+        <div className="px-4 md:px-5 py-2.5 border-b border-[var(--color-border)] bg-[var(--color-surface)]">
+          <div
+            role="tablist"
+            aria-label="Prep list view"
+            className="flex items-center h-[36px] px-[3px] rounded-[10px] bg-[#1c1c1f] border border-white/[0.10] dark:border-white/[0.12] w-full"
           >
-            1. Pick Recipes ({totalSelectedDishes})
-          </button>
-          <button
-            type="button"
-            onClick={() => setActiveTab("totals")}
-            className={`flex-1 min-h-[48px] px-3 rounded-[12px] border font-mono text-xs font-semibold uppercase tracking-[0.06em] cursor-pointer transition-colors ${
-              activeTab === "totals"
-                ? "bg-[#f2a65a] text-[#161618] border-[#f2a65a]"
-                : "bg-[#161618] text-[#f7f5f0] border-white/[0.08] hover:bg-white/[0.06]"
-            }`}
-          >
-            2. Totals ({totalCombinedItems})
-          </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={activeTab === "select"}
+              onClick={() => setActiveTab("select")}
+              className="flex-1 inline-flex items-center justify-center min-h-[48px] -my-[6px] cursor-pointer"
+            >
+              <span
+                className={`w-full h-[28px] px-2.5 rounded-[7px] inline-flex items-center justify-center text-[13px] font-semibold leading-none transition-all truncate ${
+                  activeTab === "select"
+                    ? "bg-[#242427] dark:bg-[#35353c] text-[#f7f5f0] shadow-[0_1px_4px_rgba(27,26,24,0.14)] dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.14),0_2px_6px_rgba(0,0,0,0.45)]"
+                    : "text-[#8f8b83] hover:text-[#f7f5f0]"
+                }`}
+              >
+                1. Pick Recipes ({totalSelectedDishes})
+              </span>
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={activeTab === "totals"}
+              onClick={() => setActiveTab("totals")}
+              className="flex-1 inline-flex items-center justify-center min-h-[48px] -my-[6px] cursor-pointer"
+            >
+              <span
+                className={`w-full h-[28px] px-2.5 rounded-[7px] inline-flex items-center justify-center text-[13px] font-semibold leading-none transition-all truncate ${
+                  activeTab === "totals"
+                    ? "bg-[#242427] dark:bg-[#35353c] text-[#f7f5f0] shadow-[0_1px_4px_rgba(27,26,24,0.14)] dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.14),0_2px_6px_rgba(0,0,0,0.45)]"
+                    : "text-[#8f8b83] hover:text-[#f7f5f0]"
+                }`}
+              >
+                2. Totals ({totalCombinedItems})
+              </span>
+            </button>
+          </div>
         </div>
 
         {/* Scrollable Body */}

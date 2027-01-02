@@ -173,7 +173,7 @@ export function IosInstallSheet({ open, onClose }: IosInstallSheetProps) {
               type="button"
               onClick={onClose}
               aria-label="Close install instructions"
-              className="min-w-[48px] min-h-[48px] w-12 h-12 rounded-[12px] border border-[var(--sheet-chip-border)] bg-transparent text-[var(--sheet-ink)] inline-flex items-center justify-center shrink-0 cursor-pointer hover:bg-white/[0.06] transition-colors"
+              className="min-w-[48px] min-h-[48px] w-12 h-12 -mr-2 rounded-[12px] text-[var(--sheet-muted)] hover:text-[var(--sheet-ink)] hover:bg-black/5 dark:hover:bg-white/[0.06] inline-flex items-center justify-center shrink-0 cursor-pointer transition-colors"
             >
               <X className="w-5 h-5" aria-hidden="true" />
             </button>

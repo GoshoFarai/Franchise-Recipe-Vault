@@ -1219,27 +1219,27 @@ const Header = () => {
     <>
     <header className="app-header bg-[#161618] border-b border-white/[0.06] dark:border-white/[0.10] shadow-[0_4px_14px_rgba(27,26,24,0.06)] dark:shadow-[0_8px_22px_rgba(0,0,0,0.55)] pt-[env(safe-area-inset-top)]">
       <div className="header-bar-inner !max-w-[640px] lg:!max-w-[1200px] !px-4 sm:!px-6 lg:!px-8">
-        <div className="header-row-1 !h-[68px] !min-h-[68px]">
+        <div className="header-row-1 !h-[58px] !min-h-[58px]">
           <Link to="/" className="header-identity">
             <div className="header-name-block">
-              <h1 className="header-title !text-[28px] sm:!text-[30px] !tracking-[0.01em] !normal-case text-[#f7f5f0]">
+              <h1 className="header-title !text-[24px] sm:!text-[26px] !tracking-[0.01em] !normal-case text-[#f7f5f0]">
                 Recipe Vault
               </h1>
             </div>
           </Link>
 
-          <div className="flex-1 min-w-0 flex items-center justify-end gap-2">
+          <div className="flex-1 min-w-0 flex items-center justify-end gap-1">
             <button
               type="button"
               onClick={toggleTheme}
               aria-label={theme === "dark" ? "Switch to light mode" : "Switch to dark mode"}
               title={theme === "dark" ? "Switch to light mode" : "Switch to dark mode"}
-              className="min-w-[48px] min-h-[48px] w-12 h-12 rounded-[14px] bg-[#242427] dark:bg-[#2a2a2f] border border-white/[0.10] dark:border-white/[0.15] text-[#f7f5f0] flex items-center justify-center shadow-[0_4px_12px_rgba(27,26,24,0.08),0_1px_3px_rgba(27,26,24,0.04)] dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.14),0_8px_18px_-2px_rgba(0,0,0,0.85),0_2px_6px_rgba(0,0,0,0.68)] hover:bg-[#2e2e32] dark:hover:bg-[#323238] transition-[background-color,box-shadow] duration-200 shrink-0 cursor-pointer"
+              className="min-w-[48px] min-h-[48px] w-12 h-12 rounded-[12px] text-[#c5c1b8] hover:text-[#f7f5f0] hover:bg-white/[0.06] active:bg-white/[0.08] flex items-center justify-center transition-colors duration-200 shrink-0 cursor-pointer"
             >
               {theme === "dark" ? (
-                <Sun className="w-5 h-5 text-[#f2a65a]" aria-hidden="true" />
+                <Sun className="w-[19px] h-[19px] text-[#f2a65a]" aria-hidden="true" />
               ) : (
-                <Moon className="w-5 h-5" aria-hidden="true" />
+                <Moon className="w-[19px] h-[19px]" aria-hidden="true" />
               )}
             </button>
 
@@ -1253,13 +1253,15 @@ const Header = () => {
                 aria-expanded={isDropdownOpen}
                 aria-label={isAdmin && pendingUsersCount > 0 ? `${userTriggerLabel}, ${pendingUsersCount} pending approvals` : userTriggerLabel}
                 title={userTriggerLabel}
-                className="relative min-w-[48px] min-h-[48px] px-3 rounded-[14px] bg-[#242427] dark:bg-[#2a2a2f] border border-white/[0.10] dark:border-white/[0.15] text-[#f7f5f0] font-body text-[15px] font-semibold flex items-center justify-center shadow-[0_4px_12px_rgba(27,26,24,0.08),0_1px_3px_rgba(27,26,24,0.04)] dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.14),0_8px_18px_-2px_rgba(0,0,0,0.85),0_2px_6px_rgba(0,0,0,0.68)] hover:bg-[#2e2e32] dark:hover:bg-[#323238] transition-[background-color,box-shadow] duration-200 cursor-pointer"
+                className="relative min-w-[48px] min-h-[48px] flex items-center justify-center cursor-pointer rounded-[12px] hover:bg-white/[0.06] active:bg-white/[0.08] transition-colors"
               >
-                <span>{userInitials}</span>
+                <span className="inline-flex items-center justify-center min-w-[34px] h-[34px] px-2 rounded-full bg-[#242427] dark:bg-[#2a2a2f] border border-white/[0.12] dark:border-white/[0.16] text-[#f7f5f0] font-body text-[13px] font-semibold leading-none shadow-[0_1px_4px_rgba(27,26,24,0.08)] dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.12),0_4px_10px_rgba(0,0,0,0.65)]">
+                  {userInitials}
+                </span>
                 {isAdmin && pendingUsersCount > 0 && (
                   <span
                     aria-hidden="true"
-                    className="absolute -top-1 -right-1 w-3 h-3 rounded-full bg-[#f2a65a] border-2 border-[#161618]"
+                    className="absolute top-1.5 right-1.5 w-2.5 h-2.5 rounded-full bg-[#f2a65a] border-2 border-[#161618]"
                   />
                 )}
               </button>
@@ -2673,11 +2675,11 @@ const QuickReferenceDeck = ({ recipes, onClose, stationName }: { recipes: Recipe
   return (
     <div className="briefing-deck-shell fixed inset-0 z-[100] bg-[#161618] text-[#f7f5f0] flex flex-col overflow-hidden">
       <header className="w-full max-w-md sm:max-w-[640px] mx-auto flex items-baseline justify-between gap-3 pt-1 mb-3 shrink-0">
-        <h2 className="font-display text-[26px] font-extrabold text-[#f7f5f0] leading-none truncate">
+        <h2 className="font-display text-[24px] font-extrabold text-[#f7f5f0] leading-none truncate">
           {stationTitleLabel} briefing
         </h2>
-        <span className="font-body text-[15px] font-medium text-[#a9a59d] tabular-nums shrink-0">
-          {currentIndex + 1} of {total}
+        <span className="font-mono text-[13px] font-semibold text-[#a9a59d] tabular-nums shrink-0">
+          {currentIndex + 1} / {total}
         </span>
       </header>
 
@@ -2734,14 +2736,14 @@ const QuickReferenceDeck = ({ recipes, onClose, stationName }: { recipes: Recipe
         })}
       </div>
 
-      <footer className="w-full max-w-md sm:max-w-[640px] mx-auto pt-3 space-y-2.5 shrink-0">
-        <div className="flex items-center gap-3">
+      <footer className="w-full max-w-md sm:max-w-[640px] mx-auto pt-3 space-y-1.5 shrink-0">
+        <div className="flex items-center gap-2.5">
           <button
             type="button"
             onClick={() => paginate(-1)}
             disabled={currentIndex === 0}
             aria-label="Previous recipe"
-            className="flex-1 min-h-[54px] px-4 rounded-[16px] bg-[#242427] dark:bg-[#2a2a2f] border border-white/[0.08] dark:border-white/[0.15] text-[#f7f5f0] font-body text-[16px] font-medium shadow-[0_5px_14px_rgba(27,26,24,0.07)] dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.14),0_10px_22px_-2px_rgba(0,0,0,0.88)] hover:bg-[#2e2e32] dark:hover:bg-[#323238] disabled:opacity-40 transition-[background-color,box-shadow] cursor-pointer"
+            className="flex-1 min-h-[52px] px-4 rounded-[14px] bg-[#242427] dark:bg-[#2a2a2f] border border-white/[0.10] dark:border-white/[0.14] text-[#f7f5f0] font-body text-[15px] font-semibold hover:bg-[#2e2e32] dark:hover:bg-[#323238] disabled:opacity-40 transition-colors cursor-pointer"
           >
             Previous
           </button>
@@ -2750,18 +2752,18 @@ const QuickReferenceDeck = ({ recipes, onClose, stationName }: { recipes: Recipe
             onClick={() => paginate(1)}
             disabled={currentIndex === total - 1}
             aria-label="Next recipe"
-            className="flex-[1.7] min-h-[54px] px-5 rounded-[16px] bg-[#f2a65a] text-[#161618] font-body text-[16px] font-semibold shadow-[0_6px_18px_rgba(217,124,43,0.32)] dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.42),0_12px_24px_-2px_rgba(0,0,0,0.80)] hover:opacity-95 disabled:opacity-45 transition-opacity cursor-pointer"
+            className="flex-[1.7] min-h-[52px] px-5 rounded-[14px] bg-[#f2a65a] text-[#161618] font-body text-[16px] font-semibold shadow-[0_6px_18px_rgba(217,124,43,0.32)] dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.42),0_12px_24px_-2px_rgba(0,0,0,0.80)] hover:opacity-95 disabled:opacity-45 transition-opacity cursor-pointer"
           >
             Next recipe
           </button>
         </div>
 
-        <div className="grid grid-cols-3 gap-2.5">
+        <div className="grid grid-cols-3 gap-1">
           <button
             type="button"
             onClick={onClose}
             aria-label="Close briefing"
-            className="min-h-[48px] px-2 rounded-[14px] bg-[#242427] dark:bg-[#2a2a2f] border border-white/[0.08] dark:border-white/[0.15] text-[#f7f5f0] font-body text-[15px] font-medium shadow-[0_4px_12px_rgba(27,26,24,0.06)] dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.12),0_8px_18px_-2px_rgba(0,0,0,0.85)] hover:bg-[#2e2e32] dark:hover:bg-[#323238] transition-[background-color,box-shadow] cursor-pointer"
+            className="min-h-[48px] px-2 rounded-[12px] text-[#a9a59d] hover:text-[#f7f5f0] hover:bg-white/[0.06] font-body text-[14px] font-semibold transition-colors cursor-pointer"
           >
             Close
           </button>
@@ -2771,19 +2773,19 @@ const QuickReferenceDeck = ({ recipes, onClose, stationName }: { recipes: Recipe
             aria-label="Jump to recipe"
             aria-haspopup="dialog"
             aria-expanded={jumpSheetOpen}
-            className="min-h-[48px] px-2 rounded-[14px] bg-[#242427] dark:bg-[#2a2a2f] border border-white/[0.08] dark:border-white/[0.15] text-[#f7f5f0] font-body text-[15px] font-medium shadow-[0_4px_12px_rgba(27,26,24,0.06)] dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.12),0_8px_18px_-2px_rgba(0,0,0,0.85)] hover:bg-[#2e2e32] dark:hover:bg-[#323238] transition-[background-color,box-shadow] cursor-pointer"
+            className="min-h-[48px] px-2 rounded-[12px] text-[#a9a59d] hover:text-[#f7f5f0] hover:bg-white/[0.06] font-body text-[14px] font-semibold transition-colors cursor-pointer"
           >
             Jump to
           </button>
           {currentRecipe ? (
             <Link
               to={`/recipe/${currentRecipe.id}`}
-              className="min-h-[48px] px-2 rounded-[14px] bg-[#242427] dark:bg-[#2a2a2f] border border-white/[0.08] dark:border-white/[0.15] text-[#f7f5f0] font-body text-[15px] font-medium shadow-[0_4px_12px_rgba(27,26,24,0.06)] dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.12),0_8px_18px_-2px_rgba(0,0,0,0.85)] hover:bg-[#2e2e32] dark:hover:bg-[#323238] transition-[background-color,box-shadow] flex items-center justify-center"
+              className="min-h-[48px] px-2 rounded-[12px] text-[#f7f5f0] hover:bg-white/[0.06] font-body text-[14px] font-semibold transition-colors flex items-center justify-center"
             >
               Full recipe
             </Link>
           ) : (
-            <span className="min-h-[48px] px-2 rounded-[14px] bg-[#242427] dark:bg-[#2a2a2f] border border-white/[0.08] dark:border-white/[0.14] text-[#a9a59d] font-body text-[15px] font-medium flex items-center justify-center opacity-50">
+            <span className="min-h-[48px] px-2 rounded-[12px] text-[#a9a59d] font-body text-[14px] font-semibold flex items-center justify-center opacity-45">
               Full recipe
             </span>
           )}
@@ -3081,34 +3083,40 @@ const RecipeList = () => {
             aria-haspopup="dialog"
             aria-expanded={isFilterSheetOpen}
             aria-label={activeFilterCount > 0 ? `Filter recipes, ${activeFilterCount} active` : "Filter recipes by category or allergen"}
-            className={cn(
-              "min-h-[48px] px-3.5 rounded-[12px] border font-body text-[14px] font-semibold inline-flex items-center gap-2 shrink-0 shadow-[0_3px_10px_rgba(27,26,24,0.06)] dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.14),0_8px_18px_-2px_rgba(0,0,0,0.85),0_2px_6px_rgba(0,0,0,0.68)] transition-[background-color,border-color,box-shadow] duration-200 cursor-pointer",
-              activeFilterCount > 0
-                ? "bg-[#242427] dark:bg-[#2a2a2f] border-[#f2a65a] text-[#f2a65a]"
-                : "bg-[#242427] dark:bg-[#2a2a2f] border-white/[0.10] dark:border-white/[0.15] text-[#f7f5f0] hover:bg-[#2c2c30] dark:hover:bg-[#323238]"
-            )}
+            className="min-h-[48px] -my-[6px] inline-flex items-center shrink-0 cursor-pointer group"
           >
-            <SlidersHorizontal className="w-4 h-4 shrink-0" aria-hidden="true" />
-            <span>Filter</span>
-            {activeFilterCount > 0 && (
-              <span className="inline-flex items-center justify-center min-w-[22px] h-[22px] px-1.5 rounded-full bg-[#f2a65a] text-[#161618] font-mono text-[11px] font-bold leading-none">
-                {activeFilterCount}
-              </span>
-            )}
+            <span
+              className={cn(
+                "h-[36px] px-3 rounded-[10px] border font-body text-[13px] font-semibold inline-flex items-center gap-1.5 shadow-[0_2px_6px_rgba(27,26,24,0.05)] dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.12),0_4px_10px_rgba(0,0,0,0.60)] transition-[background-color,border-color,color] duration-200",
+                activeFilterCount > 0
+                  ? "bg-[#242427] dark:bg-[#2a2a2f] border-[#f2a65a] text-[#f2a65a]"
+                  : "bg-[#242427] dark:bg-[#2a2a2f] border-white/[0.10] dark:border-white/[0.15] text-[#f7f5f0] group-hover:bg-[#2c2c30] dark:group-hover:bg-[#323238]"
+              )}
+            >
+              <SlidersHorizontal className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+              <span>Filter</span>
+              {activeFilterCount > 0 && (
+                <span className="inline-flex items-center justify-center min-w-[18px] h-[18px] px-1 rounded-full bg-[#f2a65a] text-[#161618] font-mono text-[10px] font-bold leading-none">
+                  {activeFilterCount}
+                </span>
+              )}
+            </span>
           </button>
         </div>
 
         {activeFilterCount > 0 && (
-          <div className="flex flex-wrap items-center gap-2">
+          <div className="flex flex-wrap items-center gap-x-2 gap-y-0">
             {selectedTag && (
               <button
                 type="button"
                 onClick={() => setSelectedTag(null)}
-                className="min-h-[48px] px-3.5 rounded-full bg-[#242427] dark:bg-[#2a2a2f] border border-[#f2a65a] text-[#f2a65a] text-[13px] font-medium inline-flex items-center gap-1.5 shadow-[0_3px_10px_rgba(27,26,24,0.06)] dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.12),0_6px_16px_-2px_rgba(0,0,0,0.82)] cursor-pointer"
+                className="min-h-[48px] -my-[8px] inline-flex items-center cursor-pointer"
                 aria-label={`Clear category filter ${selectedTag}`}
               >
-                <span>{selectedTag}</span>
-                <X className="w-3.5 h-3.5" aria-hidden="true" />
+                <span className="h-[32px] px-3 rounded-full bg-[#242427] dark:bg-[#2a2a2f] border border-[#f2a65a] text-[#f2a65a] text-[12px] font-semibold inline-flex items-center gap-1.5 leading-none">
+                  <span>{selectedTag}</span>
+                  <X className="w-3.5 h-3.5" aria-hidden="true" />
+                </span>
               </button>
             )}
             {excludedAllergens.map((allergen) => (
@@ -3116,11 +3124,13 @@ const RecipeList = () => {
                 key={allergen}
                 type="button"
                 onClick={() => toggleExcludedAllergen(allergen)}
-                className="min-h-[48px] px-3.5 rounded-full bg-[#242427] dark:bg-[#2a2a2f] border border-[#f2a65a] text-[#f2a65a] text-[13px] font-medium inline-flex items-center gap-1.5 shadow-[0_3px_10px_rgba(27,26,24,0.06)] dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.12),0_6px_16px_-2px_rgba(0,0,0,0.82)] cursor-pointer"
+                className="min-h-[48px] -my-[8px] inline-flex items-center cursor-pointer"
                 aria-label={`Stop hiding ${allergen}`}
               >
-                <span>No {formatLabel(allergen)}</span>
-                <X className="w-3.5 h-3.5" aria-hidden="true" />
+                <span className="h-[32px] px-3 rounded-full bg-[#242427] dark:bg-[#2a2a2f] border border-[#f2a65a] text-[#f2a65a] text-[12px] font-semibold inline-flex items-center gap-1.5 leading-none">
+                  <span>No {formatLabel(allergen)}</span>
+                  <X className="w-3.5 h-3.5" aria-hidden="true" />
+                </span>
               </button>
             ))}
             <button
@@ -3129,7 +3139,7 @@ const RecipeList = () => {
                 setSelectedTag(null);
                 setExcludedAllergens([]);
               }}
-              className="min-h-[48px] px-3 text-[13px] font-medium text-[#a9a59d] hover:text-[#f7f5f0] cursor-pointer"
+              className="min-h-[48px] -my-[8px] px-2.5 text-[12.5px] font-semibold text-[#a9a59d] hover:text-[#f7f5f0] cursor-pointer"
             >
               Clear all
             </button>
@@ -3500,9 +3510,9 @@ const RecipeForm = () => {
         <button
           type="button"
           onClick={handleCancelBack}
-          className="inline-flex items-center gap-2 min-h-[48px] text-text-2 hover:text-text-1 mb-6 transition-colors font-mono text-xs uppercase tracking-widest cursor-pointer"
+          className="inline-flex items-center gap-1.5 min-h-[48px] -ml-2 px-2 rounded-[12px] text-[#a9a59d] hover:text-[#f7f5f0] hover:bg-white/[0.06] mb-4 transition-colors font-body text-[14px] font-medium cursor-pointer"
         >
-          <ArrowLeft className="w-4 h-4" />
+          <ArrowLeft className="w-[18px] h-[18px]" />
           Back to Vault
         </button>
         <div className="bg-surface border border-white/[0.08] rounded-[18px] p-8 text-center">
@@ -3516,23 +3526,23 @@ const RecipeForm = () => {
   }
 
   return (
-    <div className="max-w-4xl sm:max-w-[720px] lg:max-w-none mx-auto px-4 sm:px-0 py-8 w-full box-sizing-border-box">
+    <div className="max-w-4xl sm:max-w-[720px] lg:max-w-none mx-auto px-4 sm:px-0 py-4 w-full box-sizing-border-box">
       <button
         type="button"
         onClick={handleCancelBack}
-        className="inline-flex items-center gap-2 min-h-[48px] text-text-2 hover:text-text-1 mb-6 transition-colors font-mono text-xs uppercase tracking-widest cursor-pointer"
+        className="inline-flex items-center gap-1.5 min-h-[48px] -ml-2 px-2 rounded-[12px] text-[#a9a59d] hover:text-[#f7f5f0] hover:bg-white/[0.06] mb-3 transition-colors font-body text-[14px] font-medium cursor-pointer"
       >
-        <ArrowLeft className="w-4 h-4" />
+        <ArrowLeft className="w-[18px] h-[18px]" />
         Cancel Entry
       </button>
 
       <form onSubmit={handleSubmit} className="bg-surface border border-white/[0.08] rounded-[20px] overflow-hidden w-full box-sizing-border-box">
-        <div className="p-6 md:p-8 border-b border-border bg-elevated/30 flex flex-wrap items-start justify-between gap-4">
+        <div className="p-5 md:p-8 border-b border-border bg-elevated/30 flex flex-wrap items-center justify-between gap-3">
           <div>
-            <h2 className="text-3xl font-extrabold tracking-tight text-text-1 font-display uppercase mb-1">
+            <h2 className="text-[26px] md:text-3xl font-extrabold tracking-tight text-text-1 font-display uppercase leading-tight mb-0.5">
               {id ? "Edit Recipe" : "Recipe Intake"}
             </h2>
-            <p className="text-text-2 font-mono text-xs uppercase tracking-widest">
+            <p className="text-text-2 font-mono text-[11px] uppercase tracking-[0.1em]">
               {id ? "Update Operational Standard" : "Controlled Operational Standard Entry"}
             </p>
           </div>
@@ -3540,10 +3550,12 @@ const RecipeForm = () => {
             <button
               type="button"
               onClick={() => setShowChartImporter(true)}
-              className="min-h-[48px] px-4 rounded-[12px] bg-[#f2a65a] text-[#161618] font-body text-[15px] font-bold inline-flex items-center gap-2 hover:opacity-90 cursor-pointer shrink-0"
+              className="min-h-[48px] -my-1 inline-flex items-center cursor-pointer shrink-0 group"
             >
-              <Camera className="w-4 h-4" />
-              <span>Bulk Import / Scan Chart</span>
+              <span className="h-[38px] px-3.5 rounded-[10px] bg-[#242427] dark:bg-[#2a2a2f] border border-white/[0.12] dark:border-white/[0.16] text-[#f7f5f0] font-body text-[13.5px] font-semibold inline-flex items-center gap-2 group-hover:bg-[#2e2e32] dark:group-hover:bg-[#323238] transition-colors">
+                <Camera className="w-4 h-4 text-[#f2a65a] shrink-0" />
+                <span>Bulk Import / Scan Chart</span>
+              </span>
             </button>
           )}
         </div>
@@ -3821,9 +3833,9 @@ const RecipeForm = () => {
                     type="button"
                     onClick={() => removeIngredient(ing.id)}
                     aria-label={`Remove ${ing.name}`}
-                    className="min-w-[48px] min-h-[48px] flex items-center justify-center text-text-2 hover:text-red rounded-[6px] transition-colors cursor-pointer"
+                    className="min-w-[48px] min-h-[48px] flex items-center justify-center text-[#a9a59d] hover:text-red-500 hover:bg-red-500/10 rounded-[12px] transition-colors cursor-pointer"
                   >
-                    <Trash2 className="w-4 h-4" />
+                    <Trash2 className="w-[18px] h-[18px]" />
                   </button>
                 </div>
               ))}
@@ -3966,9 +3978,9 @@ const RecipeForm = () => {
                       type="button"
                       onClick={() => removeStep(idx)}
                       aria-label={`Remove step ${idx + 1}`}
-                      className="min-w-[48px] min-h-[48px] flex items-center justify-center text-text-2 hover:text-red rounded-[6px] transition-colors cursor-pointer"
+                      className="min-w-[48px] min-h-[48px] flex items-center justify-center text-[#a9a59d] hover:text-red-500 hover:bg-red-500/10 rounded-[12px] transition-colors cursor-pointer"
                     >
-                      <Trash2 className="w-4 h-4" />
+                      <Trash2 className="w-[18px] h-[18px]" />
                     </button>
                   )}
                 </div>
@@ -4313,7 +4325,7 @@ const RecipeAskAiSheet = ({
               type="button"
               onClick={onClose}
               aria-label="Close Ask AI sheet"
-              className="min-w-[48px] min-h-[48px] w-12 h-12 rounded-[12px] border border-[var(--sheet-chip-border)] bg-[var(--sheet-note-bg)] text-[var(--sheet-ink)] inline-flex items-center justify-center shrink-0 cursor-pointer hover:opacity-90"
+              className="min-w-[48px] min-h-[48px] w-12 h-12 rounded-[12px] text-[var(--sheet-muted)] hover:text-[var(--sheet-ink)] hover:bg-black/5 dark:hover:bg-white/[0.06] inline-flex items-center justify-center shrink-0 cursor-pointer transition-colors"
             >
               <X className="w-5 h-5" aria-hidden="true" />
             </button>
@@ -4584,9 +4596,9 @@ const RecipeDetail = () => {
           <button
             type="button"
             onClick={handleBack}
-            className="inline-flex items-center gap-2 min-h-[48px] px-4 rounded-[14px] bg-[#242427] text-[#f7f5f0] text-[15px] font-medium mb-6 cursor-pointer"
+            className="inline-flex items-center gap-1.5 min-h-[48px] -ml-2 px-2 rounded-[12px] text-[#a9a59d] hover:text-[#f7f5f0] hover:bg-white/[0.06] text-[14px] font-medium mb-4 cursor-pointer transition-colors"
           >
-            <ArrowLeft className="w-4 h-4" />
+            <ArrowLeft className="w-[18px] h-[18px]" />
             Back
           </button>
           <div className="bg-[#242427] border border-white/[0.06] rounded-[16px] p-8 text-center text-[#c5c1b8]">
@@ -5885,7 +5897,7 @@ const VoiceLookupScreen = () => {
   return (
     <div className="max-w-[640px] mx-auto px-4 pt-3 pb-44 w-full space-y-5 text-[#f7f5f0]">
       <div className="flex items-center justify-between gap-3">
-        <h2 className="font-display text-[30px] font-extrabold text-[#f7f5f0] leading-none">
+        <h2 className="font-display text-[26px] sm:text-[28px] font-extrabold text-[#f7f5f0] leading-none">
           Ask by voice
         </h2>
         <button
@@ -5896,7 +5908,7 @@ const VoiceLookupScreen = () => {
             if (historyIdx > 0) navigate(-1);
             else navigate(ROUTES.HOME, { replace: true });
           }}
-          className="min-w-[48px] min-h-[48px] w-12 h-12 rounded-[14px] flex items-center justify-center border border-white/[0.08] dark:border-white/[0.15] bg-[#242427] dark:bg-[#2a2a2f] text-[#f7f5f0] shadow-[0_4px_12px_rgba(27,26,24,0.08)] dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.14),0_8px_18px_-2px_rgba(0,0,0,0.85)] hover:bg-[#2e2e32] dark:hover:bg-[#323238] transition-[background-color,box-shadow] cursor-pointer"
+          className="min-w-[48px] min-h-[48px] w-12 h-12 -mr-2 rounded-[12px] flex items-center justify-center text-[#a9a59d] hover:text-[#f7f5f0] hover:bg-white/[0.06] active:bg-white/[0.08] transition-colors cursor-pointer"
           aria-label="Close voice lookup"
         >
           <X className="w-5 h-5" />
@@ -6319,9 +6331,9 @@ const BriefingDeckScreen = () => {
         <button
           type="button"
           onClick={handleClose}
-          className="back-nav inline-flex items-center gap-2 text-text-3 hover:text-text-1 mb-6 cursor-pointer"
+          className="inline-flex items-center gap-1.5 min-h-[48px] -ml-2 px-2 rounded-[12px] text-[#a9a59d] hover:text-[#f7f5f0] hover:bg-white/[0.06] text-[14px] font-medium mb-4 cursor-pointer transition-colors"
         >
-          <ArrowLeft className="w-4 h-4" />
+          <ArrowLeft className="w-[18px] h-[18px]" />
           Back to Briefing
         </button>
         <div className="highlight-panel text-center py-8 text-sm text-[var(--color-text-2)]">

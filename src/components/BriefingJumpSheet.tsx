@@ -264,7 +264,7 @@ export function BriefingJumpSheet({
               type="button"
               onClick={onClose}
               aria-label="Close jump to sheet"
-              className="min-w-[48px] min-h-[48px] p-2 rounded-[8px] bg-base border border-[var(--briefing-border)] text-text-1 hover:bg-elevated flex items-center justify-center shrink-0 cursor-pointer"
+              className="min-w-[48px] min-h-[48px] w-12 h-12 -mr-2 rounded-[12px] text-[var(--briefing-muted)] hover:text-text-1 hover:bg-black/5 dark:hover:bg-white/[0.06] flex items-center justify-center shrink-0 cursor-pointer transition-colors"
             >
               <X className="w-5 h-5" />
             </button>

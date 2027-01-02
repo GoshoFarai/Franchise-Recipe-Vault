@@ -438,72 +438,95 @@ export const AdminDashboard = () => {
       </div>
 
       {/* Tabs */}
-      <div style={{
-        display: 'flex',
-        gap: '8px',
-        marginBottom: '16px',
-        overflowX: 'auto',
-        scrollbarWidth: 'none',
-        paddingBottom: '4px',
-      }}>
+      <div
+        role="tablist"
+        aria-label="Admin dashboard sections"
+        style={{
+          display: 'flex',
+          alignItems: 'center',
+          gap: '4px',
+          marginBottom: '16px',
+          overflowX: 'auto',
+          overflowY: 'hidden',
+          scrollbarWidth: 'none',
+          padding: '3px',
+          borderRadius: '10px',
+          background: 'var(--elevated)',
+          border: '1px solid var(--border)',
+          height: '38px',
+        }}
+      >
         {(['pending', 'approved', 'all', 'audit'] as const).map(tab => {
           const isActive = activeTab === tab;
           return (
             <button
               key={tab}
               type="button"
+              role="tab"
+              aria-selected={isActive}
               onClick={() => setActiveTab(tab)}
-              className={
-                isActive
-                  ? 'shadow-[0_4px_12px_rgba(27,26,24,0.14)] dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.22),0_8px_18px_-2px_rgba(0,0,0,0.85)]'
-                  : 'bg-[#242427] dark:bg-[#2a2a2f] shadow-[0_3px_10px_rgba(27,26,24,0.06)] dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.10),0_6px_14px_-2px_rgba(0,0,0,0.75)]'
-              }
               style={{
                 minHeight: '48px',
-                height: '48px',
-                padding: '0 14px',
-                borderRadius: '12px',
-                border: `1.5px solid ${isActive ? 'var(--text-1)' : 'var(--border)'}`,
-                background: isActive ? 'var(--text-1)' : undefined,
-                color: isActive ? 'var(--base)' : 'var(--text-1)',
-                fontFamily: 'var(--mono)',
-                fontSize: '12px',
-                fontWeight: '600',
-                letterSpacing: '0.06em',
+                margin: '-6px 0',
+                padding: '0',
+                background: 'transparent',
+                border: 'none',
                 cursor: 'pointer',
                 whiteSpace: 'nowrap',
                 flexShrink: 0,
                 display: 'inline-flex',
                 alignItems: 'center',
-                gap: '6px',
               }}
             >
-              {tab === 'audit' && <ClipboardCheck style={{ width: 14, height: 14 }} />}
-              <span>{tab === 'audit' ? 'DATA AUDIT' : tab.toUpperCase()}</span>
-              {tab === 'pending' && pendingCount > 0 && (
-                <span style={{
-                  background: 'var(--kitchen-accent)',
-                  color: 'var(--kitchen-ink)',
-                  borderRadius: '4px',
-                  padding: '1px 6px',
+              <span
+                className={
+                  isActive
+                    ? 'bg-[#242427] dark:bg-[#35353c] text-[#f7f5f0] shadow-[0_1px_4px_rgba(27,26,24,0.14)] dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.14),0_2px_6px_rgba(0,0,0,0.45)]'
+                    : 'text-[#8f8b83] hover:text-[#f7f5f0]'
+                }
+                style={{
+                  height: '30px',
+                  padding: '0 12px',
+                  borderRadius: '7px',
+                  fontFamily: 'var(--mono)',
                   fontSize: '11px',
-                  fontWeight: '700',
-                }}>
-                  {pendingCount}
-                </span>
-              )}
-              {tab === 'audit' && auditLoaded && auditReport.missingAllergens.length > 0 && (
-                <span style={{
-                  background: isActive ? 'var(--kitchen-accent)' : 'rgba(242, 166, 90, 0.2)',
-                  color: isActive ? 'var(--kitchen-ink)' : 'var(--kitchen-accent)',
-                  borderRadius: '4px',
-                  padding: '1px 6px',
-                  fontSize: '11px',
-                  fontWeight: '700',
-                }}>
-                  {auditReport.missingAllergens.length}
-                </span>
-              )}
+                  fontWeight: '600',
+                  letterSpacing: '0.06em',
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: '6px',
+                  transition: 'background-color 150ms ease, color 150ms ease',
+                }}
+              >
+                {tab === 'audit' && <ClipboardCheck style={{ width: 13, height: 13 }} />}
+                <span>{tab === 'audit' ? 'AUDIT' : tab.toUpperCase()}</span>
+                {tab === 'pending' && pendingCount > 0 && (
+                  <span style={{
+                    background: 'var(--kitchen-accent)',
+                    color: 'var(--kitchen-ink)',
+                    borderRadius: '999px',
+                    padding: '1px 6px',
+                    fontSize: '10px',
+                    fontWeight: '700',
+                    lineHeight: 1.3,
+                  }}>
+                    {pendingCount}
+                  </span>
+                )}
+                {tab === 'audit' && auditLoaded && auditReport.missingAllergens.length > 0 && (
+                  <span style={{
+                    background: isActive ? 'var(--kitchen-accent)' : 'rgba(242, 166, 90, 0.2)',
+                    color: isActive ? 'var(--kitchen-ink)' : 'var(--kitchen-accent)',
+                    borderRadius: '999px',
+                    padding: '1px 6px',
+                    fontSize: '10px',
+                    fontWeight: '700',
+                    lineHeight: 1.3,
+                  }}>
+                    {auditReport.missingAllergens.length}
+                  </span>
+                )}
+              </span>
             </button>
           );
         })}
