@@ -1,4 +1,4 @@
-const CACHE = 'recipe-vault-v3';
+const CACHE = 'recipe-vault-v4';
 const STATIC = ['/', '/index.html', '/manifest.json'];
 
 self.addEventListener('install', e => {

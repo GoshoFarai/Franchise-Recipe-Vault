@@ -42,6 +42,18 @@ export function SwUpdateBanner() {
 
     navigator.serviceWorker.addEventListener('controllerchange', handleControllerChange);
 
+    const checkForUpdate = () => {
+      currentReg?.update().catch(() => {
+        // Ignore offline update check failures
+      });
+    };
+
+    const handleVisibilityChange = () => {
+      if (document.visibilityState === 'visible') {
+        checkForUpdate();
+      }
+    };
+
     navigator.serviceWorker
       .getRegistration()
       .then((reg) => {
@@ -51,13 +63,17 @@ export function SwUpdateBanner() {
           setWaitingWorker(reg.waiting);
         }
         reg.addEventListener('updatefound', handleUpdateFound);
+        checkForUpdate();
       })
       .catch(() => {
         // Ignore registration read errors
       });
 
+    document.addEventListener('visibilitychange', handleVisibilityChange);
+
     return () => {
       mounted = false;
+      document.removeEventListener('visibilitychange', handleVisibilityChange);
       navigator.serviceWorker.removeEventListener('controllerchange', handleControllerChange);
       currentReg?.removeEventListener('updatefound', handleUpdateFound);
       installingWorker?.removeEventListener('statechange', handleStateChange);
