@@ -1,9 +1,43 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
+import { Link } from 'react-router-dom';
 import { collection, onSnapshot, doc, updateDoc } from 'firebase/firestore';
 import { auth, db } from '../firebase';
 import { TERMS_VERSION } from '../constants/legal';
-import { Loader2, CheckCircle, XCircle, ShieldCheck, Edit3, Eye, Trash2, FileCheck2, Clock } from 'lucide-react';
+import {
+  Loader2,
+  CheckCircle,
+  XCircle,
+  ShieldCheck,
+  Edit3,
+  Eye,
+  Trash2,
+  FileCheck2,
+  Clock,
+  AlertTriangle,
+  Tags,
+  ClipboardCheck,
+  ArrowRight,
+} from 'lucide-react';
 import { VaultLoadingScreen } from './VaultLoadingScreen';
+
+interface AuditRecipe {
+  id: string;
+  name?: string;
+  station_assignment?: string;
+  allergens?: string[];
+  tags?: string[];
+  steps?: string[];
+  ingredients?: { name?: string }[];
+}
+
+const OVERLAPPING_TAG_GROUPS: { label: string; tags: string[] }[] = [
+  { label: 'Chicken / Poultry', tags: ['chicken', 'poultry'] },
+  { label: 'Pasta / Gnocchi', tags: ['pasta', 'gnocchi'] },
+  { label: 'Pizza / Panuozzo', tags: ['pizza', 'panuozzo'] },
+  { label: 'Main Course / Light Meal', tags: ['main course', 'light meal'] },
+  { label: 'Side / Fries / Wedges', tags: ['side', 'sides', 'fries', 'wedges'] },
+  { label: 'Vegetarian / Vegan / Veggie', tags: ['vegetarian', 'vegan', 'veggie'] },
+];
 
 interface User {
   uid: string;
@@ -51,7 +85,7 @@ export const AdminDashboard = () => {
   const [users, setUsers] = useState<User[]>([]);
   const [loading, setLoading] = useState(true);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
-  const [activeTab, setActiveTab] = useState<'pending' | 'approved' | 'all'>('pending');
+  const [activeTab, setActiveTab] = useState<'pending' | 'approved' | 'all' | 'audit'>('pending');
   const [actionLoading, setActionLoading] = useState<string | null>(null);
   const [draftRoles, setDraftRoles] = useState<Record<string, RoleKey>>({});
   const [savedUid, setSavedUid] = useState<string | null>(null);
@@ -59,6 +93,10 @@ export const AdminDashboard = () => {
   const [removedNotice, setRemovedNotice] = useState<string | null>(null);
   const [termsByUid, setTermsByUid] = useState<Record<string, Date | null>>({});
   const [termsUnavailable, setTermsUnavailable] = useState(false);
+  const [auditRecipes, setAuditRecipes] = useState<AuditRecipe[]>([]);
+  const [auditLoading, setAuditLoading] = useState(false);
+  const [auditError, setAuditError] = useState<string | null>(null);
+  const [auditLoaded, setAuditLoaded] = useState(false);
 
   useEffect(() => {
     let cancelled = false;
@@ -130,6 +168,108 @@ export const AdminDashboard = () => {
       if (unsubscribe) unsubscribe();
     };
   }, []);
+
+  useEffect(() => {
+    if (activeTab !== 'audit') return;
+    let cancelled = false;
+    setAuditLoading(true);
+    setAuditError(null);
+    const recipesRef = collection(db, 'recipes');
+
+    const unsubscribe = onSnapshot(
+      recipesRef,
+      (snapshot) => {
+        if (cancelled) return;
+        const rows = snapshot.docs.map((d) => ({
+          id: d.id,
+          ...(d.data() as Omit<AuditRecipe, 'id'>),
+        }));
+        rows.sort((a, b) => (a.name || '').localeCompare(b.name || ''));
+        setAuditRecipes(rows);
+        setAuditLoaded(true);
+        setAuditLoading(false);
+        setAuditError(null);
+      },
+      (error) => {
+        if (cancelled) return;
+        console.warn('[AdminDashboard] Failed to load recipes for audit:', error);
+        setAuditError('Unable to load live recipes for audit right now.');
+        setAuditLoading(false);
+      }
+    );
+
+    return () => {
+      cancelled = true;
+      unsubscribe();
+    };
+  }, [activeTab]);
+
+  const auditReport = useMemo(() => {
+    const missingAllergens = auditRecipes.filter(
+      (r) => !Array.isArray(r.allergens) || r.allergens.filter((a) => String(a || '').trim()).length === 0
+    );
+    const missingSteps = auditRecipes.filter(
+      (r) => !Array.isArray(r.steps) || r.steps.filter((s) => String(s || '').trim()).length === 0
+    );
+    const missingIngredients = auditRecipes.filter(
+      (r) => !Array.isArray(r.ingredients) || r.ingredients.length === 0
+    );
+
+    // Group raw tag strings by normalized lowercase key to spot case/whitespace duplicates
+    const tagVariantsByKey = new Map<string, Map<string, number>>();
+    for (const r of auditRecipes) {
+      const seenInRecipe = new Set<string>();
+      for (const raw of r.tags || []) {
+        const trimmed = String(raw || '').trim();
+        if (!trimmed) continue;
+        const key = trimmed.toLowerCase().replace(/\s+/g, ' ');
+        if (!tagVariantsByKey.has(key)) tagVariantsByKey.set(key, new Map());
+        const variants = tagVariantsByKey.get(key)!;
+        if (!seenInRecipe.has(trimmed)) {
+          variants.set(trimmed, (variants.get(trimmed) || 0) + 1);
+          seenInRecipe.add(trimmed);
+        }
+      }
+    }
+
+    const duplicateTags = Array.from(tagVariantsByKey.entries())
+      .filter(([, variants]) => variants.size > 1)
+      .map(([key, variants]) => ({
+        key,
+        variants: Array.from(variants.entries()).map(([label, count]) => ({ label, count })),
+      }))
+      .sort((a, b) => a.key.localeCompare(b.key));
+
+    const overlappingGroups = OVERLAPPING_TAG_GROUPS.map((group) => {
+      const found = group.tags
+        .map((tagKey) => {
+          const variants = tagVariantsByKey.get(tagKey);
+          if (!variants) return null;
+          const total = Array.from(variants.values()).reduce((sum, n) => sum + n, 0);
+          return {
+            label: Array.from(variants.keys()).join(' / '),
+            count: total,
+          };
+        })
+        .filter((item): item is { label: string; count: number } => Boolean(item));
+      return { label: group.label, found };
+    }).filter((g) => g.found.length > 1);
+
+    const recipesWithoutTags = auditRecipes.filter(
+      (r) => !Array.isArray(r.tags) || r.tags.filter((t) => String(t || '').trim()).length === 0
+    );
+
+    return {
+      total: auditRecipes.length,
+      missingAllergens,
+      missingSteps,
+      missingIngredients,
+      recipesWithoutTags,
+      duplicateTags,
+      overlappingGroups,
+      uniqueTagCount: tagVariantsByKey.size,
+    };
+  }, [auditRecipes]);
 
   const showSavedFeedback = (uid: string) => {
     setSavedUid(uid);
@@ -246,7 +386,11 @@ export const AdminDashboard = () => {
           color: 'var(--text-1)',
           letterSpacing: '0.01em',
         }}>
-          {pendingCount > 0 ? `${pendingCount} Pending Approval` : 'Team Access'}
+          {activeTab === 'audit'
+            ? 'Recipe Data Audit'
+            : pendingCount > 0
+              ? `${pendingCount} Pending Approval`
+              : 'Team Access'}
         </h1>
         <p style={{
           fontFamily: 'var(--body)',
@@ -300,47 +444,69 @@ export const AdminDashboard = () => {
         marginBottom: '16px',
         overflowX: 'auto',
         scrollbarWidth: 'none',
+        paddingBottom: '4px',
       }}>
-        {(['pending', 'approved', 'all'] as const).map(tab => (
-          <button
-            key={tab}
-            type="button"
-            onClick={() => setActiveTab(tab)}
-            style={{
-              minHeight: '44px',
-              height: '44px',
-              padding: '0 16px',
-              borderRadius: '6px',
-              border: '1.5px solid var(--text-1)',
-              background: activeTab === tab ? 'var(--text-1)' : 'transparent',
-              color: activeTab === tab ? 'var(--base)' : 'var(--text-1)',
-              fontFamily: 'var(--mono)',
-              fontSize: '12px',
-              fontWeight: '600',
-              letterSpacing: '0.06em',
-              cursor: 'pointer',
-              whiteSpace: 'nowrap',
-              flexShrink: 0,
-              display: 'inline-flex',
-              alignItems: 'center',
-              gap: '6px',
-            }}
-          >
-            <span>{tab.toUpperCase()}</span>
-            {tab === 'pending' && pendingCount > 0 && (
-              <span style={{
-                background: 'var(--kitchen-accent)',
-                color: 'var(--kitchen-ink)',
-                borderRadius: '4px',
-                padding: '1px 6px',
-                fontSize: '11px',
-                fontWeight: '700',
-              }}>
-                {pendingCount}
-              </span>
-            )}
-          </button>
-        ))}
+        {(['pending', 'approved', 'all', 'audit'] as const).map(tab => {
+          const isActive = activeTab === tab;
+          return (
+            <button
+              key={tab}
+              type="button"
+              onClick={() => setActiveTab(tab)}
+              className={
+                isActive
+                  ? 'shadow-[0_4px_12px_rgba(27,26,24,0.14)] dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.22),0_8px_18px_-2px_rgba(0,0,0,0.85)]'
+                  : 'bg-[#242427] dark:bg-[#2a2a2f] shadow-[0_3px_10px_rgba(27,26,24,0.06)] dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.10),0_6px_14px_-2px_rgba(0,0,0,0.75)]'
+              }
+              style={{
+                minHeight: '48px',
+                height: '48px',
+                padding: '0 14px',
+                borderRadius: '12px',
+                border: `1.5px solid ${isActive ? 'var(--text-1)' : 'var(--border)'}`,
+                background: isActive ? 'var(--text-1)' : undefined,
+                color: isActive ? 'var(--base)' : 'var(--text-1)',
+                fontFamily: 'var(--mono)',
+                fontSize: '12px',
+                fontWeight: '600',
+                letterSpacing: '0.06em',
+                cursor: 'pointer',
+                whiteSpace: 'nowrap',
+                flexShrink: 0,
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: '6px',
+              }}
+            >
+              {tab === 'audit' && <ClipboardCheck style={{ width: 14, height: 14 }} />}
+              <span>{tab === 'audit' ? 'DATA AUDIT' : tab.toUpperCase()}</span>
+              {tab === 'pending' && pendingCount > 0 && (
+                <span style={{
+                  background: 'var(--kitchen-accent)',
+                  color: 'var(--kitchen-ink)',
+                  borderRadius: '4px',
+                  padding: '1px 6px',
+                  fontSize: '11px',
+                  fontWeight: '700',
+                }}>
+                  {pendingCount}
+                </span>
+              )}
+              {tab === 'audit' && auditLoaded && auditReport.missingAllergens.length > 0 && (
+                <span style={{
+                  background: isActive ? 'var(--kitchen-accent)' : 'rgba(242, 166, 90, 0.2)',
+                  color: isActive ? 'var(--kitchen-ink)' : 'var(--kitchen-accent)',
+                  borderRadius: '4px',
+                  padding: '1px 6px',
+                  fontSize: '11px',
+                  fontWeight: '700',
+                }}>
+                  {auditReport.missingAllergens.length}
+                </span>
+              )}
+            </button>
+          );
+        })}
       </div>
 
       {errorMsg && (
@@ -405,18 +571,203 @@ export const AdminDashboard = () => {
         </div>
       )}
 
-      {/* User list */}
-      {filteredUsers.length === 0 ? (
-        <div style={{
-          textAlign: 'center',
-          padding: '48px 16px',
-          border: '1px dashed var(--border)',
-          borderRadius: '8px',
-          fontFamily: 'var(--mono)',
-          fontSize: '12px',
-          color: 'var(--text-2)',
-          letterSpacing: '0.08em',
-        }}>
+      {/* Data Audit Tab (Read-Only) */}
+      {activeTab === 'audit' ? (
+        <div className="space-y-4">
+          <div className="rounded-[16px] bg-[#242427] dark:bg-[#2a2a2f] border border-white/[0.10] dark:border-white/[0.15] p-4 shadow-[0_6px_18px_rgba(27,26,24,0.07),0_2px_5px_rgba(27,26,24,0.04)] dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.14),0_14px_28px_-2px_rgba(0,0,0,0.90),0_4px_10px_rgba(0,0,0,0.72)]">
+            <div className="flex items-start gap-2.5">
+              <ClipboardCheck className="w-5 h-5 text-[#f2a65a] shrink-0 mt-0.5" aria-hidden="true" />
+              <div className="min-w-0">
+                <h2 className="font-display text-[20px] font-extrabold text-[#f7f5f0] leading-tight">
+                  Read-only live recipe audit
+                </h2>
+                <p className="text-[13.5px] text-[#c5c1b8] mt-1 leading-relaxed">
+                  Scans Firestore recipes for missing allergen data, exact duplicate tag variants, overlapping categories, and incomplete prep info. No recipe data is renamed, merged, or modified here.
+                </p>
+              </div>
+            </div>
+          </div>
+
+          {auditLoading ? (
+            <div className="rounded-[16px] bg-[#242427] dark:bg-[#2a2a2f] border border-white/[0.08] dark:border-white/[0.14] py-12 flex items-center justify-center gap-2 text-[14px] text-[#c5c1b8]">
+              <Loader2 className="w-5 h-5 animate-spin text-[#f2a65a]" aria-hidden="true" />
+              <span>Scanning live recipes…</span>
+            </div>
+          ) : auditError ? (
+            <div role="alert" className="rounded-[14px] border border-[#f2a65a]/40 bg-[#3f261e]/60 p-4 text-[14px] text-[#f7f5f0]">
+              {auditError}
+            </div>
+          ) : (
+            <>
+              {/* Summary Metrics Grid */}
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+                {[
+                  { label: 'Total recipes', value: auditReport.total, warn: false },
+                  { label: 'No allergens', value: auditReport.missingAllergens.length, warn: auditReport.missingAllergens.length > 0 },
+                  { label: 'Dup. tag forms', value: auditReport.duplicateTags.length, warn: auditReport.duplicateTags.length > 0 },
+                  { label: 'Overlap groups', value: auditReport.overlappingGroups.length, warn: auditReport.overlappingGroups.length > 0 },
+                ].map((stat) => (
+                  <div
+                    key={stat.label}
+                    className="rounded-[14px] bg-[#242427] dark:bg-[#2a2a2f] border border-white/[0.08] dark:border-white/[0.14] p-3.5 shadow-[0_5px_14px_rgba(27,26,24,0.06)] dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.12),0_10px_22px_-2px_rgba(0,0,0,0.86)]"
+                  >
+                    <div className={`font-display text-[28px] font-extrabold leading-none tabular-nums ${stat.warn ? 'text-[#f2a65a]' : 'text-[#f7f5f0]'}`}>
+                      {stat.value}
+                    </div>
+                    <div className="font-mono text-[11px] uppercase tracking-[0.06em] text-[#a9a59d] mt-1.5">
+                      {stat.label}
+                    </div>
+                  </div>
+                ))}
+              </div>
+
+              {/* Missing Allergen Info */}
+              <section className="rounded-[18px] bg-[#242427] dark:bg-[#2a2a2f] border border-white/[0.08] dark:border-white/[0.14] p-4 space-y-3 shadow-[0_6px_18px_rgba(27,26,24,0.07)] dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.13),0_12px_26px_-2px_rgba(0,0,0,0.88)]">
+                <div className="flex items-center justify-between gap-2">
+                  <div className="flex items-center gap-2 min-w-0">
+                    <AlertTriangle className="w-4 h-4 text-[#f2a65a] shrink-0" aria-hidden="true" />
+                    <h3 className="font-display text-[19px] font-extrabold text-[#f7f5f0] leading-none">
+                      Missing allergen info
+                    </h3>
+                  </div>
+                  <span className="font-mono text-[11px] font-semibold px-2 py-0.5 rounded-[6px] bg-[#161618] dark:bg-[#1e1e22] border border-white/[0.10] text-[#f2a65a] tabular-nums">
+                    {auditReport.missingAllergens.length}
+                  </span>
+                </div>
+                {auditReport.missingAllergens.length === 0 ? (
+                  <p className="text-[13.5px] text-[#c5c1b8]">Every live recipe lists at least one allergen entry.</p>
+                ) : (
+                  <div className="space-y-2">
+                    {auditReport.missingAllergens.map((r) => (
+                      <div
+                        key={r.id}
+                        className="flex items-center justify-between gap-2 rounded-[12px] bg-[#161618] dark:bg-[#1e1e22] border border-white/[0.08] dark:border-white/[0.12] px-3.5 py-2.5"
+                      >
+                        <div className="min-w-0">
+                          <div className="font-body text-[14.5px] font-semibold text-[#f7f5f0] truncate">
+                            {r.name || 'Untitled Recipe'}
+                          </div>
+                          <div className="font-mono text-[11px] uppercase tracking-[0.06em] text-[#a9a59d]">
+                            {r.station_assignment || 'OTHER'}
+                          </div>
+                        </div>
+                        <div className="flex items-center gap-1.5 shrink-0">
+                          <Link
+                            to={`/edit/${r.id}`}
+                            className="min-h-[48px] px-3 rounded-[10px] bg-[#242427] dark:bg-[#2a2a2f] border border-white/[0.10] dark:border-white/[0.14] text-[#f2a65a] text-[13px] font-semibold inline-flex items-center gap-1 hover:bg-[#303034]"
+                          >
+                            <Edit3 className="w-3.5 h-3.5" aria-hidden="true" />
+                            <span>Edit</span>
+                          </Link>
+                          <Link
+                            to={`/recipe/${r.id}`}
+                            aria-label={`Open ${r.name || 'recipe'}`}
+                            className="min-w-[48px] min-h-[48px] rounded-[10px] bg-[#242427] dark:bg-[#2a2a2f] border border-white/[0.10] dark:border-white/[0.14] text-[#f7f5f0] inline-flex items-center justify-center hover:bg-[#303034]"
+                          >
+                            <ArrowRight className="w-4 h-4" aria-hidden="true" />
+                          </Link>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </section>
+
+              {/* Duplicate & Overlapping Tags */}
+              <section className="rounded-[18px] bg-[#242427] dark:bg-[#2a2a2f] border border-white/[0.08] dark:border-white/[0.14] p-4 space-y-3 shadow-[0_6px_18px_rgba(27,26,24,0.07)] dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.13),0_12px_26px_-2px_rgba(0,0,0,0.88)]">
+                <div className="flex items-center justify-between gap-2">
+                  <div className="flex items-center gap-2 min-w-0">
+                    <Tags className="w-4 h-4 text-[#f2a65a] shrink-0" aria-hidden="true" />
+                    <h3 className="font-display text-[19px] font-extrabold text-[#f7f5f0] leading-none">
+                      Category & tag review
+                    </h3>
+                  </div>
+                  <span className="font-mono text-[11px] font-semibold px-2 py-0.5 rounded-[6px] bg-[#161618] dark:bg-[#1e1e22] border border-white/[0.10] text-[#a9a59d] tabular-nums">
+                    {auditReport.uniqueTagCount} unique
+                  </span>
+                </div>
+
+                {auditReport.duplicateTags.length === 0 ? (
+                  <p className="text-[13.5px] text-[#c5c1b8]">No exact case/spacing duplicate tags found in live Firestore data.</p>
+                ) : (
+                  <div className="space-y-2">
+                    <p className="font-mono text-[11px] uppercase tracking-[0.06em] text-[#f2a65a]">Exact duplicate variants</p>
+                    {auditReport.duplicateTags.map((dup) => (
+                      <div
+                        key={dup.key}
+                        className="flex flex-wrap items-center gap-2 rounded-[12px] bg-[#161618] dark:bg-[#1e1e22] border border-white/[0.08] px-3 py-2.5"
+                      >
+                        {dup.variants.map((v) => (
+                          <span
+                            key={v.label}
+                            className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-[8px] bg-[#242427] border border-white/[0.12] font-mono text-[12px] text-[#f7f5f0]"
+                          >
+                            <span>{v.label}</span>
+                            <span className="text-[#f2a65a]">({v.count})</span>
+                          </span>
+                        ))}
+                      </div>
+                    ))}
+                  </div>
+                )}
+
+                {auditReport.overlappingGroups.length > 0 && (
+                  <div className="space-y-2 pt-1">
+                    <p className="font-mono text-[11px] uppercase tracking-[0.06em] text-[#a9a59d]">Overlapping tag families</p>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                      {auditReport.overlappingGroups.map((g) => (
+                        <div
+                          key={g.label}
+                          className="rounded-[12px] bg-[#161618] dark:bg-[#1e1e22] border border-white/[0.08] px-3 py-2.5 space-y-1.5"
+                        >
+                          <div className="font-body text-[13.5px] font-semibold text-[#f7f5f0]">{g.label}</div>
+                          <div className="flex flex-wrap gap-1.5">
+                            {g.found.map((item) => (
+                              <span
+                                key={item.label}
+                                className="font-mono text-[11px] px-2 py-0.5 rounded-[6px] bg-[#242427] border border-white/[0.10] text-[#c5c1b8]"
+                              >
+                                {item.label}: <strong className="text-[#f2a65a]">{item.count}</strong>
+                              </span>
+                            ))}
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                )}
+              </section>
+
+              {/* Incomplete Content Checks */}
+              {(auditReport.missingSteps.length > 0 || auditReport.missingIngredients.length > 0 || auditReport.recipesWithoutTags.length > 0) && (
+                <section className="rounded-[18px] bg-[#242427] dark:bg-[#2a2a2f] border border-white/[0.08] dark:border-white/[0.14] p-4 space-y-2.5 shadow-[0_6px_18px_rgba(27,26,24,0.07)] dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.13),0_12px_26px_-2px_rgba(0,0,0,0.88)]">
+                  <h3 className="font-display text-[19px] font-extrabold text-[#f7f5f0] leading-none">
+                    Other data notes
+                  </h3>
+                  <ul className="space-y-1.5 text-[13.5px] text-[#c5c1b8]">
+                    <li>Recipes without method steps: <strong className="text-[#f7f5f0]">{auditReport.missingSteps.length}</strong></li>
+                    <li>Recipes without ingredients: <strong className="text-[#f7f5f0]">{auditReport.missingIngredients.length}</strong></li>
+                    <li>Recipes without category tags: <strong className="text-[#f7f5f0]">{auditReport.recipesWithoutTags.length}</strong></li>
+                  </ul>
+                </section>
+              )}
+            </>
+          )}
+        </div>
+      ) : filteredUsers.length === 0 ? (
+        <div
+          className="bg-[#242427] dark:bg-[#2a2a2f] shadow-[0_6px_16px_rgba(27,26,24,0.06)] dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.10),0_12px_24px_-2px_rgba(0,0,0,0.82)]"
+          style={{
+            textAlign: 'center',
+            padding: '48px 16px',
+            border: '1px dashed var(--border)',
+            borderRadius: '16px',
+            fontFamily: 'var(--mono)',
+            fontSize: '12px',
+            color: 'var(--text-2)',
+            letterSpacing: '0.08em',
+          }}
+        >
           NO USERS IN THIS CATEGORY
         </div>
       ) : (
@@ -434,10 +785,8 @@ export const AdminDashboard = () => {
             return (
               <div
                 key={user.uid}
+                className="bg-[#242427] dark:bg-[#2a2a2f] border border-white/[0.10] dark:border-white/[0.15] rounded-[16px] shadow-[0_6px_18px_rgba(27,26,24,0.07),0_2px_5px_rgba(27,26,24,0.04)] dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.14),0_14px_28px_-2px_rgba(0,0,0,0.90),0_4px_10px_rgba(0,0,0,0.74)]"
                 style={{
-                  background: 'var(--surface)',
-                  border: '1.5px solid var(--border)',
-                  borderRadius: '8px',
                   padding: '16px',
                   display: 'flex',
                   flexDirection: 'column',

@@ -262,14 +262,14 @@ export function IngredientTiles({
           <div
             key={item.id || `${trimmedName}-${idx}`}
             role="listitem"
-            className="min-w-0 min-h-[90px] rounded-[14px] bg-[#242427] border border-white/[0.06] px-1.5 py-2.5 flex flex-col items-center justify-start text-center gap-1"
+            className="min-w-0 min-h-[90px] rounded-[14px] bg-[#242427] dark:bg-[#2a2a2f] border border-white/[0.08] dark:border-white/[0.14] px-1.5 py-2.5 flex flex-col items-center justify-start text-center gap-1 shadow-[0_5px_14px_rgba(27,26,24,0.07),0_1px_4px_rgba(27,26,24,0.04)] dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.13),0_10px_20px_-2px_rgba(0,0,0,0.88),0_3px_8px_rgba(0,0,0,0.72)]"
           >
             <div className="w-7 h-7 flex items-center justify-center shrink-0">
               {iconKey ? (
                 <IngredientIconSvg kind={iconKey} />
               ) : (
                 <span
-                  className="w-6 h-6 rounded-full bg-[#161618] border border-white/10 text-[#f2a65a] font-display text-[13px] font-bold flex items-center justify-center leading-none"
+                  className="w-6 h-6 rounded-full bg-[#161618] dark:bg-[#1e1e22] border border-white/[0.10] dark:border-white/[0.16] text-[#f2a65a] font-display text-[13px] font-bold flex items-center justify-center leading-none shadow-[0_1px_3px_rgba(27,26,24,0.06)] dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.10)]"
                   aria-hidden="true"
                 >
                   {initial}

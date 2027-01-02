@@ -226,7 +226,7 @@ export function HomeFilterContent({
           >
             Hide recipes containing
           </h3>
-          <div className="p-3 rounded-[8px] border border-[var(--sheet-divider)] bg-[var(--sheet-note-bg)] flex items-start gap-2.5">
+          <div className="p-3 rounded-[10px] border border-[var(--sheet-divider)] bg-[var(--sheet-note-bg)] shadow-[0_2px_8px_rgba(27,26,24,0.04)] dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.06),0_4px_10px_rgba(0,0,0,0.45)] flex items-start gap-2.5">
             <Info
               className="w-4 h-4 text-[var(--sheet-muted)] shrink-0 mt-0.5"
               aria-hidden="true"
@@ -288,7 +288,7 @@ export function HomeFilterContent({
               onChange={(e) => setChipSearch(e.target.value)}
               placeholder="Search categories"
               aria-label="Search category chips"
-              className="w-full min-h-[48px] pl-10 pr-12 rounded-[12px] border border-[var(--sheet-chip-border)] bg-[var(--sheet-note-bg)] text-[var(--sheet-ink)] placeholder:text-[var(--sheet-muted)] text-[14px] outline-none focus:border-[#f2a65a]"
+              className="w-full min-h-[48px] pl-10 pr-12 rounded-[12px] border border-[var(--sheet-chip-border)] bg-[var(--sheet-note-bg)] text-[var(--sheet-ink)] placeholder:text-[var(--sheet-muted)] text-[14px] outline-none shadow-[inset_0_1px_2px_rgba(27,26,24,0.05)] dark:shadow-[inset_0_1px_3px_rgba(0,0,0,0.45)] focus:border-[#f2a65a] transition-colors"
             />
             {chipSearch && (
               <button
@@ -455,7 +455,7 @@ export function HomeFilterSheet({
               type="button"
               onClick={onClose}
               aria-label="Close filter sheet"
-              className="min-w-[48px] min-h-[48px] w-12 h-12 rounded-[12px] border border-[var(--sheet-chip-border)] bg-transparent text-[var(--sheet-ink)] inline-flex items-center justify-center shrink-0 cursor-pointer hover:bg-white/[0.06] transition-colors"
+              className="min-w-[48px] min-h-[48px] w-12 h-12 rounded-[12px] border border-[var(--sheet-chip-border)] bg-[var(--sheet-note-bg)] text-[var(--sheet-ink)] inline-flex items-center justify-center shrink-0 cursor-pointer shadow-[0_2px_8px_rgba(27,26,24,0.06)] dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.10),0_6px_14px_rgba(0,0,0,0.65)] hover:opacity-90 transition-[opacity,background-color,box-shadow]"
             >
               <X className="w-5 h-5" aria-hidden="true" />
             </button>
@@ -474,19 +474,19 @@ export function HomeFilterSheet({
           />
         </div>
 
-        <footer className="px-4 py-3 border-t border-[var(--sheet-divider)] bg-[var(--sheet-bg)] flex items-center gap-3 shrink-0">
+        <footer className="px-4 py-3 border-t border-[var(--sheet-divider)] bg-[var(--sheet-bg)] dark:bg-[#222226] flex items-center gap-3 shrink-0 shadow-[0_-4px_14px_rgba(27,26,24,0.04)] dark:shadow-[0_-6px_18px_rgba(0,0,0,0.45)]">
           <button
             type="button"
             onClick={onClearAll}
             disabled={!hasActiveFilters}
-            className="min-h-[48px] px-4 rounded-[12px] border border-[var(--sheet-chip-border)] bg-transparent text-[var(--sheet-ink)] font-body text-[15px] font-semibold cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed hover:bg-white/[0.06] transition-colors shrink-0"
+            className="min-h-[48px] px-4 rounded-[12px] border border-[var(--sheet-chip-border)] bg-[var(--sheet-note-bg)] text-[var(--sheet-ink)] font-body text-[15px] font-semibold cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed shadow-[0_2px_6px_rgba(27,26,24,0.05)] dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.08),0_4px_10px_rgba(0,0,0,0.55)] hover:opacity-90 transition-opacity shrink-0"
           >
             Clear
           </button>
           <button
             type="button"
             onClick={onClose}
-            className="flex-1 min-h-[48px] px-4 rounded-[12px] bg-[#f2a65a] text-[#161618] font-body text-[15px] font-bold cursor-pointer hover:opacity-92 transition-opacity"
+            className="flex-1 min-h-[48px] px-4 rounded-[12px] bg-[#f2a65a] text-[#161618] font-body text-[15px] font-bold cursor-pointer shadow-[0_4px_12px_rgba(217,124,43,0.28)] dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.40),0_8px_18px_-2px_rgba(0,0,0,0.72)] hover:opacity-94 transition-opacity"
           >
             {primaryLabel}
           </button>

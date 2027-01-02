@@ -1040,6 +1040,31 @@ function answerSpecOffline(question: string, recipes: Recipe[]): { text: string;
   };
 }
 
+function buildAiRecipeContext(recipes: Recipe[]): string {
+  return recipes
+    .map((r) => {
+      const formattedSteps = formatRecipeSteps(r.steps);
+      const stepBlock = formattedSteps.length
+        ? formattedSteps.map((s, idx) => `${idx + 1}. ${s}`).join("\n")
+        : "None listed";
+      const ingredientsBlock = (r.ingredients || []).length
+        ? r.ingredients.map((i) => `- ${i.name}: ${i.quantity} ${i.unit}`).join("\n")
+        : "- None listed";
+      return [
+        `Recipe: ${r.name}`,
+        `Origin/Notes: ${r.description || "N/A"}`,
+        `Station: ${r.station_assignment}`,
+        `Tags: ${r.tags?.join(", ") || "None"}`,
+        `Allergens: ${r.allergens?.join(", ") || "None listed"}`,
+        `Base Yield: ${r.base_yield_quantity} ${r.base_yield_unit}`,
+        `Ingredients:\n${ingredientsBlock}`,
+        `Steps:\n${stepBlock}`,
+        `Food Safety: Min Temp ${formatMinTempC(r.food_safety_metadata)}, Hold Time ${formatHoldTime(r.food_safety_metadata.hold_time, r.food_safety_metadata.hold_time_minutes)}`,
+      ].join("\n");
+    })
+    .join("\n\n---\n\n");
+}
+
 async function recordRecipeOpen(recipe: Recipe): Promise<void> {
   if (!recipe.id || !recipe.name || !auth.currentUser) return;
   const openRef = doc(db, "recipe_opens", recipe.id);
@@ -1117,6 +1142,8 @@ const Header = () => {
   const { pathname } = useLocation();
   const isHomeRoute = pathname === ROUTES.HOME;
   const [isOnline, setIsOnline] = useState(navigator.onLine);
+  const [justReconnected, setJustReconnected] = useState(false);
+  const [cachedRecipeCount, setCachedRecipeCount] = useState(() => loadOfflineRecipesCache().length);
   const [isDropdownOpen, setIsDropdownOpen] = useState(false);
   const [showIosInstallSheet, setShowIosInstallSheet] = useState(false);
   const { user, isAdmin, userProfile, pendingUsersCount } = useAuth();
@@ -1129,8 +1156,22 @@ const Header = () => {
   } = usePwaInstall();
 
   useEffect(() => {
-    const handleOnline = () => setIsOnline(true);
-    const handleOffline = () => setIsOnline(false);
+    let reconnectTimer: number | null = null;
+    const refreshCacheCount = () => setCachedRecipeCount(loadOfflineRecipesCache().length);
+
+    const handleOnline = () => {
+      setIsOnline(true);
+      refreshCacheCount();
+      setJustReconnected(true);
+      if (reconnectTimer !== null) window.clearTimeout(reconnectTimer);
+      reconnectTimer = window.setTimeout(() => setJustReconnected(false), 3500);
+    };
+    const handleOffline = () => {
+      setIsOnline(false);
+      setJustReconnected(false);
+      refreshCacheCount();
+      if (reconnectTimer !== null) window.clearTimeout(reconnectTimer);
+    };
     window.addEventListener("online", handleOnline);
     window.addEventListener("offline", handleOffline);
 
@@ -1143,8 +1184,15 @@ const Header = () => {
       window.removeEventListener("online", handleOnline);
       window.removeEventListener("offline", handleOffline);
       window.removeEventListener('click', handleOutsideClick);
+      if (reconnectTimer !== null) window.clearTimeout(reconnectTimer);
     };
   }, []);
+
+  useEffect(() => {
+    if (isDropdownOpen) {
+      setCachedRecipeCount(loadOfflineRecipesCache().length);
+    }
+  }, [isDropdownOpen]);
 
   const handleLogout = () => {
     clearAppAuthCache();
@@ -1224,6 +1272,24 @@ const Header = () => {
                   <div className="dropdown-user-info border-b border-white/[0.08]">
                     <div className="dropdown-user-name whitespace-nowrap">{user.displayName}</div>
                     <div className="dropdown-user-role uppercase whitespace-nowrap">{isAdmin ? "ADMIN" : "OPERATOR"}</div>
+                    <div
+                      className={cn(
+                        "mt-1.5 inline-flex items-center gap-1.5 text-[11px] font-mono font-semibold whitespace-nowrap",
+                        isOnline ? "text-[#34d399]" : "text-[#f2a65a]"
+                      )}
+                      role="status"
+                    >
+                      {isOnline ? (
+                        <Wifi className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                      ) : (
+                        <WifiOff className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                      )}
+                      <span>
+                        {isOnline
+                          ? `Synced${cachedRecipeCount > 0 ? ` · ${cachedRecipeCount} saved` : ""}`
+                          : `Offline${cachedRecipeCount > 0 ? ` · ${cachedRecipeCount} saved` : ""}`}
+                      </span>
+                    </div>
                   </div>
 
                   {isAdmin && (
@@ -1297,11 +1363,19 @@ const Header = () => {
         </div>
       </div>
 
-      {!isOnline && (
+      {!isOnline ? (
         <div className="header-offline-strip" role="status" aria-live="polite">
-          Offline, showing saved recipes
+          <WifiOff className="w-4 h-4 text-[#f2a65a] shrink-0" aria-hidden="true" />
+          <span>
+            Offline · showing {cachedRecipeCount > 0 ? `${cachedRecipeCount} saved recipes` : "saved recipes"}
+          </span>
         </div>
-      )}
+      ) : justReconnected ? (
+        <div className="header-offline-strip synced" role="status" aria-live="polite">
+          <Wifi className="w-4 h-4 text-[#34d399] shrink-0" aria-hidden="true" />
+          <span>Back online · synced</span>
+        </div>
+      ) : null}
     </header>
     <IosInstallSheet
       open={showIosInstallSheet}
@@ -1649,9 +1723,7 @@ const QuickAISearch = ({ recipes = [], externalSearch = null, cardRef }: QuickAI
     }
 
     try {
-      const contextStr = sourceRecipes.map((r) =>
-        `Recipe: ${r.name}\nOrigin/Notes: ${r.description || "N/A"}\nStation: ${r.station_assignment}\nTags: ${r.tags?.join(", ") || "None"}\nAllergens: ${r.allergens?.join(", ") || "None"}\nBase Yield: ${r.base_yield_quantity} ${r.base_yield_unit}\nIngredients:\n${r.ingredients.map((i) => `- ${i.name}: ${i.quantity} ${i.unit}`).join("\n")}\nSteps:\n${r.steps.map((s, idx) => `${idx + 1}. ${convertFahrenheitInText(s)}`).join("\n")}\nFood Safety: Min Temp ${formatMinTempC(r.food_safety_metadata)}, Hold Time ${formatHoldTime(r.food_safety_metadata.hold_time, r.food_safety_metadata.hold_time_minutes)}`
-      ).join("\n\n---\n\n");
+      const contextStr = buildAiRecipeContext(sourceRecipes);
 
       const res = await fetch("/api/ai/ask", {
         method: "POST",
@@ -1850,9 +1922,9 @@ const QuickAISearch = ({ recipes = [], externalSearch = null, cardRef }: QuickAI
               ? "bg-[#f2a65a] text-[#161618]"
               : "text-[#c5c1b8] hover:text-[#f7f5f0] hover:bg-white/[0.06]"
           )}
-          aria-label={isListening ? "Stop voice dictation" : "Start voice dictation"}
+          aria-label={isListening ? "Stop Recording" : "Start Recording"}
           aria-pressed={isListening}
-          title={isListening ? "Stop listening" : "Speak your question"}
+          title={isListening ? "Stop Recording" : "Start Recording"}
         >
           {isListening ? <MicOff className="w-5 h-5" /> : <Mic className="w-5 h-5" />}
         </button>
@@ -2128,7 +2200,7 @@ const BriefingCard = memo(({
               <img
                 src={recipe.platingPhotoUrl}
                 alt={`${recipe.name} plating reference`}
-                className="w-[72px] h-[72px] sm:w-[84px] sm:h-[84px] rounded-[14px] object-cover shrink-0 border border-white/[0.08]"
+                className="w-[72px] h-[72px] sm:w-[84px] sm:h-[84px] rounded-[14px] object-cover shrink-0 border border-white/[0.10] dark:border-white/[0.16] shadow-[0_6px_16px_rgba(27,26,24,0.12)] dark:shadow-[0_10px_22px_-2px_rgba(0,0,0,0.90)]"
                 loading="lazy"
                 decoding="async"
               />
@@ -2139,7 +2211,7 @@ const BriefingCard = memo(({
             <div
               role="note"
               aria-label="Allergens"
-              className="w-full rounded-[14px] bg-[#f2efe9] text-[#161618] px-4 py-3 text-[15px] font-semibold leading-snug"
+              className="w-full rounded-[14px] bg-[#f2efe9] text-[#161618] px-4 py-3 text-[15px] font-semibold leading-snug shadow-[0_4px_12px_rgba(27,26,24,0.10)] dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.65),0_10px_22px_-2px_rgba(0,0,0,0.85)]"
             >
               Allergens: {allergens.map((a) => a.trim().toLowerCase()).join(", ")}
             </div>
@@ -2189,10 +2261,10 @@ const BriefingCard = memo(({
                   onClick={() => onToggleCheck(recipe.id, i)}
                   aria-pressed={isChecked}
                   className={cn(
-                    "w-full min-h-[72px] flex items-center gap-4 px-4 py-4 rounded-[18px] border text-left transition-colors cursor-pointer",
+                    "w-full min-h-[72px] flex items-center gap-4 px-4 py-4 rounded-[18px] border text-left transition-[background-color,border-color,box-shadow] cursor-pointer",
                     isChecked
-                      ? "bg-[#2a2723] border-[#f2a65a]"
-                      : "bg-[#242427] border-white/[0.08] hover:bg-[#2c2c30]"
+                      ? "bg-[#2a2723] border-[#f2a65a] shadow-[0_5px_14px_rgba(217,124,43,0.14)] dark:shadow-[inset_0_1px_0_rgba(242,166,90,0.22),0_10px_22px_-2px_rgba(0,0,0,0.88)]"
+                      : "bg-[#242427] dark:bg-[#2a2a2f] border-white/[0.08] dark:border-white/[0.15] shadow-[0_6px_16px_rgba(27,26,24,0.07),0_2px_4px_rgba(27,26,24,0.04)] dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.14),0_12px_24px_-2px_rgba(0,0,0,0.90),0_4px_10px_rgba(0,0,0,0.74)] hover:bg-[#2c2c30] dark:hover:bg-[#323238]"
                   )}
                 >
                   <span
@@ -2217,7 +2289,7 @@ const BriefingCard = memo(({
                 type="button"
                 onClick={() => setShowAllSteps((prev) => !prev)}
                 aria-expanded={showAllSteps}
-                className="w-full min-h-[48px] px-4 rounded-[14px] bg-[#242427] border border-white/[0.10] text-[#f2a65a] font-body text-[14px] font-semibold flex items-center justify-center gap-2 hover:bg-[#2c2c30] transition-colors cursor-pointer"
+                className="w-full min-h-[48px] px-4 rounded-[14px] bg-[#242427] dark:bg-[#2a2a2f] border border-white/[0.10] dark:border-white/[0.15] text-[#f2a65a] font-body text-[14px] font-semibold flex items-center justify-center gap-2 shadow-[0_4px_12px_rgba(27,26,24,0.07)] dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.12),0_10px_20px_-2px_rgba(0,0,0,0.86)] hover:bg-[#2c2c30] dark:hover:bg-[#323238] transition-[background-color,box-shadow] cursor-pointer"
               >
                 <span>
                   {showAllSteps
@@ -2488,7 +2560,7 @@ const QuickReferenceDeck = ({ recipes, onClose, stationName }: { recipes: Recipe
             onClick={() => paginate(-1)}
             disabled={currentIndex === 0}
             aria-label="Previous recipe"
-            className="flex-1 min-h-[54px] px-4 rounded-[16px] bg-[#242427] border border-white/[0.08] text-[#f7f5f0] font-body text-[16px] font-medium hover:bg-[#2e2e32] disabled:opacity-40 transition-colors cursor-pointer"
+            className="flex-1 min-h-[54px] px-4 rounded-[16px] bg-[#242427] dark:bg-[#2a2a2f] border border-white/[0.08] dark:border-white/[0.15] text-[#f7f5f0] font-body text-[16px] font-medium shadow-[0_5px_14px_rgba(27,26,24,0.07)] dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.14),0_10px_22px_-2px_rgba(0,0,0,0.88)] hover:bg-[#2e2e32] dark:hover:bg-[#323238] disabled:opacity-40 transition-[background-color,box-shadow] cursor-pointer"
           >
             Previous
           </button>
@@ -2497,7 +2569,7 @@ const QuickReferenceDeck = ({ recipes, onClose, stationName }: { recipes: Recipe
             onClick={() => paginate(1)}
             disabled={currentIndex === total - 1}
             aria-label="Next recipe"
-            className="flex-[1.7] min-h-[54px] px-5 rounded-[16px] bg-[#f2a65a] text-[#161618] font-body text-[16px] font-semibold hover:opacity-95 disabled:opacity-45 transition-opacity cursor-pointer"
+            className="flex-[1.7] min-h-[54px] px-5 rounded-[16px] bg-[#f2a65a] text-[#161618] font-body text-[16px] font-semibold shadow-[0_6px_18px_rgba(217,124,43,0.32)] dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.42),0_12px_24px_-2px_rgba(0,0,0,0.80)] hover:opacity-95 disabled:opacity-45 transition-opacity cursor-pointer"
           >
             Next recipe
           </button>
@@ -2508,7 +2580,7 @@ const QuickReferenceDeck = ({ recipes, onClose, stationName }: { recipes: Recipe
             type="button"
             onClick={onClose}
             aria-label="Close briefing"
-            className="min-h-[48px] px-2 rounded-[14px] bg-[#242427] border border-white/[0.08] text-[#f7f5f0] font-body text-[15px] font-medium hover:bg-[#2e2e32] transition-colors cursor-pointer"
+            className="min-h-[48px] px-2 rounded-[14px] bg-[#242427] dark:bg-[#2a2a2f] border border-white/[0.08] dark:border-white/[0.15] text-[#f7f5f0] font-body text-[15px] font-medium shadow-[0_4px_12px_rgba(27,26,24,0.06)] dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.12),0_8px_18px_-2px_rgba(0,0,0,0.85)] hover:bg-[#2e2e32] dark:hover:bg-[#323238] transition-[background-color,box-shadow] cursor-pointer"
           >
             Close
           </button>
@@ -2518,19 +2590,19 @@ const QuickReferenceDeck = ({ recipes, onClose, stationName }: { recipes: Recipe
             aria-label="Jump to recipe"
             aria-haspopup="dialog"
             aria-expanded={jumpSheetOpen}
-            className="min-h-[48px] px-2 rounded-[14px] bg-[#242427] border border-white/[0.08] text-[#f7f5f0] font-body text-[15px] font-medium hover:bg-[#2e2e32] transition-colors cursor-pointer"
+            className="min-h-[48px] px-2 rounded-[14px] bg-[#242427] dark:bg-[#2a2a2f] border border-white/[0.08] dark:border-white/[0.15] text-[#f7f5f0] font-body text-[15px] font-medium shadow-[0_4px_12px_rgba(27,26,24,0.06)] dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.12),0_8px_18px_-2px_rgba(0,0,0,0.85)] hover:bg-[#2e2e32] dark:hover:bg-[#323238] transition-[background-color,box-shadow] cursor-pointer"
           >
             Jump to
           </button>
           {currentRecipe ? (
             <Link
               to={`/recipe/${currentRecipe.id}`}
-              className="min-h-[48px] px-2 rounded-[14px] bg-[#242427] border border-white/[0.08] text-[#f7f5f0] font-body text-[15px] font-medium hover:bg-[#2e2e32] transition-colors flex items-center justify-center"
+              className="min-h-[48px] px-2 rounded-[14px] bg-[#242427] dark:bg-[#2a2a2f] border border-white/[0.08] dark:border-white/[0.15] text-[#f7f5f0] font-body text-[15px] font-medium shadow-[0_4px_12px_rgba(27,26,24,0.06)] dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.12),0_8px_18px_-2px_rgba(0,0,0,0.85)] hover:bg-[#2e2e32] dark:hover:bg-[#323238] transition-[background-color,box-shadow] flex items-center justify-center"
             >
               Full recipe
             </Link>
           ) : (
-            <span className="min-h-[48px] px-2 rounded-[14px] bg-[#242427] border border-white/[0.08] text-[#a9a59d] font-body text-[15px] font-medium flex items-center justify-center opacity-50">
+            <span className="min-h-[48px] px-2 rounded-[14px] bg-[#242427] dark:bg-[#2a2a2f] border border-white/[0.08] dark:border-white/[0.14] text-[#a9a59d] font-body text-[15px] font-medium flex items-center justify-center opacity-50">
               Full recipe
             </span>
           )}
@@ -3866,6 +3938,315 @@ interface LineTimer {
   running: boolean;
 }
 
+const RecipeAskAiSheet = ({
+  open,
+  onClose,
+  recipe,
+  yieldMultiplier,
+}: {
+  open: boolean;
+  onClose: () => void;
+  recipe: Recipe;
+  yieldMultiplier: number;
+}) => {
+  const [question, setQuestion] = useState("");
+  const [answer, setAnswer] = useState<string | null>(null);
+  const [answerSource, setAnswerSource] = useState<"ai" | "offline">("ai");
+  const [lastAsked, setLastAsked] = useState("");
+  const [loading, setLoading] = useState(false);
+  const [isListening, setIsListening] = useState(false);
+  const [voiceNotice, setVoiceNotice] = useState<string | null>(null);
+  const inputRef = useRef<HTMLInputElement | null>(null);
+  const recognitionRef = useRef<SpeechRecognitionInstance | null>(null);
+
+  const stopMic = useCallback(() => {
+    if (recognitionRef.current) {
+      try {
+        recognitionRef.current.abort();
+      } catch {
+        // ignore abort errors
+      }
+      recognitionRef.current = null;
+    }
+    setIsListening(false);
+  }, []);
+
+  useEffect(() => {
+    if (!open) {
+      stopMic();
+      return;
+    }
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    const rafId = requestAnimationFrame(() => inputRef.current?.focus());
+    const handleKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        e.preventDefault();
+        onClose();
+      }
+    };
+    window.addEventListener("keydown", handleKey);
+    return () => {
+      cancelAnimationFrame(rafId);
+      document.body.style.overflow = prevOverflow;
+      window.removeEventListener("keydown", handleKey);
+      stopMic();
+    };
+  }, [open, onClose, stopMic]);
+
+  const askScopedAi = async (rawPrompt: string) => {
+    const trimmed = rawPrompt.trim();
+    if (!trimmed || loading) return;
+    stopMic();
+    setVoiceNotice(null);
+    setLoading(true);
+    setLastAsked(trimmed);
+    setQuestion("");
+
+    const useOffline = () => {
+      const offline = answerSpecOffline(trimmed, [recipe]);
+      setAnswerSource("offline");
+      setAnswer(offline.text);
+    };
+
+    if (typeof navigator !== "undefined" && !navigator.onLine) {
+      useOffline();
+      setLoading(false);
+      return;
+    }
+
+    try {
+      const contextStr = `${buildAiRecipeContext([recipe])}\nActive Yield Multiplier in UI: ×${yieldMultiplier}`;
+      const res = await fetch("/api/ai/ask", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          question: `Regarding "${recipe.name}" only: ${trimmed}`,
+          context: contextStr,
+          concise: true,
+        }),
+      });
+      const data = await res.json().catch(() => null);
+      if (!res.ok) {
+        useOffline();
+        return;
+      }
+      setAnswerSource("ai");
+      setAnswer(data?.text || "No response generated.");
+    } catch {
+      useOffline();
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const toggleVoice = () => {
+    if (isListening) {
+      stopMic();
+      return;
+    }
+    const Ctor = getSpeechRecognitionCtor();
+    if (!Ctor) {
+      setVoiceNotice("Voice recording is not supported in this browser. Type your question instead.");
+      return;
+    }
+    try {
+      setVoiceNotice(null);
+      const recognition = new Ctor();
+      recognition.continuous = false;
+      recognition.interimResults = true;
+      recognition.lang = typeof navigator !== "undefined" ? navigator.language || "en-US" : "en-US";
+      let captured = "";
+      let gotResult = false;
+      recognition.onresult = (event) => {
+        gotResult = true;
+        let text = "";
+        for (let i = 0; i < event.results.length; i += 1) {
+          text += event.results[i]?.[0]?.transcript ?? "";
+        }
+        captured = text.trim();
+        setQuestion(captured);
+      };
+      recognition.onerror = () => {
+        setIsListening(false);
+        recognitionRef.current = null;
+        setVoiceNotice("Could not capture audio. Check mic permission or type below.");
+      };
+      recognition.onend = () => {
+        setIsListening(false);
+        recognitionRef.current = null;
+        if (gotResult && captured) {
+          void askScopedAi(captured);
+        }
+      };
+      recognitionRef.current = recognition;
+      recognition.start();
+      setIsListening(true);
+    } catch {
+      setIsListening(false);
+      recognitionRef.current = null;
+      setVoiceNotice("Could not start recording. Type your question instead.");
+    }
+  };
+
+  if (!open) return null;
+
+  const multLabel = Number.isInteger(yieldMultiplier)
+    ? String(yieldMultiplier)
+    : yieldMultiplier.toFixed(2).replace(/0$/, "");
+
+  const quickPrompts = [
+    "Allergens & safety temps?",
+    "Break down key prep steps",
+    `Amounts for ×${multLabel}?`,
+  ];
+
+  return (
+    <div
+      className="fixed inset-0 z-[130] flex flex-col justify-end sm:items-center sm:justify-center sm:p-4"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="recipe-ask-ai-title"
+    >
+      <div className="absolute inset-0 bg-black/60" onClick={onClose} aria-hidden="true" />
+      <div
+        className="home-filter-sheet relative z-10 w-full max-w-[560px] mx-auto rounded-t-[20px] sm:rounded-[18px] border border-[var(--sheet-divider)] flex flex-col max-h-[85dvh] overflow-hidden"
+        style={{ paddingBottom: "env(safe-area-inset-bottom)" }}
+      >
+        <div className="px-4 pt-3 pb-3 border-b border-[var(--sheet-divider)] shrink-0">
+          <div className="w-10 h-1 rounded-full bg-[var(--sheet-divider)] mx-auto mb-2.5 sm:hidden" aria-hidden="true" />
+          <div className="flex items-center justify-between gap-3">
+            <div className="min-w-0">
+              <div className="font-mono text-[11px] font-semibold uppercase tracking-[0.08em] text-[#f2a65a] flex items-center gap-1.5">
+                <Sparkles className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                <span>Ask AI · Scoped to this recipe</span>
+              </div>
+              <h2
+                id="recipe-ask-ai-title"
+                className="font-display text-[22px] font-extrabold text-[var(--sheet-ink)] leading-tight truncate mt-0.5"
+              >
+                {recipe.name}
+              </h2>
+            </div>
+            <button
+              type="button"
+              onClick={onClose}
+              aria-label="Close Ask AI sheet"
+              className="min-w-[48px] min-h-[48px] w-12 h-12 rounded-[12px] border border-[var(--sheet-chip-border)] bg-[var(--sheet-note-bg)] text-[var(--sheet-ink)] inline-flex items-center justify-center shrink-0 cursor-pointer hover:opacity-90"
+            >
+              <X className="w-5 h-5" aria-hidden="true" />
+            </button>
+          </div>
+        </div>
+
+        <div className="flex-1 min-h-0 overflow-y-auto px-4 py-4 space-y-4">
+          <div className="flex flex-wrap gap-2">
+            {quickPrompts.map((prompt) => (
+              <button
+                key={prompt}
+                type="button"
+                disabled={loading}
+                onClick={() => void askScopedAi(prompt)}
+                className="home-sheet-chip text-[13px]"
+              >
+                {prompt}
+              </button>
+            ))}
+          </div>
+
+          {voiceNotice && (
+            <p className="text-[13px] text-[#f2a65a] bg-[var(--sheet-note-bg)] border border-[#f2a65a]/30 rounded-[10px] px-3 py-2" role="status">
+              {voiceNotice}
+            </p>
+          )}
+
+          {loading && (
+            <div className="rounded-[14px] bg-[var(--sheet-note-bg)] border border-[var(--sheet-divider)] p-4 flex items-center gap-2.5 text-[14px] text-[var(--sheet-muted)]">
+              <Loader2 className="w-4 h-4 animate-spin text-[#f2a65a] shrink-0" aria-hidden="true" />
+              <span>Checking {recipe.name}…</span>
+            </div>
+          )}
+
+          {answer && !loading && (
+            <div className="ai-result-box !mt-0">
+              {lastAsked && (
+                <p className="font-mono text-[11px] uppercase tracking-[0.06em] text-[var(--color-text-2)] mb-2">
+                  Q: {lastAsked}
+                </p>
+              )}
+              <div className="ai-result-content markdown-body">
+                <ReactMarkdown>{answer}</ReactMarkdown>
+              </div>
+              <div className="ai-result-footer">
+                <span className="ai-result-tag inline-flex items-center gap-1.5">
+                  {answerSource === "offline" ? (
+                    <>
+                      <WifiOff className="w-3 h-3" aria-hidden="true" />
+                      <span>Offline Lookup · This Recipe</span>
+                    </>
+                  ) : (
+                    <>
+                      <Sparkles className="w-3 h-3" aria-hidden="true" />
+                      <span>Generated by Vault AI</span>
+                    </>
+                  )}
+                </span>
+                <button
+                  type="button"
+                  onClick={() => setAnswer(null)}
+                  className="min-h-[48px] px-3 text-[11px] font-mono font-semibold text-[var(--color-text-2)] hover:text-[var(--color-text-1)] uppercase tracking-wider cursor-pointer"
+                >
+                  Clear
+                </button>
+              </div>
+            </div>
+          )}
+        </div>
+
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            void askScopedAi(question);
+          }}
+          className="px-4 py-3 border-t border-[var(--sheet-divider)] bg-[var(--sheet-bg)] dark:bg-[#222226] flex items-center gap-2 shrink-0"
+        >
+          <div className="flex-1 flex items-center rounded-[12px] border border-[var(--sheet-chip-border)] bg-[var(--sheet-note-bg)] pl-3.5 pr-1 min-h-[48px] focus-within:border-[#f2a65a]">
+            <input
+              ref={inputRef}
+              type="text"
+              value={question}
+              onChange={(e) => setQuestion(e.target.value)}
+              placeholder={isListening ? "Recording…" : `Ask about ${recipe.name}`}
+              className="flex-1 min-w-0 bg-transparent border-none outline-none text-[15px] text-[var(--sheet-ink)] placeholder:text-[var(--sheet-muted)]"
+              aria-label={`Ask about ${recipe.name}`}
+            />
+            <button
+              type="button"
+              onClick={toggleVoice}
+              disabled={loading}
+              aria-label={isListening ? "Stop Recording" : "Start Recording"}
+              title={isListening ? "Stop Recording" : "Start Recording"}
+              className={cn(
+                "min-w-[48px] min-h-[48px] w-12 h-12 rounded-[10px] inline-flex items-center justify-center shrink-0 cursor-pointer transition-colors",
+                isListening ? "bg-[#f2a65a] text-[#161618]" : "text-[var(--sheet-muted)] hover:text-[var(--sheet-ink)]"
+              )}
+            >
+              {isListening ? <MicOff className="w-4 h-4" /> : <Mic className="w-4 h-4" />}
+            </button>
+          </div>
+          <button
+            type="submit"
+            disabled={loading || !question.trim()}
+            className="min-w-[60px] min-h-[48px] px-4 rounded-[12px] bg-[#f2a65a] text-[#161618] font-body text-[15px] font-bold disabled:opacity-45 cursor-pointer shrink-0 shadow-[0_3px_10px_rgba(217,124,43,0.28)] dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.40),0_6px_14px_rgba(0,0,0,0.68)]"
+          >
+            {loading ? <Loader2 className="w-4 h-4 animate-spin" /> : "Ask"}
+          </button>
+        </form>
+      </div>
+    </div>
+  );
+};
+
 const RecipeDetail = () => {
   const { id } = useParams();
   const navigate = useNavigate();
@@ -3877,6 +4258,7 @@ const RecipeDetail = () => {
   const [timers, setTimers] = useState<LineTimer[]>([]);
   const [showTimers, setShowTimers] = useState(false);
   const [customTimerMins, setCustomTimerMins] = useState("5");
+  const [askAiOpen, setAskAiOpen] = useState(false);
   const trackedOpenIdRef = useRef<string | null>(null);
   const { user, isAdmin, can } = useAuth();
 
@@ -4077,12 +4459,12 @@ const RecipeDetail = () => {
   return (
     <div className="fixed inset-0 z-[45] flex flex-col bg-[#161618] text-[#f7f5f0]">
       {/* Sticky Top Bar */}
-      <div className="shrink-0 bg-[#161618]/95 backdrop-blur-sm border-b border-white/[0.06] pt-[env(safe-area-inset-top)]">
+      <div className="shrink-0 bg-[#161618]/95 backdrop-blur-sm border-b border-white/[0.06] dark:border-white/[0.10] shadow-[0_4px_14px_rgba(27,26,24,0.06)] dark:shadow-[0_8px_22px_rgba(0,0,0,0.55)] pt-[env(safe-area-inset-top)]">
         <div className="max-w-[640px] lg:max-w-[820px] mx-auto px-4 sm:px-6 h-[68px] flex items-center justify-between gap-3">
           <button
             type="button"
             onClick={handleBack}
-            className="inline-flex items-center justify-center gap-1.5 min-h-[48px] min-w-[74px] px-4 rounded-[14px] bg-[#242427] border border-white/[0.06] text-[15px] font-medium text-[#f7f5f0] hover:bg-[#2e2e32] transition-colors cursor-pointer shrink-0"
+            className="inline-flex items-center justify-center gap-1.5 min-h-[48px] min-w-[74px] px-4 rounded-[14px] bg-[#242427] dark:bg-[#2a2a2f] border border-white/[0.08] dark:border-white/[0.15] text-[15px] font-medium text-[#f7f5f0] shadow-[0_4px_12px_rgba(27,26,24,0.08)] dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.14),0_8px_18px_-2px_rgba(0,0,0,0.85)] hover:bg-[#2e2e32] dark:hover:bg-[#323238] transition-[background-color,box-shadow] cursor-pointer shrink-0"
           >
             <ArrowLeft className="w-4 h-4 shrink-0" aria-hidden="true" />
             <span>Back</span>
@@ -4097,7 +4479,7 @@ const RecipeDetail = () => {
               {canEditRecipe && (
                 <Link
                   to={`/edit/${recipe.id}`}
-                  className="inline-flex items-center justify-center gap-1.5 min-h-[48px] px-4 rounded-[14px] bg-[#242427] border border-white/[0.06] text-[15px] font-medium text-[#f7f5f0] hover:bg-[#2e2e32] transition-colors"
+                  className="inline-flex items-center justify-center gap-1.5 min-h-[48px] px-4 rounded-[14px] bg-[#242427] dark:bg-[#2a2a2f] border border-white/[0.08] dark:border-white/[0.15] text-[15px] font-medium text-[#f7f5f0] shadow-[0_4px_12px_rgba(27,26,24,0.08)] dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.14),0_8px_18px_-2px_rgba(0,0,0,0.85)] hover:bg-[#2e2e32] dark:hover:bg-[#323238] transition-[background-color,box-shadow]"
                 >
                   <Edit3 className="w-4 h-4 shrink-0" aria-hidden="true" />
                   <span>Edit</span>
@@ -4108,7 +4490,7 @@ const RecipeDetail = () => {
                   type="button"
                   onClick={handleDelete}
                   aria-label="Delete recipe"
-                  className="inline-flex items-center justify-center min-w-[48px] min-h-[48px] rounded-[14px] bg-[#242427] border border-white/[0.06] text-[#f2a65a] hover:bg-[#3f261e] transition-colors cursor-pointer"
+                  className="inline-flex items-center justify-center min-w-[48px] min-h-[48px] rounded-[14px] bg-[#242427] dark:bg-[#2a2a2f] border border-white/[0.08] dark:border-white/[0.15] text-[#f2a65a] shadow-[0_4px_12px_rgba(27,26,24,0.08)] dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.14),0_8px_18px_-2px_rgba(0,0,0,0.85)] hover:bg-[#3f261e] transition-[background-color,box-shadow] cursor-pointer"
                 >
                   <Trash2 className="w-4 h-4" aria-hidden="true" />
                 </button>
@@ -4125,7 +4507,7 @@ const RecipeDetail = () => {
         <div className="max-w-[640px] lg:max-w-[820px] mx-auto px-4 sm:px-6 pt-5 pb-10 space-y-6">
           {/* Dish Photo (only shown when real photo URL exists) */}
           {recipe.platingPhotoUrl && (
-            <div className="overflow-hidden rounded-[22px] bg-[#242427] border border-white/[0.06]">
+            <div className="overflow-hidden rounded-[22px] bg-[#242427] dark:bg-[#2a2a2f] border border-white/[0.08] dark:border-white/[0.14] shadow-[0_10px_26px_rgba(27,26,24,0.10),0_3px_8px_rgba(27,26,24,0.05)] dark:shadow-[0_18px_36px_-2px_rgba(0,0,0,0.92),0_6px_14px_rgba(0,0,0,0.78)]">
               <img
                 src={recipe.platingPhotoUrl}
                 alt={`${recipe.name} dish photo`}
@@ -4147,21 +4529,21 @@ const RecipeDetail = () => {
             )}
 
             <div className="flex flex-wrap items-center gap-2 pt-1">
-              <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-[10px] bg-[#242427] border border-white/[0.06] text-[13px] font-mono font-semibold text-[#f2a65a]">
+              <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-[10px] bg-[#242427] dark:bg-[#2a2a2f] border border-white/[0.08] dark:border-white/[0.14] text-[13px] font-mono font-semibold text-[#f2a65a] shadow-[0_3px_10px_rgba(27,26,24,0.06)] dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.12),0_8px_16px_-2px_rgba(0,0,0,0.82)]">
                 <Thermometer className="w-4 h-4 shrink-0" aria-hidden="true" />
                 <span>Min {formatMinTempC(recipe.food_safety_metadata)}</span>
               </span>
-              <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-[10px] bg-[#242427] border border-white/[0.06] text-[13px] font-mono font-semibold text-[#f7f5f0]">
+              <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-[10px] bg-[#242427] dark:bg-[#2a2a2f] border border-white/[0.08] dark:border-white/[0.14] text-[13px] font-mono font-semibold text-[#f7f5f0] shadow-[0_3px_10px_rgba(27,26,24,0.06)] dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.12),0_8px_16px_-2px_rgba(0,0,0,0.82)]">
                 <Clock className="w-4 h-4 shrink-0 text-[#c5c1b8]" aria-hidden="true" />
                 <span>Hold {holdDisplay}</span>
               </span>
               {isBatch && (
-                <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-[10px] bg-[#242427] border border-white/[0.06] text-[13px] font-semibold text-[#f2a65a] uppercase tracking-[0.04em]">
+                <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-[10px] bg-[#242427] dark:bg-[#2a2a2f] border border-white/[0.08] dark:border-white/[0.14] text-[13px] font-semibold text-[#f2a65a] uppercase tracking-[0.04em] shadow-[0_3px_10px_rgba(27,26,24,0.06)] dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.12),0_8px_16px_-2px_rgba(0,0,0,0.82)]">
                   Batch
                 </span>
               )}
               {isBatch && recipe.storage && (
-                <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-[10px] bg-[#242427] border border-white/[0.06] text-[13px] font-medium text-[#f7f5f0] capitalize">
+                <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-[10px] bg-[#242427] dark:bg-[#2a2a2f] border border-white/[0.08] dark:border-white/[0.14] text-[13px] font-medium text-[#f7f5f0] capitalize shadow-[0_3px_10px_rgba(27,26,24,0.06)] dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.12),0_8px_16px_-2px_rgba(0,0,0,0.82)]">
                   {recipe.storage}
                 </span>
               )}
@@ -4171,7 +4553,7 @@ const RecipeDetail = () => {
                 {visibleTags.map((tag) => (
                   <span
                     key={tag}
-                    className="text-[11px] font-mono font-semibold text-[#a9a59d] border border-white/[0.10] px-2.5 py-1 rounded-[8px] uppercase tracking-[0.06em] leading-none"
+                    className="text-[11px] font-mono font-semibold text-[#a9a59d] bg-[#242427] dark:bg-[#2a2a2f] border border-white/[0.10] dark:border-white/[0.14] px-2.5 py-1 rounded-[8px] uppercase tracking-[0.06em] leading-none"
                   >
                     {tag}
                   </span>
@@ -4185,7 +4567,7 @@ const RecipeDetail = () => {
             <div
               role="note"
               aria-label="Allergens"
-              className="rounded-[14px] bg-[#3f261e] border border-[#f2a65a]/25 px-4 py-3.5 text-[15px] font-semibold text-[#f7f5f0]"
+              className="rounded-[14px] bg-[#3f261e] border border-[#f2a65a]/30 px-4 py-3.5 text-[15px] font-semibold text-[#f7f5f0] shadow-[0_5px_14px_rgba(27,26,24,0.08)] dark:shadow-[inset_0_1px_0_rgba(242,166,90,0.22),0_10px_22px_-2px_rgba(0,0,0,0.85)]"
             >
               Allergens: {allergens.map(formatLabel).join(", ")}
             </div>
@@ -4198,7 +4580,7 @@ const RecipeDetail = () => {
                 Ingredients
               </h2>
 
-              <div className="inline-flex p-1 rounded-[12px] bg-[#242427] border border-white/[0.06]">
+              <div className="inline-flex p-1 rounded-[12px] bg-[#242427] dark:bg-[#2a2a2f] border border-white/[0.08] dark:border-white/[0.14] shadow-[0_4px_12px_rgba(27,26,24,0.06)] dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.12),0_8px_18px_-2px_rgba(0,0,0,0.82)]">
                 <button
                   type="button"
                   onClick={() => {
@@ -4230,7 +4612,7 @@ const RecipeDetail = () => {
             </div>
 
             {scalingMode === "portion" ? (
-              <div className="flex flex-wrap items-center justify-between gap-3 rounded-[14px] bg-[#242427] border border-white/[0.06] px-4 py-2.5">
+              <div className="flex flex-wrap items-center justify-between gap-3 rounded-[14px] bg-[#242427] dark:bg-[#2a2a2f] border border-white/[0.08] dark:border-white/[0.14] px-4 py-2.5 shadow-[0_5px_14px_rgba(27,26,24,0.06)] dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.12),0_10px_20px_-2px_rgba(0,0,0,0.84)]">
                 <p className="text-[14px] text-[#c5c1b8]">
                   Makes <span className="font-semibold text-[#f7f5f0]">{targetYieldText}</span>
                 </p>
@@ -4239,7 +4621,7 @@ const RecipeDetail = () => {
                     type="button"
                     onClick={() => setYieldMultiplier(Math.max(0.25, yieldMultiplier - 0.25))}
                     aria-label="Decrease yield"
-                    className="w-12 h-12 rounded-[12px] bg-[#161618] border border-white/[0.08] text-xl font-semibold text-[#f7f5f0] hover:bg-white/[0.06] flex items-center justify-center cursor-pointer"
+                    className="w-12 h-12 rounded-[12px] bg-[#161618] dark:bg-[#1e1e22] border border-white/[0.08] dark:border-white/[0.14] text-xl font-semibold text-[#f7f5f0] hover:bg-white/[0.06] flex items-center justify-center cursor-pointer"
                   >
                     −
                   </button>
@@ -4250,14 +4632,14 @@ const RecipeDetail = () => {
                     type="button"
                     onClick={() => setYieldMultiplier(yieldMultiplier + 0.25)}
                     aria-label="Increase yield"
-                    className="w-12 h-12 rounded-[12px] bg-[#161618] border border-white/[0.08] text-xl font-semibold text-[#f7f5f0] hover:bg-white/[0.06] flex items-center justify-center cursor-pointer"
+                    className="w-12 h-12 rounded-[12px] bg-[#161618] dark:bg-[#1e1e22] border border-white/[0.08] dark:border-white/[0.14] text-xl font-semibold text-[#f7f5f0] hover:bg-white/[0.06] flex items-center justify-center cursor-pointer"
                   >
                     +
                   </button>
                 </div>
               </div>
             ) : (
-              <div className="space-y-3 rounded-[14px] bg-[#242427] border border-white/[0.06] p-4">
+              <div className="space-y-3 rounded-[14px] bg-[#242427] dark:bg-[#2a2a2f] border border-white/[0.08] dark:border-white/[0.14] p-4 shadow-[0_5px_14px_rgba(27,26,24,0.06)] dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.12),0_10px_20px_-2px_rgba(0,0,0,0.84)]">
                 <div className="flex flex-wrap items-center justify-between gap-3">
                   <div className="flex items-center gap-2">
                     <label htmlFor="recipe-batch-mult" className="text-[14px] text-[#c5c1b8]">
@@ -4351,8 +4733,8 @@ const RecipeDetail = () => {
                     <li
                       key={idx}
                       className={cn(
-                        "flex items-start gap-3.5 rounded-[14px] px-2 py-1 transition-colors",
-                        isChecked && "opacity-65"
+                        "flex items-start gap-3.5 rounded-[16px] bg-[#242427] dark:bg-[#2a2a2f] border border-white/[0.08] dark:border-white/[0.14] px-3.5 py-3 shadow-[0_5px_14px_rgba(27,26,24,0.06),0_1px_4px_rgba(27,26,24,0.03)] dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.12),0_10px_22px_-2px_rgba(0,0,0,0.86),0_3px_8px_rgba(0,0,0,0.70)] transition-[opacity,border-color,box-shadow]",
+                        isChecked && "opacity-65 border-[#f2a65a]/40"
                       )}
                     >
                       <button
@@ -4360,7 +4742,7 @@ const RecipeDetail = () => {
                         onClick={() => toggleStepCheck(idx)}
                         aria-pressed={isChecked}
                         aria-label={`Mark step ${idx + 1} ${isChecked ? "incomplete" : "complete"}`}
-                        className="min-w-[48px] min-h-[48px] -ml-2 -mt-2 flex items-center justify-center shrink-0 rounded-[12px] hover:bg-[#242427] cursor-pointer"
+                        className="min-w-[48px] min-h-[48px] -ml-1.5 -mt-1.5 flex items-center justify-center shrink-0 rounded-[12px] hover:bg-white/[0.06] cursor-pointer"
                       >
                         {isChecked ? (
                           <span className="w-7 h-7 rounded-full bg-[#f2a65a] text-[#161618] flex items-center justify-center">
@@ -4390,7 +4772,7 @@ const RecipeDetail = () => {
                               startLineTimer(`Step ${idx + 1} (${detectedTimer.label})`, detectedTimer.seconds);
                               setShowTimers(true);
                             }}
-                            className="inline-flex items-center gap-2 min-h-[48px] px-4 rounded-[12px] bg-[#242427] border border-white/[0.08] text-[14px] font-medium text-[#f7f5f0] hover:bg-[#2e2e32] cursor-pointer"
+                            className="inline-flex items-center gap-2 min-h-[48px] px-4 rounded-[12px] bg-[#161618] dark:bg-[#1e1e22] border border-white/[0.08] dark:border-white/[0.14] text-[14px] font-medium text-[#f7f5f0] hover:bg-[#2e2e32] cursor-pointer"
                           >
                             <Timer className="w-4 h-4 text-[#f2a65a]" aria-hidden="true" />
                             <span>Start {detectedTimer.label}</span>
@@ -4407,7 +4789,7 @@ const RecipeDetail = () => {
           {/* Expandable Timers Drawer (existing action opened by Start cooking or step timer) */}
           {(showTimers || timers.length > 0) && (
             <section
-              className="bg-[#242427] border border-white/[0.06] rounded-[16px] p-5 space-y-4"
+              className="bg-[#242427] dark:bg-[#2a2a2f] border border-white/[0.08] dark:border-white/[0.14] rounded-[16px] p-5 space-y-4 shadow-[0_6px_18px_rgba(27,26,24,0.07)] dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.12),0_14px_28px_-2px_rgba(0,0,0,0.88)]"
               aria-label="Line prep timers"
             >
               <div className="flex items-center justify-between gap-2">
@@ -4588,23 +4970,42 @@ const RecipeDetail = () => {
         </div>
       </div>
 
-      {/* Bottom Start Cooking Action */}
-      {displaySteps.length > 0 && (
-        <div className="shrink-0 bg-[#161618]/95 backdrop-blur-sm border-t border-white/[0.06] px-4 py-3 pb-[calc(env(safe-area-inset-bottom)+12px)]">
-          <div className="max-w-[640px] lg:max-w-[820px] mx-auto">
+      {/* Bottom Action Bar: Ask AI (scoped) + Start cooking */}
+      <div className="shrink-0 bg-[#161618]/95 backdrop-blur-sm border-t border-white/[0.06] dark:border-white/[0.10] px-4 py-3 pb-[calc(env(safe-area-inset-bottom)+12px)] shadow-[0_-6px_18px_rgba(27,26,24,0.06)] dark:shadow-[0_-10px_24px_rgba(0,0,0,0.65)]">
+        <div className="max-w-[640px] lg:max-w-[820px] mx-auto flex items-center gap-2.5">
+          <button
+            type="button"
+            onClick={() => setAskAiOpen(true)}
+            className={cn(
+              "min-h-[54px] px-4 rounded-[16px] bg-[#242427] dark:bg-[#2a2a2f] border border-white/[0.10] dark:border-white/[0.15] text-[#f2a65a] font-body text-[15px] font-semibold inline-flex items-center justify-center gap-2 shadow-[0_4px_14px_rgba(27,26,24,0.08)] dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.14),0_10px_20px_-2px_rgba(0,0,0,0.88)] hover:bg-[#2e2e32] dark:hover:bg-[#323238] transition-[background-color,box-shadow] cursor-pointer",
+              displaySteps.length > 0 ? "shrink-0" : "flex-1"
+            )}
+          >
+            <Sparkles className="w-4 h-4 shrink-0" aria-hidden="true" />
+            <span>Ask AI</span>
+          </button>
+
+          {displaySteps.length > 0 && (
             <button
               type="button"
               onClick={() => {
                 setShowTimers(true);
                 document.getElementById("recipe-method")?.scrollIntoView({ behavior: "smooth", block: "start" });
               }}
-              className="w-full min-h-[54px] rounded-[16px] bg-[#f2a65a] text-[#161618] font-body text-[17px] font-semibold hover:opacity-95 active:scale-[0.99] transition-all cursor-pointer"
+              className="flex-1 min-h-[54px] rounded-[16px] bg-[#f2a65a] text-[#161618] font-body text-[17px] font-semibold shadow-[0_6px_18px_rgba(217,124,43,0.32)] dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.42),0_12px_24px_-2px_rgba(0,0,0,0.80)] hover:opacity-95 active:scale-[0.99] transition-all cursor-pointer"
             >
               Start cooking
             </button>
-          </div>
+          )}
         </div>
-      )}
+      </div>
+
+      <RecipeAskAiSheet
+        open={askAiOpen}
+        onClose={() => setAskAiOpen(false)}
+        recipe={recipe}
+        yieldMultiplier={yieldMultiplier}
+      />
     </div>
   );
 };
@@ -4659,9 +5060,7 @@ const AISearch = () => {
     }
 
     try {
-      const contextStr = recipes.map((r) =>
-        `Recipe: ${r.name}\nOrigin/Notes: ${r.description || "N/A"}\nStation: ${r.station_assignment}\nTags: ${r.tags?.join(", ") || "None"}\nAllergens: ${r.allergens?.join(", ") || "None"}\nBase Yield: ${r.base_yield_quantity} ${r.base_yield_unit}\nIngredients:\n${r.ingredients.map((i) => `- ${i.name}: ${i.quantity} ${i.unit}`).join("\n")}\nSteps:\n${r.steps.map((s, idx) => `${idx + 1}. ${convertFahrenheitInText(s)}`).join("\n")}\nFood Safety: Min Temp ${formatMinTempC(r.food_safety_metadata)}, Hold Time ${formatHoldTime(r.food_safety_metadata.hold_time, r.food_safety_metadata.hold_time_minutes)}`
-      ).join("\n\n---\n\n");
+      const contextStr = buildAiRecipeContext(recipes);
 
       const res = await fetch("/api/ai/ask", {
         method: "POST",
@@ -5017,9 +5416,7 @@ const VoiceLookupScreen = () => {
     }
 
     try {
-      const contextStr = sourceRecipes.map((r) =>
-        `Recipe: ${r.name}\nOrigin/Notes: ${r.description || "N/A"}\nStation: ${r.station_assignment}\nTags: ${r.tags?.join(", ") || "None"}\nAllergens: ${r.allergens?.join(", ") || "None"}\nBase Yield: ${r.base_yield_quantity} ${r.base_yield_unit}\nIngredients:\n${r.ingredients.map((i) => `- ${i.name}: ${i.quantity} ${i.unit}`).join("\n")}\nSteps:\n${r.steps.map((s, idx) => `${idx + 1}. ${convertFahrenheitInText(s)}`).join("\n")}\nFood Safety: Min Temp ${formatMinTempC(r.food_safety_metadata)}, Hold Time ${formatHoldTime(r.food_safety_metadata.hold_time, r.food_safety_metadata.hold_time_minutes)}`
-      ).join("\n\n---\n\n");
+      const contextStr = buildAiRecipeContext(sourceRecipes);
 
       const res = await fetch("/api/ai/ask", {
         method: "POST",
@@ -5296,7 +5693,7 @@ const VoiceLookupScreen = () => {
             if (historyIdx > 0) navigate(-1);
             else navigate(ROUTES.HOME, { replace: true });
           }}
-          className="min-w-[48px] min-h-[48px] w-12 h-12 rounded-[14px] flex items-center justify-center border border-white/[0.08] bg-[#242427] text-[#f7f5f0] hover:bg-[#2e2e32] transition-colors cursor-pointer"
+          className="min-w-[48px] min-h-[48px] w-12 h-12 rounded-[14px] flex items-center justify-center border border-white/[0.08] dark:border-white/[0.15] bg-[#242427] dark:bg-[#2a2a2f] text-[#f7f5f0] shadow-[0_4px_12px_rgba(27,26,24,0.08)] dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.14),0_8px_18px_-2px_rgba(0,0,0,0.85)] hover:bg-[#2e2e32] dark:hover:bg-[#323238] transition-[background-color,box-shadow] cursor-pointer"
           aria-label="Close voice lookup"
         >
           <X className="w-5 h-5" />
@@ -5306,10 +5703,10 @@ const VoiceLookupScreen = () => {
       {/* Featured Voice Status Card */}
       <div
         className={cn(
-          "rounded-[20px] bg-[#242427] p-5 border transition-colors space-y-4",
+          "rounded-[20px] bg-[#242427] dark:bg-[#2a2a2f] p-5 border transition-[border-color,box-shadow] space-y-4",
           isListening || aiLoading
-            ? "border-[#f2a65a]"
-            : "border-white/[0.08]"
+            ? "border-[#f2a65a] shadow-[0_0_0_2px_rgba(242,166,90,0.20),0_8px_22px_rgba(27,26,24,0.09)] dark:shadow-[0_0_0_2px_rgba(242,166,90,0.26),0_16px_34px_-2px_rgba(0,0,0,0.95)]"
+            : "border-white/[0.08] dark:border-white/[0.15] shadow-[0_8px_22px_rgba(27,26,24,0.09),0_2px_6px_rgba(27,26,24,0.05)] dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.16),0_16px_34px_-2px_rgba(0,0,0,0.95),0_6px_14px_rgba(0,0,0,0.80)]"
         )}
       >
         <div className="space-y-1.5">
@@ -5374,8 +5771,18 @@ const VoiceLookupScreen = () => {
             <ReactMarkdown>{aiAnswer}</ReactMarkdown>
           </div>
           <div className="ai-result-footer">
-            <span className="ai-result-tag">
-              {answerSource === "offline" ? "Offline Lookup · Saved Recipes" : "Generated by Vault AI"}
+            <span className="ai-result-tag inline-flex items-center gap-1.5">
+              {answerSource === "offline" ? (
+                <>
+                  <WifiOff className="w-3 h-3" aria-hidden="true" />
+                  <span>Offline Lookup · Saved Recipes</span>
+                </>
+              ) : (
+                <>
+                  <Sparkles className="w-3 h-3" aria-hidden="true" />
+                  <span>Generated by Vault AI</span>
+                </>
+              )}
             </span>
             <button
               type="button"
@@ -5401,10 +5808,10 @@ const VoiceLookupScreen = () => {
               aria-expanded={alphaPickerOpen}
               aria-controls="voice-alpha-picker"
               className={cn(
-                "w-full min-h-[54px] px-4 rounded-[16px] bg-[#242427] border flex items-center justify-between gap-3 text-left transition-colors cursor-pointer hover:bg-[#2c2c30]",
+                "w-full min-h-[54px] px-4 rounded-[16px] bg-[#242427] dark:bg-[#2a2a2f] border flex items-center justify-between gap-3 text-left shadow-[0_6px_16px_rgba(27,26,24,0.07),0_2px_4px_rgba(27,26,24,0.04)] dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.14),0_12px_24px_-2px_rgba(0,0,0,0.90)] transition-[background-color,border-color,box-shadow] cursor-pointer hover:bg-[#2c2c30] dark:hover:bg-[#323238]",
                 alphaPickerOpen || selectedLetter
                   ? "border-[#f2a65a]"
-                  : "border-white/[0.08]"
+                  : "border-white/[0.08] dark:border-white/[0.15]"
               )}
             >
               <span className="flex items-center gap-3 min-w-0">
@@ -5512,7 +5919,7 @@ const VoiceLookupScreen = () => {
                   key={recipe.id}
                   to={`/recipe/${recipe.id}`}
                   onClick={() => stopListening(true)}
-                  className="block w-full rounded-[16px] bg-[#242427] border border-white/[0.08] px-4 py-3.5 hover:bg-[#2c2c30] transition-colors"
+                  className="block w-full rounded-[16px] bg-[#242427] dark:bg-[#2a2a2f] border border-white/[0.08] dark:border-white/[0.14] px-4 py-3.5 shadow-[0_5px_14px_rgba(27,26,24,0.06)] dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.12),0_10px_22px_-2px_rgba(0,0,0,0.88)] hover:bg-[#2c2c30] dark:hover:bg-[#323238] transition-[background-color,box-shadow]"
                 >
                   <div className="font-body text-[16px] font-semibold text-[#f7f5f0] leading-snug truncate">
                     {recipe.name}
@@ -5534,7 +5941,7 @@ const VoiceLookupScreen = () => {
             type="button"
             onClick={() => (isListening ? stopListening(false) : startListening())}
             aria-pressed={isListening}
-            className="w-full min-h-[58px] rounded-[16px] bg-[#f2a65a] text-[#161618] font-body text-[17px] font-semibold hover:opacity-95 active:scale-[0.99] transition-opacity shadow-[0_8px_24px_rgba(0,0,0,0.28)] cursor-pointer"
+            className="w-full min-h-[58px] rounded-[16px] bg-[#f2a65a] text-[#161618] font-body text-[17px] font-semibold hover:opacity-95 active:scale-[0.99] transition-opacity shadow-[0_8px_22px_rgba(217,124,43,0.34)] dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.44),0_14px_30px_-2px_rgba(0,0,0,0.88)] cursor-pointer"
           >
             {isListening ? "Stop Recording" : "Start Recording"}
           </button>
